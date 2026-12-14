@@ -36,6 +36,7 @@
 <link rel="modulepreload" href="editor.js">
 <link rel="modulepreload" href="plans.js">
 <link rel="modulepreload" href="liveness.js">
+<link rel="modulepreload" href="memory.js">
 <link rel="modulepreload" href="replay.js">
 <script src="vendor/uPlot.iife.min.js"></script>
 </head>
@@ -67,7 +68,7 @@
         <span class="label" id="meter-k">VRAM now</span>
         <span class="meter-val num" id="meter-val">—</span>
       </div>
-      <div class="bar" id="meter-bar" role="img" aria-label="VRAM by owner"><span class="seg-model" id="bar-model"></span><span class="seg-other" id="bar-other"></span></div>
+      <div class="bar" id="meter-bar" role="img" aria-label="VRAM by owner"><span class="seg-model" id="bar-model"></span><span class="seg-other" id="bar-other"></span><span class="seg-locked" id="bar-locked"></span></div>
       <div class="meter-legend num" id="meter-legend"></div>
     </section>
 

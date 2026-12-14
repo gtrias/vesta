@@ -15,6 +15,7 @@ import (
 
 	"github.com/vestahq/vesta/internal/duration"
 	"github.com/vestahq/vesta/internal/strictjson"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 // What an unset timing or container port of host.json is.
@@ -88,6 +89,19 @@ type Host struct {
 
 	// Images is what container images a Registry recipe may start.
 	Images Images `json:"images,omitzero"`
+
+	// GPU tunes how a Host whose card shares its memory with the CPU (a Mac) counts that memory.
+	GPU GPU `json:"gpu,omitzero"`
+}
+
+// GPU is host.json's "gpu": the unified-memory settings. Both are sizes ("48GiB"); unset takes the rule of
+// internal/gpumem.
+type GPU struct {
+	// MemoryLimit is the GPU memory limit, for a Mac whose limit the sysctl and the rule get wrong.
+	MemoryLimit string `json:"memory_limit,omitempty"`
+	// Reserve is the memory kept for macOS and the user's apps: a Deployment's GPU and host-RAM needs together must
+	// fit in RAM less it.
+	Reserve string `json:"reserve,omitempty"`
 }
 
 // What a Registry may be to this Host.
@@ -331,6 +345,14 @@ func (h Host) validate() error {
 	for _, p := range h.Images.Allow {
 		if strings.TrimSuffix(strings.TrimSpace(p), "/") == "" || strings.ContainsAny(p, " @") {
 			return fmt.Errorf("images.allow has %q; each entry must be a repository prefix such as \"ghcr.io/sybil-solutions\"", p)
+		}
+	}
+	for _, f := range []struct{ name, v string }{{"gpu.memory_limit", h.GPU.MemoryLimit}, {"gpu.reserve", h.GPU.Reserve}} {
+		if f.v == "" {
+			continue
+		}
+		if _, err := units.ParseSize(f.v); err != nil {
+			return fmt.Errorf("%s: %w", f.name, err)
 		}
 	}
 	if err := h.Registry.validate(); err != nil {

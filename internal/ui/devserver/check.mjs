@@ -2,7 +2,7 @@
 //
 // Usage:
 //   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
-//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL] [--unusable URL]
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL] [--mac URL] [--unusable URL]
 //
 // --empty and --single are the pair URLs of dev servers started with -fixture empty and -fixture single (one Host
 // with nothing to run, one Host with no peers); each gets a first-run pass of its own. --unusable is a dev server
@@ -21,7 +21,7 @@ const coreFile = process.env.PW_CORE;
 const chromeFile = process.env.CHROME;
 const args = process.argv.slice(2);
 const flagURLs = {};
-for (const name of ["empty", "single", "unusable"]) {
+for (const name of ["empty", "single", "mac", "unusable"]) {
   const i = args.indexOf(`--${name}`);
   if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
 }
@@ -117,6 +117,31 @@ async function firstRun(kind, url) {
   await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
   await p.locator(kind === "empty" ? "#mlist .empty" : "#mlist [data-pick]").first().waitFor({ timeout: 10000 });
   await shot("models-phone-dark");
+  await ctx.close();
+}
+
+// macRun checks the dev server started with -fixture mac: a unified-memory Host says "GPU memory" where the others say
+// "VRAM", and its meter draws the RAM above the GPU memory limit as a locked segment that names the limit and the sysctl.
+async function macRun(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  await p.waitForFunction(() => document.getElementById("meter-val").textContent.includes("GiB"), null, { timeout: 15000 });
+  check((await p.textContent("#meter-k")) === "GPU memory now", `mac: the meter is GPU memory (got "${await p.textContent("#meter-k")}")`);
+  check((await p.textContent("#vram-h")).startsWith("GPU memory over time"), "mac: the chart's heading says GPU memory");
+  check(((await p.textContent("#rail-vram")) ?? "").startsWith("GPU memory"), "mac: the rail's summary says GPU memory");
+  const locked = p.locator("#bar-locked");
+  const tip = (await locked.getAttribute("title")) ?? "";
+  check(tip.includes("21.3 GiB of the 32.0 GiB") && tip.includes("iogpu.wired_limit_mb"), `mac: the locked segment names the limit and the sysctl (got "${tip}")`);
+  check((await p.textContent("#meter-legend")).includes("not GPU-addressable"), "mac: the legend names the locked segment");
+  check((await p.textContent("#vram-ro")).includes("RAM (shared)"), "mac: the readout draws RAM as the same pool");
+  await p.screenshot({ path: path.join(outDir, "mac-telemetry-deck-dark.png"), fullPage: true });
   await ctx.close();
 }
 
@@ -1065,6 +1090,7 @@ try {
   // cookie does not meet the main server's.
   for (const [kind, url] of Object.entries(flagURLs)) {
     if (kind === "unusable") await unusableRun(url);
+    else if (kind === "mac") await macRun(url);
     else await firstRun(kind, url);
   }
 

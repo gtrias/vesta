@@ -344,7 +344,7 @@ func poolReport(d Deps, cat *cookbook.Catalog, name string, speeds map[string]te
 			m.Host, m.Recipe, m.Vision, m.Ctx = d.Host.Name, o.Recipe.ID, o.Launch.Vision, o.Launch.Ctx
 			m.DecodeTPS, m.Loads = speeds[o.Recipe.ID].DecodeTPS, loads[o.Recipe.ID]
 			maps.Copy(m.Requests, use[o.Recipe.ID])
-			if v, err := fit.Of(d.Host, fit.Real, cat, d.Store, o.Recipe); err != nil {
+			if v, err := fit.Of(d.Host, d.machine(), cat, d.Store, o.Recipe); err != nil {
 				m.CannotStart = err.Error()
 			} else {
 				m.CannotStart = v.Why()

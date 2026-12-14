@@ -26,6 +26,7 @@ import (
 	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/executor/berth"
 	"github.com/vestahq/vesta/internal/executor/local"
+	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/install"
 	"github.com/vestahq/vesta/internal/pairing"
@@ -368,7 +369,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		return ""
 	})
 	if runtime.GOOS == "darwin" {
-		sampler.UseMetal()
+		sampler.UseMetal(func() uint64 { return fit.Real.Memory(o.Host, true).Limit })
 	}
 	mgr.SetGPULost(sampler.Lost)
 	mgr.SetGPUUnusable(sampler.Unusable)

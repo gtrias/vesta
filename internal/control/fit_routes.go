@@ -21,7 +21,7 @@ func fitRoute(d Deps) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, errors.New("model is required"))
 			return
 		}
-		a, err := fit.Fit(d.Host, fit.Real, d.Catalog.Current(), d.Store, model)
+		a, err := fit.Fit(d.Host, d.machine(), d.Catalog.Current(), d.Store, model)
 		if err != nil {
 			writeError(w, fitStatus(err), err)
 			return

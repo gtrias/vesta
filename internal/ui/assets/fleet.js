@@ -9,6 +9,7 @@ import { attachMarkerTip, axes, claimSpans, drawMarkers, drawShape, eventsHTML, 
 import { WINDOW_SECONDS, clock, compact, esc, gib, num, seconds, stamp, unixSec } from "./format.js";
 import { STALE_SECONDS, createHold, needsLoad } from "./liveness.js";
 import { chipOf } from "./models.js";
+import { barHTML, barParts, isUnified, memoryOf } from "./memory.js";
 import { markPoolColumn, providerName, requestRow } from "./requests.js";
 
 const $ = (id) => document.getElementById(id);
@@ -294,8 +295,6 @@ function cardBodyHTML(h) {
     const s = h.sample;
     const total = s?.vram_total || 0;
     const used = Math.min(s?.vram_used || 0, total);
-    const model = Math.min(s?.deployment_vram || 0, used);
-    const pct = (v) => (total ? (v / total) * 100 : 0);
     const running = (h.reply?.models || []).filter((m) => LIVE.has(m.state));
     const runs = running.length
       ? running.map((m) => {
@@ -303,8 +302,10 @@ function cardBodyHTML(h) {
         return `<div class="frun"><i class="sw" style="background:${colorVar(m.alias)}"></i><b>${esc(m.alias)}</b><span class="fstate">${esc(m.state === "ready" ? "Running" : m.state === "starting" ? "Starting" : "Draining")}</span>${last ? `<span class="fsub num"><b>${num(last.decode_tps, 1)}</b> tok/s, latest answer</span>` : ""}</div>`;
       }).join("")
       : `<p class="fsub">Nothing is running.</p>`;
-    body = `<div class="meter-top"><span class="label">VRAM</span><span class="num"><b>${gib(used)}</b> / ${gib(total)} GiB</span></div>
-<div class="bar" role="img" aria-label="VRAM on ${esc(h.name)}"><span class="seg-model" style="width:${pct(model)}%"></span><span class="seg-other" style="width:${pct(used - model)}%"></span></div>${runs}`;
+    const mem = memoryOf(h.reply);
+    const parts = barParts(s, mem) || { modelPct: 0, otherPct: 0, lockedPct: 0 };
+    body = `<div class="meter-top"><span class="label">${esc(mem.label)}</span><span class="num"><b>${gib(used)}</b> / ${gib(total)} GiB</span></div>
+${barHTML(parts, mem, esc(h.name))}${runs}`;
   } else if (h.state !== "loading") {
     body = `<p class="fsub">${esc(downText(h))}</p>`;
   }
@@ -510,7 +511,7 @@ function blockHTML(h, i) {
   return `<div class="fv-host" data-fv="${esc(h.name)}">
   <div class="fv-h"><b>${esc(h.name)}</b>${chip}<span class="fsub fv-note"></span></div>
   <div class="readout num fv-ro"></div>
-  <div class="chart-wrap"><div class="chart fv-chart" role="slider" tabindex="0" aria-label="${esc(h.name)} VRAM over time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No samples in this window" aria-describedby="fv-sum-${i} fv-help"></div><div class="chart-state fv-state" hidden></div></div>
+  <div class="chart-wrap"><div class="chart fv-chart" role="slider" tabindex="0" aria-label="${esc(h.name)} ${esc(memoryOf(h.reply).label)} over time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No samples in this window" aria-describedby="fv-sum-${i} fv-help"></div><div class="chart-state fv-state" hidden></div></div>
   <p class="sr fv-summary" id="fv-sum-${i}"></p>
   <ul class="sr fv-events" aria-label="Events on ${esc(h.name)}"></ul>
   <p class="ev-note fv-fails" hidden></p>
@@ -532,9 +533,10 @@ function paintVram(h) {
     down.innerHTML = `<span><i class="dot ${tone}"></i>${lead}${esc(downLine(h))}</span>${own}<button class="btn sm" type="button" data-retry="${esc(h.name)}">Retry</button>`;
   }
   const chartEl = box.querySelector(".fv-chart");
+  chartEl.setAttribute("aria-label", `${h.name} ${memoryOf(h.reply).label} over time`);
   box.querySelector(".chart-wrap").hidden = !ok && !h.rows.length;
   box.querySelector(".fv-ro").hidden = !ok;
-  setText(box.querySelector(".fv-summary"), vramSummary(h.rows, fv.win, `${h.name} VRAM over time`));
+  setText(box.querySelector(".fv-summary"), vramSummary(h.rows, fv.win, `${h.name} ${memoryOf(h.reply).label} over time`));
   if (document.activeElement !== chartEl) syncSlider(h);
   setHTML(box.querySelector(".fv-events"), eventsHTML(h.events, fv.win));
   const note = failureNote(markerGroups(h.events, groupGap(fv.win)), fv.win);
@@ -575,7 +577,7 @@ function paintReadouts() {
     const el = document.querySelector(`[data-fv="${CSS.escape(h.name)}"] .fv-ro`);
     if (!el || h.state !== "ok") continue;
     const row = t == null ? h.rows.at(-1) : nearestRow(h.rows, t, STEP_SECONDS[fv.win]);
-    el.innerHTML = row ? vramReadout(row) : `<div><div class="ro-k">VRAM</div><div class="ro-val">—</div></div>`;
+    el.innerHTML = row ? vramReadout(row, memoryOf(h.reply)) : `<div><div class="ro-k">${esc(memoryOf(h.reply).label)}</div><div class="ro-val">—</div></div>`;
   }
 }
 
@@ -812,6 +814,8 @@ function onFilterChange(event) {
 function paint() {
   if (!fv.visible) return;
   paintRail();
+  const word = fv.hosts.some((h) => isUnified(memoryOf(h.reply))) ? "GPU memory" : "VRAM";
+  $("fv-h").firstChild.textContent = `${word} over time `;
   for (const h of fv.hosts) paintVram(h);
   paintSpeed();
   paintTable();
