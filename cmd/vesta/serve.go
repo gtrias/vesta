@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -361,6 +362,9 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		}
 		return ""
 	})
+	if runtime.GOOS == "darwin" {
+		sampler.UseMetal()
+	}
 	mgr.SetGPULost(sampler.Lost)
 	mgr.SetGPUUnusable(sampler.Unusable)
 	mgr.SetSamplePoke(sampler.Poke)
