@@ -856,6 +856,47 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
   .plans-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 1px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 }
 
+/* Exams: each Exam's Exercises in a table that stacks like the Roles table, and the Add exercise form. */
+.exam + .exam { margin-top: var(--space-4); }
+.exam-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.exam-names { display: flex; flex-direction: column; min-width: 0; }
+.exam-names h3 { font-size: var(--text-base); overflow-wrap: anywhere; }
+.exam-table td.wrap { white-space: normal; height: auto; padding-top: 8px; padding-bottom: 8px; vertical-align: top; }
+.exam-table td.strong { vertical-align: top; padding-top: 8px; }
+.exam-table .mono { overflow-wrap: anywhere; }
+.exam-table .tag { white-space: nowrap; }
+.exam-table td:nth-child(2) { min-width: 240px; }
+.clip-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.exams-wrap { container: exams / inline-size; }
+@container exams (max-width: 820px) {
+  .exam-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .exam-table, .exam-table tbody { display: block; width: auto; }
+  .exam-table tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--border-soft); }
+  .exam-table td, .exam-table td.wrap { display: block; height: auto; min-width: 0; margin: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .exam-table td:nth-child(2) { grid-column: 1 / -1; min-width: 0; }
+  .exam-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 1px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+}
+.exam-add { margin-top: var(--space-4); }
+.exam-add .panel-head .link-btn { margin-left: auto; }
+.pradios { display: flex; flex-wrap: wrap; gap: 4px 20px; clear: both; }
+.pradio { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 13px; color: var(--fg); }
+.pradio input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent-fill); }
+.ptext { display: block; width: 100%; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: 500 13px/1.5 var(--font-body); resize: vertical; }
+.ptext:hover { border-color: var(--muted); }
+.ptext:focus-visible { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
+.ptext::placeholder { color: var(--muted); opacity: 1; }
+select.pinput { cursor: pointer; }
+.pmore { margin-top: var(--space-3); }
+.pmore summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--fg-2); font-size: var(--text-xs); font-weight: 600; }
+.exam-add form > .pfield-err { margin-top: var(--space-3); }
+.exam-add .pform-acts { grid-template-columns: minmax(0, 220px); }
+.exam-add .fine { margin: 10px 0 0; }
+.exam-added { margin-top: var(--space-3); padding: 10px 12px; border-radius: var(--radius-sm); background: var(--tint); box-shadow: inset 0 0 0 1px var(--border-soft); font-size: var(--text-sm); color: var(--fg); }
+.exam-added p { margin: 0 0 6px; }
+.exam-added .fine { margin: 4px 0 0; }
+.exam-added .verified { margin: 4px 0 0; padding-left: 18px; font-size: var(--text-xs); color: var(--fg-2); }
+.exam-added code { font-family: var(--font-mono); }
+
 /* Install command of a recipe that is not installed, in its expanded row (UI words). */
 .rinstall { margin: 0 0 12px; font-size: var(--text-xs); color: var(--fg-2); overflow-wrap: anywhere; }
 .rinstall code { color: var(--fg); user-select: all; }
@@ -1237,10 +1278,10 @@ tr.open { background: var(--tint); }
 #pools-body { min-width: 0; }
 #pools-body .pnotice { display: block; }
 .pool-next, .muse, .msig, .checks, .who-roles { overflow-wrap: anywhere; }
-/* Four views (Telemetry, Models, Pools, Roles) share the top bar with the Host switcher and the window picker. */
+/* Five views (Telemetry, Models, Pools, Roles, Exams) share the top bar with the Host switcher and the window picker. */
 #views button { padding: 0 10px; }
 @media (max-width: 560px) {
   #views { gap: 0; }
-  #views button { padding: 0 7px; font-size: 11px; letter-spacing: .06em; min-width: 0; }
+  #views button { padding: 0 4px; font-size: 11px; letter-spacing: .04em; min-width: 0; }
 }
 #pools-body > .panel { padding: 22px 0 28px; border-top: 1px solid var(--border); }
