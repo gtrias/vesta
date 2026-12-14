@@ -2,8 +2,9 @@
 // recipes on every Host with where each number comes from. Local recipes of an engine profile open the Draft editor. The exported
 // helpers at the top are pure, for jstest.
 import { ApiError, get, post, del } from "./api.js";
-import { compact, esc, isoDay, tps } from "./format.js";
+import { compact, esc, isoDay, seconds, tps } from "./format.js";
 import { reportStartFailure } from "./hints.js";
+import { ANSWER, answerHTML, replayNote, speedWords, startReplay, tokenize } from "./replay.js";
 import { keptLabels, stateView } from "./sidebar.js";
 import {
   argvHTML, argvOf, closeEditor, debounce, editing, engineParts, initEditor, launchFactsHTML, openEditor, tokensShort,
@@ -19,6 +20,7 @@ const SORTS = {
 };
 export const SORT_KEYS = Object.keys(SORTS);
 const SORT_KEY = "vesta.models.sort";
+const ICON_PLAY = `<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>`;
 const ICON_CHEVRON = `<svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>`;
 
 // iqWidth is the intelligence bar's width in percent of the best index in the list.
@@ -272,7 +274,25 @@ function decodeCell(r) {
   const title = s.source === "measured"
     ? `Median of ${s.runs} answers on ${r.host} in the last 30 days`
     : r.status === "reported" ? "Published by the recipe's author; the lab has not run it." : "Latest lab proof";
-  return `<span class="v" title="${esc(title)}"><b>${tps(s.decode_tps)}</b> <small>tok/s</small> ${srcMark(s)}</span><span class="sub">${esc(sub)}</span>`;
+  const replay = replayable(s)
+    ? `<button type="button" class="rreplay" data-replay="${esc(r.id)}" aria-label="${esc(`Replay ${r.name} at ${speedWords(s.decode_tps)}`)}">${ICON_PLAY}Replay</button>`
+    : "";
+  return `<span class="v" title="${esc(title)}"><b>${tps(s.decode_tps)}</b> <small>tok/s</small> ${srcMark(s)}</span><span class="sub">${esc(sub)}</span>${replay}`;
+}
+
+// replayable says whether a recipe's speed can be replayed: only a speed Vesta measured, the median of the answers its
+// Host served, is one. A lab proof or a recipe author's report was not measured on this Fleet, and no speed has no figure.
+export function replayable(speed) {
+  return Boolean(speed) && speed.source === "measured" && speed.decode_tps > 0;
+}
+
+// replayFrom says where a replayed speed comes from, in the words the dialog shows: the Host, how many answers, the
+// window and the day of the latest.
+export function replayFrom(r) {
+  const s = r.speed;
+  const answers = `${s.runs} answer${s.runs === 1 ? "" : "s"}`;
+  const first = s.ttft_ms > 0 ? ` First token after ${seconds(s.ttft_ms / 1000, 2)}, also a median.` : "";
+  return `Measured by Vesta on ${r.host}: the median of ${answers} in the last 30 days, the latest on ${isoDay(s.at, true)}.${first}`;
 }
 
 function stateCell(r, host) {
@@ -397,7 +417,7 @@ function focusedSelector() {
   const el = document.activeElement;
   if (!el || !$("mdetail").contains(el) || !el.matches(":focus-visible")) return "";
   if (el.tagName === "H2") return "h2";
-  for (const attr of ["data-edit", "data-del", "data-launch", "data-show-host"]) {
+  for (const attr of ["data-edit", "data-del", "data-launch", "data-show-host", "data-replay"]) {
     if (el.hasAttribute(attr)) return `[${attr}="${CSS.escape(el.getAttribute(attr))}"]`;
   }
   // Start becomes Stop once the state changes, so the model names the button, not the act.
@@ -482,6 +502,61 @@ async function deleteDraft(id) {
   await refresh();
 }
 
+// The Replay dialog sits outside #mdetail, so the repaints that come with every state change do not restart it.
+let replaying = { recipe: null, stop: () => {} };
+
+function recipeById(id) {
+  for (const m of view.data?.models || []) {
+    const r = m.recipes.find((x) => x.id === id);
+    if (r) return { m, r };
+  }
+  return null;
+}
+
+function paintReplay(r, tokens, { shown, phase }) {
+  const s = r.speed;
+  $("replay-out").innerHTML = answerHTML(tokens.slice(0, shown).join(""));
+  $("replay-out").dataset.phase = phase;
+  $("replay-again").textContent = phase === "done" ? "Replay again" : "Restart";
+  $("replay-status").textContent = {
+    waiting: `Waiting for the first token${s.ttft_ms > 0 ? `, ${seconds(s.ttft_ms / 1000, 2)}` : ""}`,
+    writing: `Writing at ${speedWords(s.decode_tps)}`,
+    done: `Replayed at ${speedWords(s.decode_tps)}`,
+  }[phase];
+}
+
+function playReplay() {
+  const r = replaying.recipe;
+  replaying.stop();
+  const tokens = tokenize(ANSWER);
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  replaying.stop = startReplay({
+    tokens, tps: r.speed.decode_tps, ttftMs: r.speed.ttft_ms || 0, reduced, onFrame: (f) => paintReplay(r, tokens, f),
+  });
+}
+
+function openReplay(id) {
+  const found = recipeById(id);
+  if (!found || !replayable(found.r.speed)) return;
+  const { m, r } = found;
+  const label = recipeLabel(r, m.id);
+  replaying.recipe = r;
+  $("replay-h").textContent = `Replay ${m.name}, ${`${label.engine} ${label.ctx}`.trim()}`;
+  $("replay-from").textContent = replayFrom(r);
+  $("replay-note").textContent = replayNote(r.speed.decode_tps);
+  $("replay").showModal();
+  playReplay();
+}
+
+function closeReplay() {
+  replaying.stop();
+  const id = replaying.recipe?.id;
+  replaying = { recipe: null, stop: () => {} };
+  $("replay-out").innerHTML = "";
+  // The repaints while the dialog was open replaced the button that had focus, so focus goes back by name.
+  if (id) $("mdetail").querySelector(`button[data-replay="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+
 function toggleLaunch(id) {
   if (view.open.has(id)) view.open.delete(id);
   else view.open.add(id);
@@ -531,6 +606,8 @@ async function onClick(event) {
     $("mfilter").value = "";
     return renderList();
   }
+  const replay = t.closest("button[data-replay]");
+  if (replay) return openReplay(replay.dataset.replay);
   const launch = t.closest("[data-launch]");
   if (launch) return toggleLaunch(launch.dataset.launch);
   const other = t.closest("[data-show-host]");
@@ -571,6 +648,12 @@ export function initModels(deps) {
   $("mnav").addEventListener("click", onClick);
   $("mnav").addEventListener("input", onInput);
   $("mdetail").addEventListener("click", onClick);
+  $("replay-again").addEventListener("click", playReplay);
+  $("replay-close").addEventListener("click", () => $("replay").close());
+  $("replay").addEventListener("close", closeReplay);
+  $("replay").addEventListener("click", (event) => {
+    if (event.target === $("replay")) $("replay").close(); // a press on the backdrop
+  });
 }
 
 // showModels loads and draws the view; it stays current while visible.

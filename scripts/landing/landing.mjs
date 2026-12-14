@@ -116,9 +116,34 @@ function fitFields(text) {
   return { vram, ram, disk, runs, load, card, left: (Number(card) - Number(vram)).toFixed(1) };
 }
 
-// Derive every data-vesta field and the vesta-vars style from the page's own pre blocks.
-function sync(html) {
-  const values = { host: cfg.aliases[cfg.source] };
+// ── Replay speeds ───────────────────────────────────────────
+// A Replay on the page writes a fixed answer at the decode speed Vesta measured for a model on the source Host: the
+// median over the last 30 days that the web UI's Models view shows. The figures are data-vesta fields named
+// "<id>.<field>", which the page's script reads; they come from `vesta metrics`, not from the page's pre blocks, so
+// sync keeps them as they are and only refresh writes them.
+const MIN_SPEED_RUNS = 20;
+const speedIds = Object.keys(cfg.speeds ?? {});
+
+function speedFields(id, alias) {
+  const host = cfg.aliases[cfg.source];
+  if (!host) return `no alias for the source Host in config.local.json, so the page cannot name where ${id} was measured`;
+  const recipe = JSON.parse(vesta(["--json", "fit", alias])).recipe;
+  const s = JSON.parse(vesta(["--json", "metrics", "--since", "30d"])).speeds?.[recipe];
+  if (!s || s.runs < MIN_SPEED_RUNS || !(s.decode_tps > 0)) return `${recipe} has fewer than ${MIN_SPEED_RUNS} answers in the last 30 days`;
+  const day = new Date(s.last).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return {
+    [`${id}.decode`]: s.decode_tps.toFixed(1),
+    [`${id}.ttft`]: (s.ttft_ms / 1000).toFixed(2),
+    [`${id}.runs`]: s.runs.toLocaleString("en-US"),
+    [`${id}.last`]: day,
+    [`${id}.host`]: host,
+  };
+}
+
+// Derive every data-vesta field and the vesta-vars style from the page's own pre blocks. fresh holds speed fields
+// refresh has just read; the others keep the page's value.
+function sync(html, fresh = {}) {
+  const values = { host: cfg.aliases[cfg.source], ...fresh };
   const vars = [];
   for (const [id, args] of Object.entries(cfg.blocks)) {
     if (args[0] !== "fit") continue;
@@ -127,7 +152,10 @@ function sync(html) {
     vars.push(`--${id}-vram: ${f.vram}; --${id}-card: ${f.card};`);
   }
   let out = html.replace(/(<(\w+)\b[^>]*\bdata-vesta="([^"]+)"[^>]*>)([^<]*)(<\/\2>)/g, (all, open, _tag, key, _text, close) => {
-    if (!(key in values)) throw new Error(`unknown data-vesta field "${key}"`);
+    if (!(key in values)) {
+      if (speedIds.some((id) => key.startsWith(`${id}.`))) return all;
+      throw new Error(`unknown data-vesta field "${key}"`);
+    }
     return open + esc(values[key]) + close;
   });
   const style = `<style id="vesta-vars">:root { ${vars.join(" ")} }</style>`;
@@ -151,8 +179,14 @@ function refresh() {
     console.log(`${next === html ? "same   " : "updated"}  ${id}`);
     html = next;
   }
-  const synced = sync(html);
-  writeFileSync(page, synced);
+  let fresh = {};
+  for (const [id, alias] of Object.entries(cfg.speeds ?? {})) {
+    const f = speedFields(id, alias);
+    if (typeof f === "string") { console.log(`kept     ${id}: ${f}; the page keeps its previous figures`); continue; }
+    console.log(`read     ${id}: ${f[`${id}.decode`]} tok/s`);
+    fresh = { ...fresh, ...f };
+  }
+  writeFileSync(page, sync(html, fresh));
 }
 
 // ── check ───────────────────────────────────────────────────
@@ -218,6 +252,13 @@ async function check() {
   try {
     if (sync(html) !== html) failures.push("data: [data-vesta] fields or #vesta-vars disagree with the pre blocks; run refresh");
   } catch (e) { failures.push(`data: ${e.message}`); }
+
+  for (const id of speedIds) {
+    const field = (name) => html.match(new RegExp(`data-vesta="${reEsc(`${id}.${name}`)}"[^>]*>([^<]*)<`))?.[1];
+    if (!(Number(field("decode")) > 0) || !(Number(field("ttft")) >= 0) || !field("runs") || !field("last") || !field("host")) {
+      failures.push(`replay: the page lacks a decode speed, first token time, run count, day or Host for ${id}; run refresh`);
+    }
+  }
 
   const preconnect = new Set([...html.matchAll(/<link[^>]*rel="preconnect"[^>]*>/g)].map((m) => m[0].match(/href="([^"]+)"/)?.[1]));
   const urls = new Set([...html.matchAll(/(?:href|src)="(https?:\/\/[^"]+)"|url\("(https?:\/\/[^"]+)"\)/g)].map((m) => m[1] ?? m[2]).filter((u) => !preconnect.has(u)));

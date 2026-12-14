@@ -315,6 +315,13 @@ model on). A model's page shows its recipes on every Host, each with its decode 
 from the requests that Host served in the last 30 days (a filled dot), else the newest lab proof from the Registry
 (a ring; "Reported" when only the recipe's author ran it).
 
+A recipe whose speed Vesta measured has a Replay button under its decode figure. It opens a dialog that writes a fixed
+answer, prose around a code block, at that speed after the measured time to first token, so the figure can be felt
+instead of read. The dialog says where the speed comes from (the Host, how many answers, the last 30 days) and that the
+answer is not live model output; with `prefers-reduced-motion` it shows the whole text at once. A lab proof or a
+reported speed has no Replay, since it was not measured on your Fleet. The landing page has one next to the
+`vesta fit` figures (`scripts/landing/landing.mjs refresh` reads the speed from `vesta metrics --since 30d`).
+
 ![The Models view: models ranked Smartest with their best speeds, and Inkling-2-Mini's page with its index, best speed and adoption above its recipes on each Host of the Fleet, measured and lab speeds marked](docs-site/public/shots/models.png)
 
 A recipe gets no Start, and models no Host can run sort last, when it:

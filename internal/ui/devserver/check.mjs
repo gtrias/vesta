@@ -380,6 +380,34 @@ try {
   await page.locator("#l-dev-inkling-2-mini-fake-256k-2x .argv").getByText("--ready-after 1s").waitFor({ timeout: 10000 });
   check(true, "a frozen recipe expands to its launch");
 
+  // Replay: only a speed Vesta measured has the button; it writes a fixed answer at that speed, says where the figure
+  // comes from and that it is not live output, and with reduced motion shows the whole text at once.
+  check((await page.locator('tr.rrow[data-recipe="rtx-3090-24gb/inkling-2-mini.fake.64k"] [data-replay]').count()) === 0 &&
+    (await page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.fake.256k.2x"] [data-replay]').count()) === 0,
+    "a lab proof or a reported speed has no Replay");
+  const measured = page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.dev.256k"]');
+  const figure = (await measured.locator(".c-dec b").textContent()).trim();
+  await measured.locator("[data-replay]").click();
+  check(await page.locator("#replay").evaluate((d) => d.open), "Replay opens its dialog");
+  const from = (await page.locator("#replay-from").textContent()) ?? "";
+  check(/^Measured by Vesta on dev: the median of \d+ answers in the last 30 days, the latest on /.test(from), `Replay says where the speed comes from (${from})`);
+  check(((await page.locator("#replay-note").textContent()) ?? "").includes(`${figure} tok/s, not live model output`),
+    "Replay says the answer is fixed and shows the measured speed");
+  await page.waitForFunction(() => document.getElementById("replay-status").textContent.startsWith("Replayed at"), null, { timeout: 30000 });
+  check(((await page.locator("#replay-out").textContent()) ?? "").includes("O(n log n)") && (await page.locator("#replay-out pre").count()) === 1,
+    "Replay writes the whole answer, code block included");
+  await page.keyboard.press("Escape");
+  check(!(await page.locator("#replay").evaluate((d) => d.open)) &&
+    (await page.evaluate(() => document.activeElement?.dataset.replay)) === "dev/inkling-2-mini.dev.256k",
+    "Escape closes Replay and focus returns to its button");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await measured.locator("[data-replay]").click();
+  check((await page.locator("#replay-status").textContent())?.startsWith("Replayed at") &&
+    ((await page.locator("#replay-out").textContent()) ?? "").includes("O(n log n)"),
+    "with prefers-reduced-motion Replay shows the whole text at once");
+  await page.locator("#replay-close").click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
   await page.locator('[data-edit="dev/inkling-2-mini.dev.256k"]').click();
   await page.locator('input[data-key="ctx"]').fill("131072");
   await page.locator("#pv-argv").getByText("--ctx 131072").waitFor({ timeout: 10000 });
