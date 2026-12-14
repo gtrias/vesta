@@ -1,6 +1,6 @@
 name: macos
 
-# vesta on Apple silicon: it vets, tests and builds for darwin/arm64 on a GitHub-hosted arm64 runner. The binary is an
+# vesta on Apple silicon (macos-15 is arm64; macos-14 is not available to this account): it vets, tests and builds for darwin/arm64 on a GitHub-hosted arm64 runner. The binary is an
 # artifact, which is what the borrowed-MacBook trial downloads. scripts/check.sh is not used here: it needs GNU stat.
 on:
   pull_request:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
