@@ -158,6 +158,7 @@ func parseLaunch(b []byte) (Launch, error) {
 	if err := dec.Decode(&l.Raw); err != nil {
 		return Launch{}, err
 	}
+	l.adoptRegistryArchive()
 	return l, nil
 }
 
