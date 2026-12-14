@@ -21,6 +21,7 @@ import (
 	"github.com/vestahq/vesta/internal/duration"
 	"github.com/vestahq/vesta/internal/gpumem"
 	"github.com/vestahq/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/yield"
 )
 
 func init() {
@@ -238,8 +239,8 @@ func runPs(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%s: limit %s of %s RAM, one pool\n", m.Label, units.Bytes(m.Limit), units.Bytes(m.RAM))
 	}
 	for _, y := range ans.Yielded {
-		printWrapped(out, "", "  ", fmt.Sprintf("yielded: %s was stopped %s for %s; vesta does not start it again (systemctl --user start %s)",
-			y.Unit, fmtAgo(time.Now(), y.At), y.For, y.Unit))
+		printWrapped(out, "", "  ", fmt.Sprintf("yielded: %s was stopped %s for %s; vesta does not start it again (%s)",
+			y.Unit, fmtAgo(time.Now(), y.At), y.For, yield.StartCommand(y.Unit)))
 	}
 	for _, line := range keptLines(ans.Kept) {
 		printWrapped(out, "", "  ", line)

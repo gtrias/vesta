@@ -145,11 +145,8 @@ func TestLoadRejectsBadTimingsAndPort(t *testing.T) {
 		`"timings":{"card_wait":"0s"}`:       "timings.card_wait is 0s; it must be longer than 0",
 		`"container_port":70000`:             "container_port is 70000",
 		`"container_port":-1`:                "container_port is -1",
-		`"yield":["idol-demo"]`:              `yield has "idol-demo"`,
 		`"gpu":{"memory_limit":"48"}`:        `gpu.memory_limit: size "48"`,
 		`"gpu":{"reserve":"lots"}`:           `gpu.reserve: size "lots"`,
-		`"yield":["-x.service"]`:             `yield has "-x.service"`,
-		`"yield":["vesta.service"]`:          `yield has "vesta.service"`,
 		`"sources":["hf","ipfs"]`:            `sources has "ipfs"`,
 		`"sources":["hf","hf"]`:              `sources lists "hf" twice`,
 		`"torrent":{"max_upload":"fast"}`:    `torrent.max_upload is "fast"`,
@@ -232,6 +229,34 @@ func TestImageAllowed(t *testing.T) {
 	}
 	if ImageAllowed("vllm/vllm-openai", nil) {
 		t.Error("an empty list allowed an image")
+	}
+}
+
+// A yield entry is a systemd unit on Linux and a launchd label on macOS, and the message names the kind.
+func TestYieldIsValidatedPerOS(t *testing.T) {
+	for _, c := range []struct {
+		goos, entry string
+		want        string // "" = accepted
+	}{
+		{"linux", "idol-demo.service", ""},
+		{"linux", "gradio@7860.service", ""},
+		{"linux", "idol-demo", `yield has "idol-demo"; each entry must be the name of a systemd user service`},
+		{"linux", "-x.service", `yield has "-x.service"`},
+		{"linux", "vesta.service", `yield has "vesta.service"`},
+		{"linux", "com.example.idol-demo", `systemd user service`},
+		{"darwin", "com.example.idol-demo", ""},
+		{"darwin", "idol-demo.service", ""},
+		{"darwin", "-x", `yield has "-x"; each entry must be the label of a launchd job`},
+		{"darwin", "a b", `launchd job`},
+		{"darwin", "app.getvesta.vesta", `yield has "app.getvesta.vesta"`},
+	} {
+		err := (Host{Yield: []string{c.entry}}).validateOn(c.goos)
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: yield %q: %v, want it accepted", c.goos, c.entry, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s: yield %q: %v, want an error with %q", c.goos, c.entry, err, c.want)
+		}
 	}
 }
 

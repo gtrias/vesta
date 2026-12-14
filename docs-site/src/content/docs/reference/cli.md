@@ -127,7 +127,7 @@ vesta keep --release UNIT...
 vesta keep
 ```
 
-Keeps the card for a systemd user unit that `host.json`'s `yield` lists: Vesta neither stops that unit nor starts a
+Keeps the card for a systemd user unit (on a Mac, a launchd job) that `host.json`'s `yield` lists: Vesta neither stops that unit nor starts a
 model, and a start is refused with a 409 naming the unit. A Deployment already serving keeps serving. With no argument it
 lists the `yield` units, whether each runs and its Keep. A Keep survives a restart of `vesta serve`.
 
@@ -263,7 +263,7 @@ vesta host check
 | `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
 | `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
-| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
+| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
 
 `--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
 keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
@@ -434,7 +434,8 @@ vesta serve
 
 Runs the daemon: the endpoint on port 7700 (and every `listen` address), the control socket
 `~/.local/state/vesta/control.sock`, the web UI at `/ui/`. It takes no flags, refuses `--json`, and holds a lock so only
-one runs per user. It runs as the systemd user unit `vesta.service`; see [Set up a Host](/docs/start/set-up-a-host/).
+one runs per user. It runs as the systemd user unit `vesta.service`, or on a Mac as the LaunchAgent `app.getvesta.vesta`; see
+[Set up a Host](/docs/start/set-up-a-host/).
 A Cookbook or Registry commit that fails to load does not stop it; the failure shows in `vesta ps` and `vesta metrics`.
 
 ### `vesta berth`

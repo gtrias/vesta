@@ -1,0 +1,38 @@
+gui/501/com.example.idol-demo = {
+	active count = 0
+	path = /Users/demo/Library/LaunchAgents/com.example.idol-demo.plist
+	type = LaunchAgent
+	state = not running
+
+	program = /Users/demo/.local/bin/idol-demo
+	arguments = {
+		/Users/demo/.local/bin/idol-demo
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		XPC_SERVICE_NAME => com.example.idol-demo
+	}
+
+	domain = gui/501 [100005]
+	asid = 100005
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	last exit code = 0
+
+	event triggers = {
+	}
+
+	endpoints = {
+		"com.example.idol-demo.sock" = {
+			pid = 77
+			port = 0x1b03
+		}
+	}
+
+	properties = runatload | inferred program
+}

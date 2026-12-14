@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -208,7 +209,7 @@ func New(h config.Host, cat *cookbook.Live, ex executor.Executor, st *telemetry.
 		kept:   keepState{by: map[string]Keep{}},
 		now:    time.Now,
 	}
-	m.yielder = yield.Units{}
+	m.yielder = yield.For(runtime.GOOS)
 	m.otherHolds = func() (uint64, bool) { return fit.OtherHolds(m.st, m.host) }
 	return m
 }

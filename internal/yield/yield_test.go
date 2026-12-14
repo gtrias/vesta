@@ -44,13 +44,13 @@ func calls(t *testing.T, log string) string {
 func TestStopStopsOnlyAnActiveUnit(t *testing.T) {
 	log := fakeSystemctl(t, false)
 
-	if ok, err := (Units{}).Stop(context.Background(), "down.service"); ok || err != nil {
+	if ok, err := (Systemd{}).Stop(context.Background(), "down.service"); ok || err != nil {
 		t.Fatalf("Stop(inactive) = %v, %v, want false, nil", ok, err)
 	}
 	if strings.Contains(calls(t, log), "stop") {
 		t.Fatalf("calls = %q: an inactive unit must not be stopped", calls(t, log))
 	}
-	if ok, err := (Units{}).Stop(context.Background(), "up.service"); !ok || err != nil {
+	if ok, err := (Systemd{}).Stop(context.Background(), "up.service"); !ok || err != nil {
 		t.Fatalf("Stop(active) = %v, %v, want true, nil", ok, err)
 	}
 	if want := "--user stop -- up.service"; !strings.Contains(calls(t, log), want) {
@@ -61,7 +61,7 @@ func TestStopStopsOnlyAnActiveUnit(t *testing.T) {
 // A stop systemctl refuses is an error that carries its message, and the unit is not reported as stopped.
 func TestStopReportsWhatSystemctlSays(t *testing.T) {
 	fakeSystemctl(t, true)
-	ok, err := (Units{}).Stop(context.Background(), "up.service")
+	ok, err := (Systemd{}).Stop(context.Background(), "up.service")
 	if ok || err == nil || !strings.Contains(err.Error(), "access denied") {
 		t.Fatalf("Stop = %v, %v, want an error saying access denied", ok, err)
 	}
@@ -70,7 +70,7 @@ func TestStopReportsWhatSystemctlSays(t *testing.T) {
 // Without systemctl the unit cannot be judged: that is an error, not a unit that is inactive.
 func TestStopWithoutSystemctlIsAnError(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if ok, err := (Units{}).Stop(context.Background(), "up.service"); ok || err == nil {
+	if ok, err := (Systemd{}).Stop(context.Background(), "up.service"); ok || err == nil {
 		t.Fatalf("Stop = %v, %v, want an error", ok, err)
 	}
 }
@@ -79,17 +79,28 @@ func TestStopWithoutSystemctlIsAnError(t *testing.T) {
 // the state is unknown: an error.
 func TestActiveReadsWithoutStopping(t *testing.T) {
 	log := fakeSystemctl(t, false)
-	if ok, err := (Units{}).Active(context.Background(), "up.service"); !ok || err != nil {
+	if ok, err := (Systemd{}).Active(context.Background(), "up.service"); !ok || err != nil {
 		t.Fatalf("Active(up) = %v, %v, want true, nil", ok, err)
 	}
-	if ok, err := (Units{}).Active(context.Background(), "down.service"); ok || err != nil {
+	if ok, err := (Systemd{}).Active(context.Background(), "down.service"); ok || err != nil {
 		t.Fatalf("Active(down) = %v, %v, want false, nil", ok, err)
 	}
 	if strings.Contains(calls(t, log), "stop") {
 		t.Fatalf("calls = %q: reading a unit must not stop it", calls(t, log))
 	}
 	t.Setenv("PATH", t.TempDir())
-	if ok, err := (Units{}).Active(context.Background(), "up.service"); ok || err == nil {
+	if ok, err := (Systemd{}).Active(context.Background(), "up.service"); ok || err == nil {
 		t.Fatalf("Active without systemctl = %v, %v, want an error", ok, err)
+	}
+}
+
+func TestStartCommandNamesTheServiceManagerOfTheUnit(t *testing.T) {
+	for unit, want := range map[string]string{
+		"idol-demo.service":     "systemctl --user start idol-demo.service",
+		"com.example.idol-demo": "launchctl kickstart gui/$(id -u)/com.example.idol-demo",
+	} {
+		if got := StartCommand(unit); got != want {
+			t.Errorf("StartCommand(%s) = %q, want %q", unit, got, want)
+		}
 	}
 }
