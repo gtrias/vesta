@@ -1,6 +1,6 @@
 # Install and first run: from nothing to a first answer in ten minutes
 
-Status: design, not built. Genar's answers go in [Open decisions for Genar](#open-decisions-for-genar). Evidence:
+Status: accepted 2026-12-14 (Genar accepted all ten recommendations in [Open decisions for Genar](#open-decisions-for-genar)); not built. Evidence:
 [docs/research/onboarding-audit.md](../../research/onboarding-audit.md) (the walk, with timings and a ranked friction
 list). Related: [macOS Hosts](2026-12-14-macos-host-design.md), [ADR 0016](../../adr/0016-registry-is-shared-cookbook-is-yours.md),
 [ADR 0018](../../adr/0018-hosts-without-berth-run-a-local-executor.md).
@@ -297,32 +297,42 @@ These stand unless Genar changes them.
 
 ## Open decisions for Genar
 
-Each has a recommendation; unanswered, the cards stay in `needs-triage`.
+Resolved 2026-12-14: Genar accepted the recommendation of each. The cards are `ready-for-agent`.
 
 1. **Cut `v0.1.0` and start publishing GitHub Releases** (linux amd64 and arm64, darwin arm64, `checksums.txt`, no code
    signing in v1)? *Recommended: yes, tag-driven, a `0.x` scheme until the CLI settles.* It is the only way `@latest` and
    an installer stop pointing at an arbitrary commit.
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 2. **Host `install.sh` at `getvesta.app/install.sh`**, published with the landing, as a checked `curl | sh`? *Recommended:
    yes; Homebrew tap and a `.deb` later, if people ask.*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 3. **May `vesta init` write to the home directory and start the service on its own** (Registry clone, a Cookbook at
    `~/vesta-cookbook`, a user systemd unit or LaunchAgent), with `--dry-run` and three questions? *Recommended: yes, never
    with `sudo`.*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 4. **Relax the dialect rule**: a launch without a `dialects.json` entry gets the built-in default or `none` and a warning,
    instead of an error and a 500? *Recommended: yes; it is the one rule that stops a Registry recipe from running as
    is.* Today's README says the opposite.
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 5. **Support a CPU-only Linux Host as "evaluation"** (local executor plus Docker, `--cpu`, LFM3 1.7B)? *Recommended:
    yes: it lets a stranger try Vesta without a GPU and lets CI prove the whole path. Cost: a Linux guard (a day).*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 6. **How is the first model chosen?** Computed from the Registry's proofs (fits with 15 % headroom, `chat` and `tools`
    gates, at most 8 GiB to download, ordered by index) with an owner override file, or a hand-curated list per card
    class? *Recommended: computed, with `vesta/starter.json` as the override; a curated list rots with the Registry.*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 7. **Accept the Registry's plain `install: URL#sha256` for Metal launches as the archive kind** (rather than waiting for
    the Registry to adopt `archive:`)? *Recommended: yes, accept both.*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 8. **`vesta doctor` as the name, `host check` kept as an alias?** *Recommended: yes.*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 9. **What may the Quick start promise?** NVIDIA on Linux and Apple Silicon (marked experimental), with AMD, Intel and CPU
    listed as "not yet" until proven. *Recommended: exactly that.* Listing AMD RDNA3/4 as supported needs one real walk
    on a Radeon first.
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 10. **Should the Web UI be able to install and start a model** (an Install button, `POST /install` exists)? Until now the
     UI never starts a download. *Recommended: yes; it is the empty state's one button.*
+   - **Decision, 2026-12-14: accepted.** Genar accepted the recommendation.
 
 ## Done when
 
