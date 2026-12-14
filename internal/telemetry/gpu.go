@@ -1,10 +1,12 @@
 package telemetry
 
 import (
+	"context"
 	"encoding/csv"
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -16,8 +18,8 @@ var gpuFieldNames = []string{"index", "pci.bus_id", "memory.used", "memory.total
 // gpuQueryArg is the --query-gpu flag for gpuFieldNames.
 var gpuQueryArg = "--query-gpu=" + strings.Join(gpuFieldNames, ",")
 
-// gpuReading is one GPU from one query, with memory in bytes.
-type gpuReading struct {
+// Reading is one GPU from one read of a GPUSource, with memory in bytes.
+type Reading struct {
 	Index     int
 	BusID     string // PCI bus id, e.g. 0000:01:00.0
 	VRAMUsed  uint64
@@ -28,7 +30,7 @@ type gpuReading struct {
 }
 
 // parseGPUCSV reads the output of `nvidia-smi <gpuQueryArg> --format=csv,noheader,nounits`. Memory is in MiB.
-func parseGPUCSV(out string) ([]gpuReading, error) {
+func parseGPUCSV(out string) ([]Reading, error) {
 	r := csv.NewReader(strings.NewReader(out))
 	r.FieldsPerRecord = len(gpuFieldNames)
 	r.TrimLeadingSpace = true
@@ -39,7 +41,7 @@ func parseGPUCSV(out string) ([]gpuReading, error) {
 	if len(records) == 0 {
 		return nil, errors.New("nvidia-smi reported no GPUs")
 	}
-	gpus := make([]gpuReading, 0, len(records))
+	gpus := make([]Reading, 0, len(records))
 	for _, rec := range records {
 		idx, err := parseNum(rec[0])
 		if err != nil {
@@ -53,7 +55,7 @@ func parseGPUCSV(out string) ([]gpuReading, error) {
 			}
 			v[i] = x
 		}
-		gpus = append(gpus, gpuReading{
+		gpus = append(gpus, Reading{
 			Index:     int(idx),
 			BusID:     strings.TrimSpace(rec[1]),
 			VRAMUsed:  mib(v[0]),
@@ -81,14 +83,28 @@ func mib(v float64) uint64 {
 	return uint64(v) * (1 << 20)
 }
 
+// GPUSource reads the Host's GPUs. A Linux Host's is the nvidia-smi stream, a Mac's the metal source. A source with a
+// cheaper way to read while a Deployment is active implements SetActive(bool).
+type GPUSource interface {
+	Read(ctx context.Context) ([]Reading, error)
+	Close() error
+}
+
+// activeSetter is the optional part of a GPUSource that follows whether a Deployment is active.
+type activeSetter interface{ SetActive(bool) }
+
 // readProcMeminfo returns the text of /proc/meminfo.
 func readProcMeminfo() (string, error) {
 	b, err := os.ReadFile("/proc/meminfo")
 	return string(b), err
 }
 
-// HostRAM returns this machine's RAM in use and its total, in bytes, from /proc/meminfo.
+// HostRAM returns this machine's RAM in use and its total, in bytes: from /proc/meminfo, and on darwin from sysctl and
+// vm_stat.
 func HostRAM() (used, total uint64, err error) {
+	if runtime.GOOS == "darwin" {
+		return darwinRAM(context.Background(), runTool)
+	}
 	s, err := readProcMeminfo()
 	if err != nil {
 		return 0, 0, err

@@ -22,10 +22,13 @@ type Sampler struct {
 	host        string
 	usage       func(context.Context) (map[string]uint64, error)
 	active      func() string
-	queryGPU    func(context.Context) (string, error) // nvidia-smi CSV for gpuQueryArg
+	src         GPUSource                             // where tick reads the GPUs; the nvidia-smi source unless the Host is a Mac
+	trackLost   bool                                  // src is nvidia-smi: cards can fall off the bus
+	queryGPU    func(context.Context) (string, error) // nvidia-smi CSV for gpuQueryArg, behind the nvidia source
 	smi         *smiStream                            // the stream readGPU reads while a Deployment is active
 	gpuActive   bool                                  // set by tick: a Deployment is active, so readGPU streams
 	readMeminfo func() (string, error)
+	hostRAM     func() (used, total uint64, err error)
 	procVersion func() string // the loaded nvidia module's description, nvml.ReadProcVersion
 	now         func() time.Time
 	rollupEvery time.Duration
@@ -80,7 +83,7 @@ func (s *Sampler) Unusable() string {
 // handle for GPU 0000:01:00.0") loses it at once, even when vesta started with the card already gone; a message
 // that names none ("No devices were found") relies on the seen cards and their misses. A failure that says NVML does
 // not start (nvml.Classify) says nothing of any card: it makes the Host's cards unusable until a query works again.
-func (s *Sampler) observeGPU(out string, err error) {
+func (s *Sampler) observeGPU(gpus []Reading, err error) {
 	present := map[string]bool{}
 	named := map[string]bool{} // cards the error itself calls out by bus id
 	switch {
@@ -106,10 +109,6 @@ func (s *Sampler) observeGPU(out string, err error) {
 			named[id] = true
 		}
 	default:
-		gpus, perr := parseGPUCSV(out)
-		if perr != nil {
-			return
-		}
 		s.setUnusable("")
 		for _, g := range gpus {
 			present[g.BusID] = true
@@ -201,7 +200,25 @@ func NewSampler(st *Store, host string, usage func(context.Context) (map[string]
 		poke:        make(chan struct{}, 1),
 	}
 	s.queryGPU = s.readGPU
+	s.src, s.trackLost = &nvidiaSource{query: func(ctx context.Context) (string, error) { return s.queryGPU(ctx) }, smi: s.smi}, true
+	s.hostRAM = s.linuxRAM
 	return s
+}
+
+// UseMetal makes s read an Apple Silicon Mac's GPU and RAM instead of nvidia-smi and /proc/meminfo. A Mac has one
+// integrated GPU, so no card can fall off the bus and the gpu_lost events never fire.
+func (s *Sampler) UseMetal() {
+	s.src, s.trackLost = newMetalSource(), false
+	s.hostRAM = HostRAM
+}
+
+// linuxRAM reads RAM through readMeminfo, which tests replace.
+func (s *Sampler) linuxRAM() (used, total uint64, err error) {
+	meminfo, err := s.readMeminfo()
+	if err != nil {
+		return 0, 0, fmt.Errorf("meminfo: %w", err)
+	}
+	return parseMeminfo(meminfo)
 }
 
 // Poke asks Run for a sample now, even when none is due: after something changed what the cards hold (an engine
@@ -234,7 +251,7 @@ func (s *Sampler) Run(ctx context.Context, every time.Duration) {
 	if err := s.store.Rollup(rollupAge); err != nil {
 		slog.Warn("telemetry rollup", "err", err)
 	}
-	defer s.smi.setActive(false)
+	defer s.src.Close()
 	ticks := time.NewTicker(every)
 	defer ticks.Stop()
 	rollups := time.NewTicker(s.rollupEvery)
@@ -293,20 +310,17 @@ func (s *Sampler) tick(ctx context.Context) (tried bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, s.tickTimeout)
 	defer cancel()
 	s.gpuActive = name != ""
-	out, err := s.queryGPU(ctx)
-	s.observeGPU(out, err)
+	if a, ok := s.src.(activeSetter); ok {
+		a.SetActive(s.gpuActive)
+	}
+	gpus, err := s.src.Read(ctx)
+	if s.trackLost {
+		s.observeGPU(gpus, err)
+	}
 	if err != nil {
 		return true, err
 	}
-	gpus, err := parseGPUCSV(out)
-	if err != nil {
-		return true, err
-	}
-	meminfo, err := s.readMeminfo()
-	if err != nil {
-		return true, fmt.Errorf("meminfo: %w", err)
-	}
-	ramUsed, ramTotal, err := parseMeminfo(meminfo)
+	ramUsed, ramTotal, err := s.hostRAM()
 	if err != nil {
 		return true, err
 	}
