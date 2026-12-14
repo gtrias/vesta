@@ -7,28 +7,29 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/discover"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/discover"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // ModelsSource holds what GET /models reads besides the Catalog, the Store and the Manager: the peers' measured
 // speeds and room, the Registry clone's download counts, and this Host's room.
 type ModelsSource struct {
-	peers       *discover.PeerSpeeds
-	registryDir string
-	room        func() fit.Report
+	peers        *discover.PeerSpeeds
+	registryDirs []string
+	room         func() fit.Report
 
 	mu        sync.Mutex
 	downloads map[string]int // nil until first read, and after ReloadDownloads
 }
 
-// NewModelsSource reads download counts from the clone holding registryDir ("" means none), and this Host's room
+// NewModelsSource reads download counts from the clones holding registryDirs (none reads none; the first Registry that
+// counts a model wins), and this Host's room
 // verdicts from room (see fit.Rooms; nil judges none).
-func NewModelsSource(registryDir string, room func() fit.Report) *ModelsSource {
-	return &ModelsSource{peers: discover.NewPeerSpeeds(), registryDir: registryDir, room: room}
+func NewModelsSource(registryDirs []string, room func() fit.Report) *ModelsSource {
+	return &ModelsSource{peers: discover.NewPeerSpeeds(), registryDirs: registryDirs, room: room}
 }
 
 // ReloadDownloads drops the download counts, so the next GET /models reads them again. Call it when the Catalog is
@@ -44,8 +45,12 @@ func (m *ModelsSource) downloadCounts() map[string]int {
 	defer m.mu.Unlock()
 	if m.downloads == nil {
 		m.downloads = map[string]int{}
-		if m.registryDir != "" {
-			m.downloads = discover.LoadDownloads(m.registryDir)
+		for _, dir := range m.registryDirs {
+			for k, n := range discover.LoadDownloads(dir) {
+				if _, ok := m.downloads[k]; !ok {
+					m.downloads[k] = n
+				}
+			}
 		}
 	}
 	return m.downloads

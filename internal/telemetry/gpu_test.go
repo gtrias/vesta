@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -18,7 +19,7 @@ func TestParseGPUCSV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []gpuReading{
+	want := []Reading{
 		{Index: 0, BusID: "0000:03:00.0", VRAMUsed: 31618 << 20, VRAMTotal: 32607 << 20, UtilPct: 99, PowerW: 450.86, TempC: 66.91},
 		// "[N/A]" power reads as 0, meaning unknown.
 		{Index: 1, BusID: "0000:04:00.0", VRAMUsed: 1024 << 20, VRAMTotal: 32607 << 20, UtilPct: 0, PowerW: 0, TempC: 40},
@@ -61,6 +62,9 @@ func TestParseMeminfoRequiresTotalAndAvailable(t *testing.T) {
 }
 
 func TestReadProcMeminfo(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: there is no /proc/meminfo (macOS Host, slice 3)")
+	}
 	out, err := readProcMeminfo()
 	if err != nil {
 		t.Fatal(err)

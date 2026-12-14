@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // protoDir writes a tiny prototype directory: three samples (a bare group, default- and task-), their results and

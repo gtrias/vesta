@@ -11,7 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/sockettest"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // host lays out a Host's llamos directories under root and returns the Dirs of its vesta ones.
@@ -213,7 +214,7 @@ func TestMigrateDryRunChangesNothingAndNamesEachStep(t *testing.T) {
 }
 
 func TestMigrateRefusesWhileADaemonAnswers(t *testing.T) {
-	root := t.TempDir()
+	root := sockettest.Dir(t)
 	d := host(t, root)
 	sock := filepath.Join(root, "state", OldName, "control.sock")
 	l, err := net.Listen("unix", sock)

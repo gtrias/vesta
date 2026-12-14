@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 func TestModelsListsTheFleet(t *testing.T) {
@@ -31,7 +33,7 @@ func TestModelsListsTheFleet(t *testing.T) {
 		t.Fatal(err)
 	}
 	const short = "needs 99 GiB RAM; test has 8 GiB"
-	d.Fleet, d.Models = fl, NewModelsSource("", func() fit.Report {
+	d.Fleet, d.Models = fl, NewModelsSource(nil, func() fit.Report {
 		return fit.Report{Why: map[string]string{cookbooktest.BaseID: short}, Installed: map[string]bool{cookbooktest.BaseID: false}}
 	})
 
@@ -55,5 +57,34 @@ func TestModelsListsTheFleet(t *testing.T) {
 	if rec := send(t, Handler(d), http.MethodGet, "/models?sort=used", ""); !json.Valid(rec.Body.Bytes()) ||
 		rec.Code != http.StatusOK {
 		t.Fatalf("sort=used: %d", rec.Code)
+	}
+}
+
+// The download counts of several Registry clones are merged, the first Registry's count winning a model both have.
+func TestModelsSourceMergesDownloadsOfSeveralRegistries(t *testing.T) {
+	var dirs []string
+	for i, body := range []string{
+		`{"name": "shared", "downloads": {"last_30d": 10}}`,
+		`{"name": "shared", "downloads": {"last_30d": 99}}`,
+	} {
+		root := t.TempDir()
+		reg := filepath.Join(root, "registry")
+		models := filepath.Join(root, "data", "registry", "model")
+		for _, d := range []string{reg, models} {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		files := map[string]string{"shared.json": body, "only.json": `{"name": "only` + string(rune('a'+i)) + `", "downloads": {"last_30d": 5}}`}
+		for name, content := range files {
+			if err := os.WriteFile(filepath.Join(models, name), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dirs = append(dirs, reg)
+	}
+	got := NewModelsSource(dirs, nil).downloadCounts()
+	if got["shared"] != 10 || got["onlya"] != 5 || got["onlyb"] != 5 {
+		t.Fatalf("downloads = %v, want shared 10 (the first Registry's) and both only* models", got)
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 var (
@@ -166,7 +166,7 @@ func sameRecipe(a, b cookbook.Recipe) bool {
 // describe names the recipe that holds an id, for a conflict message.
 func describe(r cookbook.Recipe) string {
 	switch {
-	case r.Source == "registry":
+	case r.Source != "cookbook":
 		return "a Registry recipe"
 	case r.Draft:
 		return "a Draft with other settings"

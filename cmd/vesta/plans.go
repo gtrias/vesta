@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 func init() {

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // KeepReply is what GET and POST /keep return: the units of host.json's yield with their state and Keep, and, for a

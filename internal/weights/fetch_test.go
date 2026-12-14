@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // hub is a fake Hugging Face hub serving org/m at rev: its tree, and its files through a redirect to /cdn/.

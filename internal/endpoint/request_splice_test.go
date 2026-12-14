@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/dialect"
 )
 
 // The members a client's conversation lives in: a Dialect must leave their bytes as sent, whitespace, key order,

@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // side is one Host in these tests: a real control handler over its own fleet and client registry in a temp dir.
@@ -319,6 +319,30 @@ func TestHostLsProbesThePeersAtOnce(t *testing.T) {
 	}
 	if peak.Load() != 3 || time.Since(start) > 250*time.Millisecond {
 		t.Fatalf("peak %d probes at once in %v, want 3 at once in about 100ms", peak.Load(), time.Since(start))
+	}
+}
+
+// A peer that answers but cannot use its cards says so in host ls: the cause in the table, the why under it.
+func TestHostLsSaysWhyAPeerCannotLoadAModel(t *testing.T) {
+	why := "gpu-unusable: the driver and its libraries are two versions (kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"
+	if got := cardsDown(peerapi.HelloReply{GPUUnusable: why[len("gpu-unusable: "):], GPULost: []string{"0000:01:00.0"}}); got != why {
+		t.Fatalf("cardsDown = %q, want the unusable driver first: %q", got, why)
+	}
+	if got := cardsDown(peerapi.HelloReply{GPULost: []string{"0000:01:00.0"}}); got != "gpu-lost: 0000:01:00.0 fell off the bus; the Host needs a reboot" {
+		t.Fatalf("cardsDown for a lost card = %q", got)
+	}
+	if got := cardsDown(peerapi.HelloReply{}); got != "" {
+		t.Fatalf("cardsDown with working cards = %q", got)
+	}
+	rows := []hostRow{{Peer: fleet.Peer{Name: "kelymaster", URL: "http://100.64.0.3:7700", Cards: []string{"rtx-3090-24gb"}}, State: "up", Version: "3f65714", Down: why}}
+	var out bytes.Buffer
+	if err := writeHostLs(&out, "alpaca", "3f65714", "3f65714", rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"up     gpu-unusable\n", "kelymaster: gpu-unusable: the driver and its libraries are two versions", "reboot, or reload the nvidia module"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("table:\n%s\nwant %q", out.String(), want)
+		}
 	}
 }
 

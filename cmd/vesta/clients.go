@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 var clientsUsage = "clients add NAME --harness " + strings.Join(append(clients.Harnesses(), "other"), "|") + `

@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // Lab opens a session of the Registry lab for one recipe; Open returns once the lab has checked the recipe, so a

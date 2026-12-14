@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // wrapperWait is how long a Deployment waits for the card before Berth refuses it (passed to the wrapper as --wait).
@@ -238,11 +238,8 @@ func notGranted(path string, off int64) string {
 	return strings.Join(lines, "; ")
 }
 
-// wrapperCmd is the command that runs `berth run` for s, with its stdout and stderr going to out. Pdeathsig makes the
-// kernel SIGTERM the wrapper when vesta dies, so Berth forwards the signal to the engine's group and releases the lease
-// instead of leaving the engine running unleased. Go caveat: Pdeathsig fires when the OS thread that started the
-// process exits, not when vesta does. vesta never LockOSThreads the goroutines that start wrappers, so that thread lives
-// as long as the process.
+// wrapperCmd is the command that runs `berth run` for s, with its stdout and stderr going to out and the process
+// attributes of wrapperSysProcAttr.
 func (e *Executor) wrapperCmd(s executor.Spec, out *os.File) *exec.Cmd {
 	argv := []string{"run", "--socket", e.sock, "--as", s.Name, "--priority", wrapperPriority, "--wait", wrapperWait, "--fail-closed"}
 	if s.Container != "" {
@@ -254,7 +251,7 @@ func (e *Executor) wrapperCmd(s executor.Spec, out *os.File) *exec.Cmd {
 	cmd.Dir = s.Dir
 	cmd.Env = append(os.Environ(), s.Env...)
 	cmd.Stdout, cmd.Stderr = out, out
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
+	cmd.SysProcAttr = wrapperSysProcAttr()
 	return cmd
 }
 

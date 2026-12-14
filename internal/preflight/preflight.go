@@ -12,19 +12,22 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/executor/berth"
-	"github.com/gtrias/vesta/internal/install"
-	"github.com/gtrias/vesta/internal/units"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor/berth"
+	"github.com/vestahq/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/nvml"
+	"github.com/vestahq/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 // Levels of a Finding, the same ones the Harness checks of internal/clients report.
@@ -59,18 +62,42 @@ type Env struct {
 	DockerInfo   func(ctx context.Context) error // nil when docker reaches a daemon that answers docker info
 	StoreFree    func(h config.Host) uint64      // free bytes at the store, or at its nearest existing parent
 	Writable     func(dir string) error          // nil when dir can be written
+	// NvidiaSMI runs nvidia-smi once and returns what it printed, stdout and stderr together, and its error; nil skips
+	// the driver check.
+	NvidiaSMI func(ctx context.Context) (string, error)
+	// Sysctl reads one sysctl key of a Mac (`sysctl -n KEY`); nil on any other machine, which skips the Apple card check.
+	Sysctl func(ctx context.Context, key string) (string, error)
+	// ProcVersion is the content of /proc/driver/nvidia/version, "" when the module is not loaded.
+	ProcVersion func() string
 }
 
 // Real is the Env of this machine.
 func Real() Env {
-	return Env{
+	env := Env{
 		LookPath:     exec.LookPath,
 		DialSocket:   dialSocket,
 		NixAvailable: install.NixRunner{}.Available,
 		DockerInfo:   func(ctx context.Context) error { return install.DockerInfo(ctx, "docker") },
 		StoreFree:    weights.Free,
 		Writable:     writable,
+		NvidiaSMI:    nvidiaSMI,
+		ProcVersion:  nvml.ReadProcVersion,
 	}
+	if runtime.GOOS == "darwin" {
+		env.Sysctl = sysctl
+	}
+	return env
+}
+
+func sysctl(ctx context.Context, key string) (string, error) {
+	out, err := exec.CommandContext(ctx, "sysctl", "-n", key).Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// nvidiaSMI asks nvidia-smi for each card's name and driver version.
+func nvidiaSMI(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader").CombinedOutput()
+	return string(out), err
 }
 
 func dialSocket(path string) error {
@@ -91,7 +118,7 @@ const lowSpace = 50 * units.GiB
 // not answer.
 const nixWait = 30 * time.Second
 
-// Run checks h against its merged Catalog and returns the Findings, ok ones included, in a fixed order: one per check, but one per unknown card and per missing adopted path. cat
+// Run checks h against its merged Catalog and returns the Findings, ok ones included, in a fixed order: one per check, but one per Registry, per unknown card and per missing adopted path. cat
 // may be nil when the Catalog did not load: the checks that need it are then left out and the caller reports why.
 func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []Finding {
 	ctx, cancel := context.WithTimeout(ctx, nixWait)
@@ -100,8 +127,13 @@ func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []F
 	if cat != nil {
 		out = append(out, cards(h, cat)...)
 	}
-	out = append(out, registry(h), lab(h, env))
-	out = append(out, berthBin(h, env), berthSocket(h, env))
+	out = append(out, driver(ctx, h, env)...)
+	out = append(out, appleCard(ctx, h, env)...)
+	out = append(out, registries(h)...)
+	out = append(out, lab(h, env))
+	if h.ExecutorKind(runtime.GOOS) == config.ExecutorBerth {
+		out = append(out, berthBin(h, env), berthSocket(h, env))
+	}
 	if cat != nil {
 		out = append(out, tools(ctx, h, cat, env)...)
 		out = append(out, images(h, cat))
@@ -117,7 +149,7 @@ func cards(h config.Host, cat *cookbook.Catalog) []Finding {
 	for _, id := range h.Cards {
 		if _, ok := cat.Cards[id]; !ok {
 			out = append(out, Finding{Error, "cards", fmt.Sprintf("card %q is not in the Catalog", id),
-				fmt.Sprintf("name a card of %s or %s in host.json (the id of a file under their cards/)", h.Registry, h.Cookbook)})
+				fmt.Sprintf("name a card of %s or %s in host.json (the id of a file under their cards/)", strings.Join(h.Registry.Dirs(), ", "), h.Cookbook)})
 		}
 	}
 	if len(out) == 0 {
@@ -126,22 +158,71 @@ func cards(h config.Host, cat *cookbook.Catalog) []Finding {
 	return out
 }
 
-func registry(h config.Host) Finding {
-	dir := filepath.Join(h.Registry, "cards")
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return Finding{Error, "registry", fmt.Sprintf("%s has no cards/ directory", h.Registry),
-			"set registry in host.json to the registry/ subdirectory of the local-ai-registry clone, the one holding cards/, engines/ and recipes/"}
+// driver runs nvidia-smi once. A Host that cannot start NVML (the loaded kernel module and the libraries are two
+// versions, the driver is not loaded) is an error that names both versions: its Deployments would wait for a card
+// nothing can grant. No nvidia-smi on the PATH is a warning, as the Sampler and the card checks need it. No finding when
+// the Host has no cards or env cannot run it.
+func driver(ctx context.Context, h config.Host, env Env) []Finding {
+	if env.NvidiaSMI == nil || len(h.Cards) == 0 {
+		return nil
 	}
-	return Finding{Level: OK, Check: "registry", Message: h.Registry}
+	if _, err := env.LookPath("nvidia-smi"); err != nil {
+		return []Finding{{Warn, "nvidia driver", "nvidia-smi is not on PATH, so vesta cannot read the cards",
+			"install the NVIDIA driver, or put its directory on the PATH vesta serve runs with"}}
+	}
+	module := ""
+	if env.ProcVersion != nil {
+		module = env.ProcVersion()
+	}
+	out, err := env.NvidiaSMI(ctx)
+	if err == nil {
+		driver := "unknown"
+		if line, _, _ := strings.Cut(strings.TrimSpace(out), "\n"); line != "" {
+			if _, v, ok := strings.Cut(line, ","); ok {
+				driver = strings.TrimSpace(v)
+			}
+		}
+		msg := "nvidia-smi answers: driver " + driver
+		if m := nvml.ModuleVersion(module); m != "" {
+			msg += ", kernel module " + m
+		}
+		return []Finding{{Level: OK, Check: "nvidia driver", Message: msg}}
+	}
+	text := out + " " + err.Error()
+	if p, ok := nvml.Classify(text, module); ok {
+		return []Finding{{Error, "nvidia driver", "nvidia-smi cannot use the driver: " + p.Detail(), nvml.Fix}}
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+	return []Finding{{Error, "nvidia driver", "nvidia-smi failed: " + first + " (" + err.Error() + ")",
+		"run nvidia-smi and fix what it reports; vesta cannot start a Deployment until it works"}}
+}
+
+// registries checks each Registry has a cards/ directory: one finding per Registry, named when the Host has several.
+func registries(h config.Host) []Finding {
+	var out []Finding
+	for _, r := range h.Registry {
+		label := r.Path
+		if len(h.Registry) > 1 {
+			label = r.Name + " (" + r.Path + ")"
+		}
+		if fi, err := os.Stat(filepath.Join(r.Path, "cards")); err != nil || !fi.IsDir() {
+			out = append(out, Finding{Error, "registry", label + " has no cards/ directory",
+				"set registry in host.json to the registry/ subdirectory of the local-ai-registry clone, the one holding cards/, engines/ and recipes/"})
+			continue
+		}
+		out = append(out, Finding{Level: OK, Check: "registry", Message: label})
+	}
+	return out
 }
 
 // lab reports what vesta prove needs beyond the Registry's files: the whole local-ai-registry clone, whose lab/lab.py
 // sits beside the registry/ directory, and python3 on the PATH of the daemon, which runs it. Only a warning: a Host
 // serves without proving.
 func lab(h config.Host, env Env) Finding {
-	dir, err := filepath.EvalSymlinks(h.Registry)
+	dirOf := h.LabDir()
+	dir, err := filepath.EvalSymlinks(dirOf)
 	if err != nil {
-		dir = h.Registry
+		dir = dirOf
 	}
 	labPy := filepath.Join(filepath.Dir(dir), "lab", "lab.py")
 	if _, err := os.Stat(labPy); err != nil {
@@ -209,7 +290,7 @@ func tools(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) [
 		}{{container, &docker}, {isNix, &nix}} {
 			switch {
 			case !c.on:
-			case r.Source == "registry":
+			case h.Foreign(r.Source):
 				c.n.registry++
 			default:
 				c.n.own++
@@ -259,7 +340,7 @@ func images(h config.Host, cat *cookbook.Catalog) Finding {
 	}
 	refused := map[string]bool{}
 	for _, r := range cat.Recipes {
-		if r.Source != "registry" || !slices.Contains(h.Cards, r.Card) {
+		if !h.Foreign(r.Source) || !slices.Contains(h.Cards, r.Card) {
 			continue
 		}
 		if l, err := cat.Launch(r); err == nil && l.Kind != "host" && l.Image != "" && !config.ImageAllowed(l.Image, allow) {
@@ -345,4 +426,40 @@ func adopted(h config.Host) []Finding {
 		out = append(out, Finding{Level: OK, Check: "adopted", Message: fmt.Sprintf("%d adopted paths exist", len(h.Adopted))})
 	}
 	return out
+}
+
+// appleCard names the card id of this Mac: its chip (machdep.cpu.brand_string, "Apple M2 Pro") and its memory
+// (hw.memsize) make "apple-m2-pro-16gb", since the same chip ships with several memory sizes. It is a warning when the
+// Host's cards do not list it, as a Mac's recipes target that card. No finding off a Mac.
+func appleCard(ctx context.Context, h config.Host, env Env) []Finding {
+	if env.Sysctl == nil {
+		return nil
+	}
+	brand, err := env.Sysctl(ctx, "machdep.cpu.brand_string")
+	if err != nil {
+		return []Finding{{Warn, "apple card", "sysctl machdep.cpu.brand_string failed: " + err.Error(), "run it by hand and fix what it reports"}}
+	}
+	mem, err := env.Sysctl(ctx, "hw.memsize")
+	bytes, perr := strconv.ParseUint(strings.TrimSpace(mem), 10, 64)
+	if err != nil || perr != nil || bytes == 0 {
+		return []Finding{{Warn, "apple card", fmt.Sprintf("sysctl hw.memsize answered %q", mem), "run it by hand and fix what it reports"}}
+	}
+	id := AppleCardID(brand, bytes)
+	if slices.Contains(h.Cards, id) {
+		return []Finding{{Level: OK, Check: "apple card", Message: fmt.Sprintf("%s (%s, %s of memory)", id, strings.TrimSpace(brand), units.Bytes(bytes))}}
+	}
+	return []Finding{{Warn, "apple card", fmt.Sprintf("this Mac is %s (%s, %s of memory); host.json cards is %s",
+		id, strings.TrimSpace(brand), units.Bytes(bytes), strings.Join(h.Cards, ", ")),
+		fmt.Sprintf("put %q in cards, with a card file for it in the Cookbook (cards/apple/%s.json: vendor apple, backend metal, vram_gb %d, match.unifiedMemory true)",
+			id, id, bytes/units.GiB)}}
+}
+
+// AppleCardID is the id of the card of a Mac with chip brand (machdep.cpu.brand_string) and memsize bytes of memory:
+// "apple-m2-pro-16gb".
+func AppleCardID(brand string, memsize uint64) string {
+	chip := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(brand)), "-"))
+	if !strings.HasPrefix(chip, "apple-") {
+		chip = "apple-" + chip
+	}
+	return fmt.Sprintf("%s-%dgb", chip, (memsize+units.GiB/2)/units.GiB)
 }

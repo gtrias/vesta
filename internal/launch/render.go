@@ -12,12 +12,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/install/mark"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 // Render turns a recipe into a runnable Spec and the base URL its engine answers at, with no trailing slash.

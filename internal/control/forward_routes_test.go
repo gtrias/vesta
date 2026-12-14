@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // forwardFixture is a Host "alpaca" whose Fleet has one peer, vicuna, served by handler. The peer's key is "k3y".

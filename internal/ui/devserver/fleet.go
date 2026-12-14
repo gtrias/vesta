@@ -12,15 +12,15 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/endpoint"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/endpoint"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // devFleet builds this Host's Fleet: dev-peer, a second Host run in this process (devPeer); dev-old, an older vesta
@@ -117,7 +117,7 @@ func devPeer(ctx context.Context, dir string, cat *cookbook.Live, selfURL, selfT
 	}()
 	room := func() fit.Report { return fit.Rooms(h, fit.Real, cat.Current(), st) }
 	ctl := control.Handler(control.Deps{Host: h, Catalog: cat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
-		Stopping: stopping, Models: control.NewModelsSource("", room)})
+		Stopping: stopping, Models: control.NewModelsSource(nil, room)})
 	ep := endpoint.New(endpoint.Deps{Host: h, Catalog: cat, Manager: mgr, Keys: keys, Store: st, Fleet: fl, Speeds: st,
 		Room: room, Control: ctl, Version: "dev", Stopping: stopping})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

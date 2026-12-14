@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // Why a Pool chose the member that answered, as the Request record keeps it (ADR 0011).
@@ -80,8 +80,8 @@ func (s *Server) resolve(ctx context.Context, client clients.Client, model strin
 		// An Alias pinned to a peer's lost card fails here with the cause, instead of the peer's engine failing
 		// after a wait. Only a Pool may fall back to another member.
 		if p := target.Peer; p != nil {
-			if lost := s.peerLost(ctx, *p); len(lost) > 0 {
-				return nil, "", fmt.Errorf("%q runs on %s: %w (%s)", model, p.Name, deploy.ErrGPULost, strings.Join(lost, ", "))
+			if err := s.peerCards(ctx, *p).err(); err != nil {
+				return nil, "", fmt.Errorf("%q runs on %s: %w", model, p.Name, err)
 			}
 		}
 		return []candidate{{target: target}}, "", nil
@@ -104,7 +104,7 @@ func (s *Server) resolve(ctx context.Context, client clients.Client, model strin
 	}
 	cands, err := choose(model, members, active, fitFor, func(ps []fleet.Peer) map[string]map[string]bool {
 		return s.peerActive(ctx, ps)
-	}, func(ms []fleet.Target) []fleet.Target { return s.dropLostPeers(ctx, ms) }, needsOf(rb.object()))
+	}, func(ms []fleet.Target) ([]fleet.Target, error) { return s.dropDownPeers(ctx, ms) }, needsOf(rb.object()))
 	return cands, model, err
 }
 
@@ -116,11 +116,11 @@ func (s *Server) resolve(ctx context.Context, client clients.Client, model strin
 // request to the next. When none has the context, the members with the most stand in for them, ordered the same way
 // and each with the reason "context": the estimate runs high, so the engine has the last word. A member whose card is
 // contested drops out when any member fits: the start path refuses the others with the cause. Members on a peer with
-// a lost card are dropped by dropLost (nil keeps them), and only when the member holding this Host's card does not
-// take the request: a peer's /status is not asked for a request that needs no peer. When that leaves no member, the
-// Pool fails with deploy.ErrGPULost.
+// a lost or unusable card are dropped by dropDown (nil keeps them), and only when the member holding this Host's card
+// does not take the request: a peer's /status is not asked for a request that needs no peer. When that leaves no
+// member, the Pool fails with the error dropDown gives (deploy.ErrGPULost or deploy.ErrGPUUnusable).
 func choose(pool string, members []fleet.Target, active string, fitFor func(fleet.Target) bool, peerActive func([]fleet.Peer) map[string]map[string]bool,
-	dropLost func([]fleet.Target) []fleet.Target, n needs) ([]candidate, error) {
+	dropDown func([]fleet.Target) ([]fleet.Target, error), n needs) ([]candidate, error) {
 	if !slices.ContainsFunc(members, func(m fleet.Target) bool { return m.Peer != nil }) {
 		return rank(pool, members, active, fitFor, nil, n)
 	}
@@ -131,9 +131,10 @@ func choose(pool string, members []fleet.Target, active string, fitFor func(flee
 	if err != nil || (first[0].target.Peer == nil && first[0].target.Offer.Recipe.ID == active) {
 		return first, err
 	}
-	if dropLost != nil {
-		if members = dropLost(members); len(members) == 0 {
-			return nil, fmt.Errorf("pool %q: %w", pool, deploy.ErrGPULost)
+	if dropDown != nil {
+		var why error
+		if members, why = dropDown(members); len(members) == 0 {
+			return nil, fmt.Errorf("pool %q: %w", pool, why)
 		}
 	}
 	return rank(pool, members, active, fitFor, peerActive, n)
@@ -243,65 +244,92 @@ func (s *Server) peerActive(ctx context.Context, peers []fleet.Peer) map[string]
 	return out
 }
 
-// peerLostTTL is how long a peer's lost cards are remembered: a card falls off the bus once and stays gone until a
-// reboot, so a request need not ask the peer every time.
-const peerLostTTL = 10 * time.Second
+// peerCardsTTL is how long a peer's card state is remembered: a card falls off the bus once and stays gone until a
+// reboot, and a driver mismatch lasts until one too, so a request need not ask the peer every time.
+const peerCardsTTL = 10 * time.Second
 
-// peerLost returns the PCI bus ids of the cards of peer p that fell off the bus, from its GET /status (gpu_lost),
-// cached for peerLostTTL, an unanswered read too. A peer that does not answer, answers without the field (an older
-// vesta) or is skipped as down reports none: only a card the peer says is lost takes it out of the choice.
-func (s *Server) peerLost(ctx context.Context, p fleet.Peer) []string {
-	s.lostMu.Lock()
-	if c, ok := s.lost[p.Name]; ok && time.Now().Before(c.until) {
-		s.lostMu.Unlock()
-		return c.ids
+// cardState is what a peer's GET /status says about its cards: the PCI bus ids of those that fell off the bus, and why
+// none can be used ("" when they can).
+type cardState struct {
+	Lost     []string
+	Unusable string
+}
+
+// err is the failure a request for a model on that Host gets, nil when its cards work: it wraps deploy.ErrGPUUnusable,
+// or deploy.ErrGPULost naming the cards.
+func (c cardState) err() error {
+	switch {
+	case c.Unusable != "":
+		return fmt.Errorf("%w: %s", deploy.ErrGPUUnusable, c.Unusable)
+	case len(c.Lost) > 0:
+		return fmt.Errorf("%w (%s)", deploy.ErrGPULost, strings.Join(c.Lost, ", "))
 	}
-	s.lostMu.Unlock()
-	ids, err := s.peerStatusLost(ctx, p)
+	return nil
+}
+
+// peerCards returns the card state of peer p from its GET /status (gpu_lost, gpu_unusable), cached for peerCardsTTL, an
+// unanswered read too. A peer that does not answer, answers without the fields (an older vesta) or is skipped as down
+// reports cards that work: only a state the peer says takes it out of the choice.
+func (s *Server) peerCards(ctx context.Context, p fleet.Peer) cardState {
+	s.cardsMu.Lock()
+	if c, ok := s.cards[p.Name]; ok && time.Now().Before(c.until) {
+		s.cardsMu.Unlock()
+		return c.state
+	}
+	s.cardsMu.Unlock()
+	state, err := s.peerStatusCards(ctx, p)
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil // the caller left; that says nothing of the peer
+			return cardState{} // the caller left; that says nothing of the peer
 		}
 		// A slow or failing /status does not mark the peer down, so remember that it said nothing: the next request
 		// need not wait peerStateTimeout again.
-		ids = nil
+		state = cardState{}
 	}
-	s.lostMu.Lock()
-	s.lost[p.Name] = lostCache{ids: ids, until: time.Now().Add(peerLostTTL)}
-	s.lostMu.Unlock()
-	return ids
+	s.cardsMu.Lock()
+	s.cards[p.Name] = cardsCache{state: state, until: time.Now().Add(peerCardsTTL)}
+	s.cardsMu.Unlock()
+	return state
 }
 
-// lostCache is a peer's lost cards as last read, good until.
-type lostCache struct {
-	ids   []string
+// cardsCache is a peer's card state as last read, good until.
+type cardsCache struct {
+	state cardState
 	until time.Time
 }
 
-func (s *Server) peerStatusLost(ctx context.Context, p fleet.Peer) ([]string, error) {
+func (s *Server) peerStatusCards(ctx context.Context, p fleet.Peer) (cardState, error) {
 	var st struct {
-		GPULost []string `json:"gpu_lost"`
+		GPULost     []string `json:"gpu_lost"`
+		GPUUnusable string   `json:"gpu_unusable"`
 	}
 	if err := s.peers.GetUnlessDown(ctx, p, s.deps.Fleet.Token, peerapi.ControlPrefix+"/status", peerStateTimeout, &st); err != nil {
-		return nil, err
+		return cardState{}, err
 	}
-	return st.GPULost, nil
+	return cardState{Lost: st.GPULost, Unusable: st.GPUUnusable}, nil
 }
 
-// dropLostPeers removes the members that run on a peer with a lost card. A peer reports its lost cards by PCI bus id,
-// not by the Cookbook's card name, so one lost card takes the whole peer out: that Host needs a reboot before it loads
-// anything.
-func (s *Server) dropLostPeers(ctx context.Context, members []fleet.Target) []fleet.Target {
-	lostPeer := map[string]bool{}
+// dropDownPeers removes the members that run on a peer whose cards cannot take an engine: one with a lost card or a
+// driver that does not work. It returns the members left and, for the first peer dropped, why. A peer reports a lost card
+// by PCI bus id, not by the Cookbook's card name, so one lost card takes the whole peer out: that Host needs a reboot
+// before it loads anything.
+func (s *Server) dropDownPeers(ctx context.Context, members []fleet.Target) ([]fleet.Target, error) {
+	down := map[string]error{}
+	var first error
 	for _, m := range members {
 		if m.Peer == nil {
 			continue
 		}
-		if _, seen := lostPeer[m.Peer.Name]; !seen {
-			lostPeer[m.Peer.Name] = len(s.peerLost(ctx, *m.Peer)) > 0
+		if _, seen := down[m.Peer.Name]; !seen {
+			err := s.peerCards(ctx, *m.Peer).err()
+			if err != nil {
+				err = fmt.Errorf("%s: %w", m.Peer.Name, err)
+				first = cmp.Or(first, err)
+			}
+			down[m.Peer.Name] = err
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(members), func(m fleet.Target) bool { return m.Peer != nil && lostPeer[m.Peer.Name] })
+	return slices.DeleteFunc(slices.Clone(members), func(m fleet.Target) bool { return m.Peer != nil && down[m.Peer.Name] != nil }), first
 }
 
 // peerPSTTL is how long a peer's /ps answer, or its silence, is remembered: a slow peer then costs one wait of

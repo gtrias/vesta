@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/draft"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/draft"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // ProfileView is one engine profile with its recipes on this Host's cards, as the Profiles view shows it.

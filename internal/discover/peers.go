@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // peerTimeout bounds one peer's reply; peerTTL is how long a reply, or a failure, is reused.

@@ -8,10 +8,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // ModelView is one alias on this host, as the web UI shows it.
@@ -42,9 +43,15 @@ type StatusReply struct {
 	// GPULost names the PCI bus ids of the cards that fell off the bus, ascending; always an array, empty when
 	// no card is lost or the Host has no Sampler.
 	GPULost []string `json:"gpu_lost"`
+	// GPUUnusable is why no card can be used while nvidia-smi cannot start NVML (a driver/library mismatch, a driver
+	// not loaded), with what to do; "" when the cards work.
+	GPUUnusable string `json:"gpu_unusable"`
 	// Aliases are every alias of the Cookbook, sorted: the same on every Host, so the web UI gives each alias one
 	// colour across the Fleet.
 	Aliases []string `json:"aliases"`
+	// Memory is how this Host counts its card memory: kind "unified" (a Mac: GPU memory, with its limit and the RAM
+	// it is part of) or "dedicated" (VRAM). Storage and wire names stay vram_*; this carries the word.
+	Memory gpumem.View `json:"memory"`
 	// CatalogError is the Cookbook or Registry commit serve refused to load, and what it uses instead, until a good one
 	// is swapped in; null when the Catalog in use is the current one.
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
@@ -196,14 +203,16 @@ func Status(d Deps) (StatusReply, error) {
 		newest = &sample
 	}
 	reply := StatusReply{
-		Host:    d.Host.Name,
-		Models:  modelViews(offers, d.Manager.List(), newest),
-		Claims:  d.Manager.Claims(),
-		Held:    d.Manager.Held(),
-		Units:   d.Manager.Units(),
-		Sample:  newest,
-		GPULost: gpuLost(d),
-		Aliases: slices.Sorted(maps.Keys(cat.Aliases)),
+		Host:        d.Host.Name,
+		Models:      modelViews(offers, d.Manager.List(), newest),
+		Claims:      d.Manager.Claims(),
+		Held:        d.Manager.Held(),
+		Units:       d.Manager.Units(),
+		Sample:      newest,
+		GPULost:     gpuLost(d),
+		GPUUnusable: gpuUnusable(d),
+		Aliases:     slices.Sorted(maps.Keys(cat.Aliases)),
+		Memory:      hostMemory(d).View(),
 
 		CatalogError: d.Catalog.Refusal(),
 	}
@@ -211,6 +220,15 @@ func Status(d Deps) (StatusReply, error) {
 		reply.Claims = []string{}
 	}
 	return reply, nil
+}
+
+// hostMemory is how d's Host counts its memory (fit.Real's reading of this machine).
+func hostMemory(d Deps) gpumem.Memory {
+	var cards map[string]cookbook.Card
+	if cat := d.Catalog.Current(); cat != nil {
+		cards = cat.Cards
+	}
+	return d.machine().Memory(d.Host, gpumem.Unified(d.Host, cards))
 }
 
 // modelViews lists offers in their order. Each carries its latest run in statuses (the run with the latest Since).

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
 )
 
 // fakeLabPy stands in for the Registry's lab/lab.py: it checks the frozen launch and the card are where lab.py reads

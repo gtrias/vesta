@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // publishLabPy stands in for lab.py's try --dry-run (the recipe, its engine pinned) and check (a finding about a
@@ -199,4 +199,19 @@ func keys(m map[string]string) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// A Direct publish is for the owner's own Registry: the branch goes to its repository, no fork is made, and the pull
+// request opens there from the owner's own branch.
+func TestPublishDirectSkipsTheFork(t *testing.T) {
+	p, g, _, r, l := pubWorld(t, "load chat reasoning tools context speed")
+	p.Direct = true
+	pub, err := p.Run(context.Background(), r, l, cookbook.Card{ID: pubCard, Vendor: "nvidia"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "repo,push sybil-solutions/local-ai-registry " + pub.Branch + ",pr sybil-solutions/local-ai-registry"
+	if strings.Join(g.calls, ",") != want || g.head != "sybil-solutions:"+pub.Branch {
+		t.Fatalf("GitHub calls %v, head %s; want %s from the repository itself", g.calls, g.head, want)
+	}
 }

@@ -7,14 +7,15 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // fakeWrapper writes an executable shell script that stands in for `berth`; body is its shell body.
@@ -272,8 +273,9 @@ func TestBerthLinesReadsOnlyOutputAfterOffset(t *testing.T) {
 	}
 }
 
-// The wrapper's output is a file, never a pipe, so vesta dying cannot break a write the wrapper makes. Pdeathsig
-// SIGTERMs the wrapper when vesta dies, so Berth can release the lease.
+// The wrapper's output is a file, never a pipe, so vesta dying cannot break a write the wrapper makes. The wrapper's
+// process attributes are wrapperSysProcAttr's (Pdeathsig SIGTERM on Linux, so Berth can release
+// the lease when vesta dies).
 func TestWrapperCmdWritesToFileAndSignalsOnVestaDeath(t *testing.T) {
 	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
 	if err != nil {
@@ -287,8 +289,8 @@ func TestWrapperCmdWritesToFileAndSignalsOnVestaDeath(t *testing.T) {
 	if cmd.Stdout != out || cmd.Stderr != out {
 		t.Errorf("Stdout, Stderr = %v, %v; want the output file for both", cmd.Stdout, cmd.Stderr)
 	}
-	if cmd.SysProcAttr == nil || cmd.SysProcAttr.Pdeathsig != syscall.SIGTERM {
-		t.Errorf("SysProcAttr = %+v; want Pdeathsig SIGTERM", cmd.SysProcAttr)
+	if want := wrapperSysProcAttr(); !reflect.DeepEqual(cmd.SysProcAttr, want) {
+		t.Errorf("SysProcAttr = %+v; want %+v", cmd.SysProcAttr, want)
 	}
 	if cmd.Dir != "/tmp" {
 		t.Errorf("Dir = %q; want the spec's directory", cmd.Dir)

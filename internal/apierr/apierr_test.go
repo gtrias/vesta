@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
 )
 
 func TestStatusMapsSharedErrors(t *testing.T) {
@@ -21,6 +21,7 @@ func TestStatusMapsSharedErrors(t *testing.T) {
 		{deploy.ErrHeld, http.StatusConflict},
 		{fmt.Errorf("start x: %w", deploy.ErrImageRefused), http.StatusConflict},
 		{fmt.Errorf("start big: gpu-lost (%w)", deploy.ErrGPULost), http.StatusServiceUnavailable},
+		{fmt.Errorf("start big: gpu-unusable (%w)", deploy.ErrGPUUnusable), http.StatusServiceUnavailable},
 		{fmt.Errorf("start big: needs 55 GiB RAM (%w)", deploy.ErrNoRoom), http.StatusConflict},
 		{cookbook.ErrNoRecipe, http.StatusNotFound},
 		{deploy.ErrUnknownModel, http.StatusNotFound},

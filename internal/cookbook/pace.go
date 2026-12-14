@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/gtrias/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/duration"
 )
 
 // Pace is vesta/pace.json: the thresholds Pace is judged by. Every field is optional; an unset one keeps the default

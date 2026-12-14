@@ -17,7 +17,7 @@ This page is checked against the commands the binary registers: a command or fla
 ### `--json`
 
 `--json` can stand anywhere on the command line and prints one JSON document instead of text. Times are cut to the
-whole second. A command that does not honor it exits 2: `serve`, `berth`, `migrate`, `peer` and `audition run`.
+whole second. A command that does not honor it exits 2: `serve`, `berth`, `guard`, `migrate`, `peer` and `audition run`.
 
 ### `--host NAME`
 
@@ -95,8 +95,10 @@ vesta ps
 ```
 
 Lists the Deployments: `NAME STATE ALIAS URL PID CAUSE SERVED`. Under a failed one, `detail:` gives the engine's line
-and its log file. After the table come the Host-level facts: a refused Cookbook commit, cards that fell off the bus
-(`gpu-lost`), units stopped for a model (`yielded`) and the Keeps in force.
+and its log file; a start that has waited for the card longer than `timings.card_wait` (3 minutes) with nothing ahead of
+it gets one too. After the table come the Host-level facts: a refused Cookbook commit, cards that fell off the bus
+(`gpu-lost`), cards that cannot be used because `nvidia-smi` cannot start NVML (`gpu-unusable`, with the kernel module's
+and the libraries' versions), units stopped for a model (`yielded`) and the Keeps in force.
 
 `--json` prints the **list of Deployments only** (`name`, `recipe`, `alias`, `state`, `url`, `served`, `pid`, `since`,
 `cause`, `detail`, `log`). `state` is `starting`, `ready`, `drained`, `stopped` or `failed`. The Host-level facts are not
@@ -145,9 +147,11 @@ vesta fit MODEL
 ```
 
 Whether MODEL fits this Host, from measured data: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
-needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail.
-`--json` prints `{recipe, card, fits, vram, ram, disk, source, detail}` with sizes in bytes (0 is unknown). It applies the
-same checks as every start and exits 0 whatever it answers.
+needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail; a
+`registry` source says which of `host.json`'s Registries proved it. `--json` prints `{recipe, card, fits, vram, ram,
+disk, source, registry, detail}` with sizes in bytes (0 is unknown; `registry` only with that source). It applies the
+same checks as every start and exits 0 whatever it answers. While no card can be used (`gpu-unusable`) the answer is `no`
+and the detail starts with why.
 
 ### `vesta install`
 
@@ -194,7 +198,7 @@ vesta metrics [--since 24h]
 ```
 
 The Host's state in one document: the Deployment running on the card, the latest hardware sample (VRAM, load, power,
-temperature, RAM), cards that fell off the bus, claims and the free-hold, the aliases the Cookbook serves, the measured
+temperature, RAM), cards that fell off the bus or cannot be used, claims and the free-hold, the aliases the Cookbook serves, the measured
 speed of every recipe over the window and each Plan's state. Use it for "how is the Host doing" questions instead of
 scraping several routes.
 
@@ -258,12 +262,12 @@ vesta host check
 | --- | --- |
 | `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
-| `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta) |
-| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set and whether aria2c is there |
+| `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
+| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
 
 `--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
 keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
-`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as}`. `vesta serve` runs the same checks as `host check` at
+`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as, down}`, `down` being `gpu-lost: …` or `gpu-unusable: …` when the peer's cards cannot take an engine. `vesta serve` runs the same checks as `host check` at
 start and logs the warnings and errors; it starts anyway. See [Join a Fleet](/docs/guides/join-a-fleet/).
 
 ### `vesta clients`
@@ -352,7 +356,7 @@ served, peak_vram, evidence, path, commit, push_error, note, running}`.
 ### `vesta publish`
 
 ```
-vesta publish [--dry-run] MODEL
+vesta publish [--dry-run] [--to NAME] MODEL
 ```
 
 Sends a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](/docs/adr/0001-registry-format-personal-tool/)):
@@ -365,6 +369,7 @@ sign-in.
 | Flag | What it does |
 | --- | --- |
 | `--dry-run` | check with `lab.py check`, without forking, pushing or opening the pull request |
+| `--to NAME` | the Registry of `host.json`'s `registry` list to send it to, by its `name`; needed when the list has more than one. One with `"role": "own"` gets a branch of its own repository and the pull request opens there, with no fork |
 
 ### `vesta audition`
 
@@ -421,6 +426,24 @@ when missing, and runs `berth service install` to start `berthd`. Runs without t
 | `--bin PATH` | put the berth binary at this PATH (default `~/.local/bin/berth`); then set `berth.bin` in `host.json` |
 | `--config PATH` | the `berth.toml` the berthd service reads; created when missing; other paths are refused |
 
+### `vesta guard`
+
+```
+vesta guard --parent PID [--grace DURATION] [--parent-file PATH] [--started-fd N] -- COMMAND [ARG...]
+```
+
+Internal: on a Host whose `executor` is `local` (no Berth), `vesta serve` starts every engine behind it. It runs
+COMMAND in a process group of its own, forwards `SIGTERM` and `SIGINT` to it, exits with its status, and stops it
+(`SIGTERM`, then `SIGKILL` after the grace) when the process PID exits. On macOS that exit is seen through kqueue.
+Refuses `--json`.
+
+| Flag | What it does |
+| --- | --- |
+| `--parent PID` | the process whose exit stops the engine |
+| `--grace DURATION` | how long the engine gets after `SIGTERM` before its group is killed (default `30s`) |
+| `--parent-file PATH` | on `SIGUSR1`, watch the pid in this file instead and cancel a stop under way: how a restarted serve adopts the engine |
+| `--started-fd N` | the descriptor that receives the `started <pid>` line |
+
 ### `vesta migrate`
 
 ```
@@ -449,5 +472,5 @@ prints `{version}`. Every Host must run the same `vesta`; `vesta host ls` marks 
 
 ## Which commands need the daemon
 
-Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `cookbook`, `host check`,
+Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `host check`,
 `migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.

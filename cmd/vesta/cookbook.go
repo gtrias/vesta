@@ -13,13 +13,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/install"
-	"github.com/gtrias/vesta/internal/preflight"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 func init() {
@@ -57,23 +57,43 @@ func mergedCatalog() (h config.Host, cook, merged *cookbook.Catalog, err error) 
 	return h, cook, merged, err
 }
 
-// loadMerged loads the Host's Cookbook and Registry and merges them, without checking. It also returns the Cookbook
+// loadMerged loads the Host's Cookbook and Registries and merges them, without checking. It also returns the Cookbook
 // alone.
 func loadMerged(h config.Host) (cook, merged *cookbook.Catalog, err error) {
 	return loadMergedFrom(h.Cookbook, h.Registry)
 }
 
-// loadMergedFrom is loadMerged for the Cookbook at cookbookDir and the Registry at registryDir.
-func loadMergedFrom(cookbookDir, registryDir string) (cook, merged *cookbook.Catalog, err error) {
-	cook, err = cookbook.Load(cookbookDir, "cookbook")
+// loadMergedFrom is loadMerged for the Cookbook at cookbookDir and the Registries regs, which it merges in order: the
+// Cookbook first, then each Registry, whose recipes' Source is its name.
+func loadMergedFrom(cookbookDir string, regs config.Registries) (cook, merged *cookbook.Catalog, err error) {
+	cook, err = cookbook.Load(cookbookDir, config.CookbookSource)
 	if err != nil {
 		return nil, nil, err
 	}
-	reg, err := cookbook.Load(registryDir, "registry")
-	if err != nil {
-		return nil, nil, err
+	loaded := make([]*cookbook.Catalog, len(regs))
+	for i, r := range regs {
+		if loaded[i], err = cookbook.Load(r.Path, r.Name); err != nil {
+			if len(regs) > 1 {
+				err = fmt.Errorf("registry %s: %w", r.Name, err)
+			}
+			return nil, nil, err
+		}
 	}
-	return cook, cookbook.Merge(cook, reg), nil
+	return cook, cookbook.Merge(cook, loaded...), nil
+}
+
+// catalogDirs are the directories the Catalog is read from, in the order they merge: the Cookbook, then each Registry.
+func catalogDirs(h config.Host) []string {
+	return append([]string{h.Cookbook}, h.Registry.Dirs()...)
+}
+
+// catalogNames name catalogDirs: "cookbook", then each Registry's name.
+func catalogNames(h config.Host) []string {
+	names := []string{config.CookbookSource}
+	for _, r := range h.Registry {
+		names = append(names, r.Name)
+	}
+	return names
 }
 
 // cookbookNix evaluates the Cookbook flake's packages for pin and check; tests replace it.

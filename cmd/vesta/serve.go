@@ -11,28 +11,31 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/draft"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/executor/berth"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/install"
-	"github.com/gtrias/vesta/internal/pairing"
-	"github.com/gtrias/vesta/internal/preflight"
-	"github.com/gtrias/vesta/internal/prove"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/wire"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/draft"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor/berth"
+	"github.com/vestahq/vesta/internal/executor/local"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/wire"
 )
 
 func init() {
@@ -117,6 +120,10 @@ func runServe(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	exe, err := newExecutor(h, state)
+	if err != nil {
+		return err
+	}
 	ctx, stop := notifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// The lock is taken and the listeners are open, so clients meet a running vesta (not a refused connection) while
@@ -135,7 +142,7 @@ func runServe(args []string, out io.Writer) error {
 	return serve(ctx, serveOpts{
 		Host:     h,
 		Catalog:  live,
-		Exec:     berth.New(h.Berth),
+		Exec:     exe,
 		Store:    st,
 		Keys:     keys,
 		Fleet:    fl,
@@ -348,19 +355,24 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 	// can happen: the watcher has not started and nothing is served yet.
 	var w wire.Handlers
 	// watcher reloads the Catalog on a new commit (every WatchEvery) and at once after a Draft is saved from the UI.
-	watcher := newCatalogWatcher([]string{o.Host.Cookbook, o.Host.Registry}, o.CatalogHeads,
+	watcher := newCatalogWatcher(catalogDirs(o.Host), o.CatalogHeads,
 		func() (*cookbook.Catalog, error) { return loadCatalog(o.Host) }, o.Catalog, func() {
 			w.Models.ReloadDownloads()
 			syncHarnesses()
 		})
 	watcher.good = o.Good
+	watcher.names = catalogNames(o.Host)
 	sampler := telemetry.NewSampler(o.Store, o.Host.Name, o.Exec.Usage, func() string {
 		if s, ok := mgr.Active(); ok {
 			return s.Name
 		}
 		return ""
 	})
+	if runtime.GOOS == "darwin" {
+		sampler.UseMetal(func() uint64 { return fit.Real.Memory(o.Host, true).Limit })
+	}
 	mgr.SetGPULost(sampler.Lost)
+	mgr.SetGPUUnusable(sampler.Unusable)
 	mgr.SetSamplePoke(sampler.Poke)
 	// drafts commits to the Cookbook for the Drafts routes and for prove: one Store, so their commits take turns.
 	drafts := &draft.Store{Dir: o.Host.Cookbook}
@@ -397,7 +409,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		},
 		Auditions: &audition.Store{Dir: filepath.Join(config.DataDir(), "auditions")},
 		Prover: &prove.Prover{Host: o.Host, Catalog: o.Catalog.Current, Manager: mgr, Store: o.Store,
-			Lab:      prove.Registry{Dir: o.Host.Registry, Cookbook: o.Host.Cookbook},
+			Lab:      prove.Registry{Dir: o.Host.LabDir(), Cookbook: o.Host.Cookbook},
 			Cookbook: drafts, Evidence: filepath.Join(config.DataDir(), "proofs"), Now: time.Now},
 		HarnessRoles: func() (map[string]map[string]string, []error) {
 			homes, err := roles.ResolveHomes()
@@ -467,4 +479,21 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		runErr = errors.Join(runErr, fmt.Errorf("stop deployments: %w", err))
 	}
 	return runErr
+}
+
+// newExecutor is the executor h names: Berth, or the local one that runs each engine behind `vesta guard` and takes
+// over the engines a previous serve left running.
+func newExecutor(h config.Host, state string) (executor.Executor, error) {
+	if h.ExecutorKind(runtime.GOOS) != config.ExecutorLocal {
+		return berth.New(h.Berth), nil
+	}
+	bin, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("find the vesta binary the guards run from: %w", err)
+	}
+	e := local.New(local.Config{Bin: bin, Dir: filepath.Join(state, "engines")})
+	if err := e.Adopt(); err != nil {
+		return nil, fmt.Errorf("adopt running engines: %w", err)
+	}
+	return e, nil
 }

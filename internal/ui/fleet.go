@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // Fleet lists the peers and their keys. *fleet.Fleet satisfies it.

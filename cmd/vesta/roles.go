@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/roles"
 )
 
 func init() {

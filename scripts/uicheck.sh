@@ -6,8 +6,9 @@
 #   scripts/uicheck.sh [ADDR|PORT]
 #
 # ADDR is the dev server's -addr (127.0.0.1:PORT; a bare PORT means that host). Without one, the first port from 18600
-# in steps of 100 whose own range (PORT..PORT+99, where the fake engines listen) is free. Two more dev servers run for the
-# first-run pass of check.mjs: -fixture empty at PORT+50 and -fixture single at PORT+70. 18300 stays the default of
+# in steps of 100 whose own range (PORT..PORT+99, where the fake engines listen) is free. Three more dev servers run for
+# the extra passes of check.mjs: -fixture mac at PORT+30, -fixture empty at PORT+50, -fixture single at PORT+70 and -fixture single -gpu unusable
+# at PORT+90. 18300 stays the default of
 # a hand-started dev server, 7700 and 18200 are the real vesta's: never pass them.
 # Environment: PW_CORE (playwright-core's index.mjs) and CHROME (a Chromium binary) default to /tmp/uicheck's
 # playwright-core (installed into ~/.cache/vesta-uicheck when missing) and the newest ~/.cache/ms-playwright/chromium-*;
@@ -72,11 +73,12 @@ trap 'exit 130' INT TERM
 
 go build -tags uidev -o "$tmp/vesta-devserver" ./internal/ui/devserver
 
-# start_server NAME FIXTURE PORT starts a dev server and sets the variable NAME to its pair URL once it has one (not
+# start_server NAME FIXTURE PORT [FLAG...] starts a dev server and sets the variable NAME to its pair URL once it has one (not
 # in a subshell: the server must stay a child of this script, so cleanup can stop it).
 start_server() {
 	local name=$1 fixture=$2 port=$3 log=$tmp/$1.log found=
-	"$tmp/vesta-devserver" -addr "${addr%:*}:$port" -fixture "$fixture" >"$log" 2>&1 &
+	shift 3
+	"$tmp/vesta-devserver" -addr "${addr%:*}:$port" -fixture "$fixture" "$@" >"$log" 2>&1 &
 	local pid=$!
 	pids+=("$pid")
 	for ((i = 0; i < 150; i++)); do
@@ -93,7 +95,9 @@ port=${addr##*:}
 start_server url full "$port"
 start_server empty empty $((port + 50))
 start_server single single $((port + 70))
+start_server mac mac $((port + 30))
+start_server unusable single $((port + 90)) -gpu unusable
 
 status=0
-PW_CORE=$PW_CORE CHROME=$CHROME node internal/ui/devserver/check.mjs "$url" "${UI_OUT:-/tmp/vesta-ui}" --empty "$empty" --single "$single" || status=$?
+PW_CORE=$PW_CORE CHROME=$CHROME node internal/ui/devserver/check.mjs "$url" "${UI_OUT:-/tmp/vesta-ui}" --empty "$empty" --single "$single" --mac "$mac" --unusable "$unusable" || status=$?
 exit "$status"

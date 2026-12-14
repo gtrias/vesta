@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 func TestPrintPlanSaysResetPassedInsteadOfANumber(t *testing.T) {

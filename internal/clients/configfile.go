@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 // keepBackups is how many of writeConfig's <base>.*.bak backups are kept per file; older ones are removed.

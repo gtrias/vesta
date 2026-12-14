@@ -12,17 +12,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/dialect"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Manager starts and finds Deployments. *deploy.Manager satisfies it.
@@ -70,6 +70,9 @@ type Deps struct {
 	// RecipeFit reports whether a recipe can start on this Host's card right now, for the Pool's member choice;
 	// nil means every recipe passes.
 	RecipeFit func(r cookbook.Recipe) bool
+	// CardState reports this Host's cards that fell off the bus and why none can be used ("" when they can), for
+	// /v1/vesta/hello; nil means no card problem is known.
+	CardState func() (lost []string, unusable string)
 	Version   string          // vesta's version, for /v1/vesta/hello
 	Stopping  <-chan struct{} // closed when shutdown begins; nil never closes
 	// PlanStates is every Plan's state across the Fleet, for /v1/vesta/choose; nil means no Plan has one. It must not
@@ -90,8 +93,8 @@ type Server struct {
 	bodyLimit   int64
 	bodyTimeout time.Duration
 
-	lostMu sync.Mutex
-	lost   map[string]lostCache // peer name -> its lost cards as last read (peerLost), guarded by lostMu
+	cardsMu sync.Mutex
+	cards   map[string]cardsCache // peer name -> its card state as last read (peerCards), guarded by cardsMu
 
 	psMu sync.Mutex
 	ps   map[string]*psEntry // peer name -> its Ready recipes as last read (peerPS), guarded by psMu
@@ -104,7 +107,7 @@ func New(d Deps) *Server {
 		peers = peerapi.New()
 	}
 	return &Server{deps: d, upstream: http.DefaultClient, peers: peers, bodyLimit: maxBody,
-		bodyTimeout: d.Host.BodyTimeout(), lost: map[string]lostCache{}, ps: map[string]*psEntry{}}
+		bodyTimeout: d.Host.BodyTimeout(), cards: map[string]cardsCache{}, ps: map[string]*psEntry{}}
 }
 
 // Handler returns the routes behind API-key auth.

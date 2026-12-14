@@ -74,7 +74,10 @@ func TestWriteConfigCreatesPrivateFileAndDir(t *testing.T) {
 }
 
 func TestConfigTargetFollowsSymlink(t *testing.T) {
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir()) // configTarget resolves them: /var is /private/var on macOS
+	if err != nil {
+		t.Fatal(err)
+	}
 	real := filepath.Join(dir, "real.json")
 	if err := os.WriteFile(real, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)

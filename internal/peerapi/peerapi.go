@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // The paths a peer's endpoint serves for other Hosts.
@@ -55,6 +55,10 @@ type HelloReply struct {
 	// Cards are the Host's cards now, so a Host that was fitted with another card shows in its peers' Fleet. An older
 	// vesta leaves it out and its peers keep the cards they were told when it joined.
 	Cards []string `json:"cards,omitempty"`
+	// GPULost and GPUUnusable are what the Host's cards cannot do now (GET /status's gpu_lost and gpu_unusable), so
+	// host ls says why a Host that answers cannot load a model. An older vesta leaves them out.
+	GPULost     []string `json:"gpu_lost,omitempty"`
+	GPUUnusable string   `json:"gpu_unusable,omitempty"`
 }
 
 // Kind is why a call to a peer failed.

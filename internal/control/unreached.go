@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // Unreached is a peer a Fleet-wide report could not read, and why: peerapi.Error.Reason, such as "timeout", "refused",

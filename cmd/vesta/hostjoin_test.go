@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // failingCtl is ctl, except that the request method+" "+path fails.

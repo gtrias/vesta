@@ -20,10 +20,10 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 const hostUsage = `host add SSH-TARGET [--remote-vesta PATH]
@@ -434,6 +434,7 @@ type peerProbe struct {
 	Version string   // vesta's version, when the peer answered with one
 	Host    string   // the name the peer calls itself, when it answered with one
 	Cards   []string // the cards it reports, when it answered with them
+	Down    string   // what its cards cannot do now ("gpu-unusable: ...", "gpu-lost: ..."), when it answered with that
 	Reason  string   // why it is not plainly up: "timeout", "refused", "unreachable", an older vesta, a refused key
 }
 
@@ -450,7 +451,7 @@ func helloProbe(ctx context.Context, c *peerapi.Client, p fleet.Peer, token stri
 	var hello peerapi.HelloReply
 	err := c.Get(ctx, p, func(string) (string, bool) { return token, token != "" }, peerapi.Hello, hostProbeTimeout, &hello)
 	if err == nil {
-		return peerProbe{State: "up", Version: hello.Version, Host: hello.Host, Cards: hello.Cards}
+		return peerProbe{State: "up", Version: hello.Version, Host: hello.Host, Cards: hello.Cards, Down: cardsDown(hello)}
 	}
 	bucket, text := peerapi.Classify(err)
 	switch bucket {
@@ -465,6 +466,17 @@ func helloProbe(ctx context.Context, c *peerapi.Client, p fleet.Peer, token stri
 	return peerProbe{State: "down", Reason: peerapi.Reason(err)}
 }
 
+// cardsDown says what a peer's cards cannot do, from its hello: "" when they work.
+func cardsDown(h peerapi.HelloReply) string {
+	switch {
+	case h.GPUUnusable != "":
+		return "gpu-unusable: " + h.GPUUnusable
+	case len(h.GPULost) > 0:
+		return "gpu-lost: " + strings.Join(h.GPULost, ", ") + " fell off the bus; the Host needs a reboot"
+	}
+	return ""
+}
+
 // hostRow is one peer in host ls.
 type hostRow struct {
 	fleet.Peer
@@ -472,6 +484,7 @@ type hostRow struct {
 	Version   string `json:"version,omitempty"`
 	Reason    string `json:"reason,omitempty"`
 	AnswersAs string `json:"answers_as,omitempty"` // the peer's own name when it is not the one listed here
+	Down      string `json:"down,omitempty"`       // what its cards cannot do now: "gpu-unusable: why" or "gpu-lost: why"
 }
 
 // hostLs prints every peer with its cards, URL, version and whether it answers, probing the peers at once. A peer
@@ -489,7 +502,7 @@ func hostLs(ctl ctlFunc, out io.Writer) error {
 		wg.Go(func() {
 			token, _ := readToken(fleet.KeyPath(config.ConfigDir(), p.Name)) // a missing file is "no key"
 			pr := probePeer(context.Background(), p, token)
-			rows[i] = hostRow{Peer: p, State: pr.State, Version: pr.Version, Reason: pr.Reason}
+			rows[i] = hostRow{Peer: p, State: pr.State, Version: pr.Version, Reason: pr.Reason, Down: pr.Down}
 			switch {
 			case pr.Host != "" && pr.Host != p.Name:
 				rows[i].AnswersAs = pr.Host
@@ -535,10 +548,16 @@ func writeHostLs(out io.Writer, self, daemon, binary string, rows []hostRow) err
 			v += " (differs)"
 			differs = true
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, strings.Join(r.Cards, ","), r.URL, v, r.State, cmp.Or(r.Reason, "-"))
+		reason, _, _ := strings.Cut(r.Down, ":") // the table names the cause; the footer says why
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, strings.Join(r.Cards, ","), r.URL, v, r.State, cmp.Or(r.Reason, reason, "-"))
 	}
 	if err := tw.Flush(); err != nil {
 		return err
+	}
+	for _, r := range rows {
+		if r.Down != "" {
+			printWrapped(out, "", "  ", r.Name+": "+r.Down)
+		}
 	}
 	switch {
 	case daemon != "" && !sameVersion(daemon, binary):

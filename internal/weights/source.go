@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // source is a place weights come from. Fetch leaves each of files that it supplies at dir/<path>, its bytes hashed as

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script>
 // Sets the theme before the first paint (theme.js keeps it from there): the pick in localStorage, else the OS's.
 (function () {
@@ -36,6 +37,8 @@
 <link rel="modulepreload" href="editor.js">
 <link rel="modulepreload" href="plans.js">
 <link rel="modulepreload" href="liveness.js">
+<link rel="modulepreload" href="memory.js">
+<link rel="modulepreload" href="replay.js">
 <script src="vendor/uPlot.iife.min.js"></script>
 </head>
 <body>
@@ -52,7 +55,7 @@
   <aside class="side collapsed" aria-label="Status and actions">
     <header class="brand">
       <div>
-        <h1><a class="brand-link" href="https://getvesta.app/" target="_blank" rel="noopener" aria-label="vesta (opens in a new tab)">vesta <span aria-hidden="true">↗</span></a></h1>
+        <h1><a class="brand-link" href="https://getvesta.app/" target="_blank" rel="noopener" aria-label="vesta (opens in a new tab)"><svg class="brand-mark" width="24" height="24" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor"><path fill-rule="evenodd" d="M14 10 H50 A5 5 0 0 1 55 15 V49 A5 5 0 0 1 50 54 H14 A5 5 0 0 1 9 49 V15 A5 5 0 0 1 14 10 Z M32 15 C39.5 23.5 47 29.5 47 39 C47 45.6 40.6 50 32 50 C23.4 50 17 45.6 17 39 C17 32.6 21.4 28 25.2 22.2 C27.6 26.2 28.8 28.4 30.6 30.2 C32.8 25 33.3 20 32 15 Z"/><rect x="18" y="3" rx="1.5"/><rect x="38" y="3" width="8" height="6" rx="1.5"/><rect x="18" y="55" width="8" height="6" rx="1.5"/><rect x="38" y="55" width="8" height="6" rx="1.5"/></svg>vesta <span aria-hidden="true">↗</span></a></h1>
         <div id="host" class="host mono"></div>
       </div>
       <button type="button" class="rail-toggle" id="rail-toggle" aria-expanded="false" aria-controls="host-rail fleet-rail" data-fleet><span class="rail-sum"><span class="rail-vram num" id="rail-vram">VRAM —</span><span class="rail-hosts">Hosts</span></span><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg><span class="sr">Show or hide the rail</span></button>
@@ -66,7 +69,7 @@
         <span class="label" id="meter-k">VRAM now</span>
         <span class="meter-val num" id="meter-val">—</span>
       </div>
-      <div class="bar" id="meter-bar" role="img" aria-label="VRAM by owner"><span class="seg-model" id="bar-model"></span><span class="seg-other" id="bar-other"></span></div>
+      <div class="bar" id="meter-bar" role="img" aria-label="VRAM by owner"><span class="seg-model" id="bar-model"></span><span class="seg-other" id="bar-other"></span><span class="seg-locked" id="bar-locked"></span></div>
       <div class="meter-legend num" id="meter-legend"></div>
     </section>
 
@@ -293,6 +296,17 @@
   </main>
 </div>
 
+<dialog id="replay" class="replay" aria-labelledby="replay-h">
+  <div class="replay-head">
+    <h2 id="replay-h" class="psec"></h2>
+    <button type="button" class="btn sm quiet" id="replay-close">Close</button>
+  </div>
+  <p class="replay-from" id="replay-from"></p>
+  <div class="replay-out" id="replay-out" data-phase="waiting" aria-live="off"></div>
+  <p class="replay-status" id="replay-status" role="status"></p>
+  <p class="replay-note" id="replay-note"></p>
+  <div class="replay-acts"><button type="button" class="btn" id="replay-again">Restart</button></div>
+</dialog>
 <div id="toast" class="toast" role="region" aria-label="Notification"></div>
 <div id="toast-status" class="sr" role="status"></div>
 <div id="toast-alert" class="sr" role="alert"></div>

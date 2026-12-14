@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // git runs git in dir with a throwaway identity and no signing.
@@ -52,7 +52,7 @@ func commitFile(t *testing.T, dir, rel, body string) {
 func watched(t *testing.T) (w *catalogWatcher, cb string, live *cookbook.Live, loads, swaps *int) {
 	t.Helper()
 	cb = gitCookbook(t)
-	h := config.Host{Cookbook: cb, Registry: emptyCookbook(t)}
+	h := config.Host{Cookbook: cb, Registry: config.Registries{{Name: "registry", Path: emptyCookbook(t)}}}
 	cat, err := loadCatalog(h)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func watched(t *testing.T) (w *catalogWatcher, cb string, live *cookbook.Live, l
 		*loads++
 		return loadCatalog(h)
 	}
-	w = newCatalogWatcher([]string{h.Cookbook, h.Registry}, nil, load, live, func() { *swaps++ })
+	w = newCatalogWatcher(catalogDirs(h), nil, load, live, func() { *swaps++ })
 	return w, cb, live, loads, swaps
 }
 

@@ -10,8 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/migrate"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/migrate"
 )
 
 func init() {

@@ -1,6 +1,7 @@
 // The left rail: the VRAM meter, the claim banner, model cards with Start and
 // Stop, the units outside vesta with Pin, and the two-tap "Free the GPU" control.
 import { post } from "./api.js";
+import { DEDICATED, NOT_ADDRESSABLE, barParts, hostMemory, lockedTip } from "./memory.js";
 import { clock, ctxK, esc, gib, unitLabel, unixSec } from "./format.js";
 import { plainError, reportStartFailure } from "./hints.js";
 
@@ -49,7 +50,7 @@ export function clearRail() {
 }
 
 // causeText says in words why a model is not running: cause is the Deployment's cause token ("start", "oom",
-// "timeout", "gpu-lost", "stop", "switch", "claim:<rule>", "exit:<code>").
+// "timeout", "gpu-lost", "gpu-unusable", "stop", "switch", "claim:<rule>", "exit:<code>").
 export function causeText(cause) {
   switch (cause) {
     case "start":
@@ -60,6 +61,8 @@ export function causeText(cause) {
       return "Not ready in time";
     case "gpu-lost":
       return "A GPU fell off the bus";
+    case "gpu-unusable":
+      return "The GPU driver does not work";
     case "stop":
       return "The engine would not stop";
     case "switch":
@@ -136,21 +139,8 @@ export function freeMode(state) {
 
 // meterParts splits a telemetry sample into byte counts and bar percentages.
 // Returns null when the card total is unknown.
-export function meterParts(sample) {
-  const total = sample.vram_total || 0;
-  if (!total) return null;
-  const used = Math.min(sample.vram_used || 0, total);
-  const model = Math.min(sample.deployment_vram || 0, used);
-  const other = used - model;
-  return {
-    total,
-    used,
-    model,
-    other,
-    free: total - used,
-    modelPct: (model / total) * 100,
-    otherPct: (other / total) * 100,
-  };
+export function meterParts(sample, mem = DEDICATED) {
+  return barParts(sample, mem);
 }
 
 const ICON_CHEVRON = `<svg class="ico chev" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
@@ -180,6 +170,11 @@ function reasonHTML(model) {
   return `<p class="reason"><b>${esc(causeText(model.cause))}</b>${detail ? `<span>${esc(detail)}</span>` : ""}</p>`;
 }
 
+// stalledHTML says a start has waited for the card longer than the Host's card_wait with nothing ahead of it.
+function stalledHTML(model) {
+  return `<p class="reason"><b>Still waiting for the card</b><span>${esc(model.detail)}</span></p>`;
+}
+
 function card(model, nowSec, held, kept) {
   const view = stateView(model, nowSec);
   const since = model.state === "starting" && model.since ? ` data-since="${unixSec(model.since)}"` : "";
@@ -191,7 +186,7 @@ function card(model, nowSec, held, kept) {
     .filter(Boolean)
     .map((t) => `<span class="tag">${esc(t)}</span>`)
     .join("");
-  const reason = model.state === "failed" ? reasonHTML(model) : "";
+  const reason = model.state === "failed" ? reasonHTML(model) : model.state === "starting" && model.detail ? stalledHTML(model) : "";
   const vram = model.vram ? `${gib(model.vram)} GiB` : "—";
   const act = actionFor(model, held, Boolean(kept));
   const state = `<span class="state" title="${esc(view.label)}"><span class="dot ${view.tone}"></span><span data-label>${esc(view.label)}</span></span>`;
@@ -202,7 +197,7 @@ function card(model, nowSec, held, kept) {
   return `<article class="model${idle ? " idle" : ""}${where ? " stack" : ""}${open ? " open" : ""}" tabindex="-1" data-alias="${esc(model.alias)}"${since}>
   <div class="model-head">
     <button type="button" class="model-toggle" data-toggle="${esc(model.alias)}" aria-expanded="${open}"><span class="model-id">${esc(model.alias)}</span>${state}${ICON_CHEVRON}</button>
-    ${idle ? "" : `<span class="model-vram num" title="VRAM">${vram}</span>`}
+    ${idle ? "" : `<span class="model-vram num" title="${esc(hostMemory().label)}">${vram}</span>`}
     ${actionButton(model, held, kept)}
   </div>
   <div class="model-more"${open ? "" : " hidden"}>
@@ -227,13 +222,17 @@ export function catalogNotice(refused) {
   };
 }
 
-function renderBanner(claims, held, gpuLost, refused, kept) {
+function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept) {
   const banner = $("banner");
   const lines = [];
   const notice = catalogNotice(refused);
   if (notice) {
     lines.push(`<div class="t">${esc(notice.title)}</div>
     <div class="s">${esc(notice.detail)}</div>`);
+  }
+  if (gpuUnusable) {
+    lines.push(`<div class="t">GPU unusable</div>
+    <div class="s">${esc(gpuUnusable.charAt(0).toUpperCase() + gpuUnusable.slice(1))}. Models cannot start until it works.</div>`);
   }
   if (gpuLost.length) {
     lines.push(`<div class="t">GPU lost: ${esc(gpuLost.join(", "))}</div>
@@ -284,7 +283,7 @@ function refreshFree() {
 }
 
 // renderState draws the model cards, the banner, the units outside vesta and the free control from a state payload
-// ({models, claims, held, gpu_lost, catalog_error, units}).
+// ({models, claims, held, gpu_lost, gpu_unusable, catalog_error, units}).
 export function renderState(state) {
   const nowSec = Math.floor(Date.now() / 1000);
   lastState = state;
@@ -297,7 +296,7 @@ export function renderState(state) {
     : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta host check</code> on it to see what is missing.</p></div>`;
   if (keep) refocusCard($("models"), "alias", keep);
   renderUnits(state.units || []);
-  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.catalog_error, lastKept);
+  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept);
   refreshFree();
 }
 
@@ -355,22 +354,30 @@ function unitCard(unit) {
 
 // renderSample updates the VRAM meter from a telemetry sample; null clears it.
 export function renderSample(sample) {
-  const m = sample && meterParts(sample);
+  const mem = hostMemory();
+  const m = sample && meterParts(sample, mem);
+  $("meter-k").textContent = `${mem.label} now`;
+  $("meter-bar").setAttribute("aria-label", `${mem.label} by owner`);
+  const locked = $("bar-locked");
   if (!m) {
     $("meter-val").textContent = "—";
-    $("rail-vram").textContent = "VRAM —";
+    $("rail-vram").textContent = `${mem.label} —`;
     $("bar-model").style.width = "0%";
     $("bar-other").style.width = "0%";
+    locked.style.width = "0%";
     return;
   }
   $("meter-val").innerHTML = `<b>${gib(m.used)}</b> / ${gib(m.total)} GiB`;
-  $("rail-vram").textContent = `VRAM ${gib(m.used)} / ${gib(m.total)} GiB`;
+  $("rail-vram").textContent = `${mem.label} ${gib(m.used)} / ${gib(m.total)} GiB`;
   $("bar-model").style.width = `${m.modelPct}%`;
   $("bar-other").style.width = `${m.otherPct}%`;
+  locked.style.width = `${m.lockedPct}%`;
+  locked.title = m.lockedPct > 0 ? lockedTip(mem) : "";
   $("meter-legend").innerHTML =
     `<span><i class="sw seg-model"></i>vesta ${gib(m.model)} GiB</span>` +
     `<span><i class="sw seg-other"></i>other ${gib(m.other)} GiB</span>` +
-    `<span><i class="sw round"></i>free ${gib(m.free)} GiB</span>`;
+    `<span><i class="sw round"></i>free ${gib(m.free)} GiB</span>` +
+    (m.lockedPct > 0 ? `<span title="${esc(lockedTip(mem))}"><i class="sw seg-locked"></i>${NOT_ADDRESSABLE} ${gib(m.locked)} GiB</span>` : "");
 }
 
 function tickStarting() {

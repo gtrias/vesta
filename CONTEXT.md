@@ -11,19 +11,28 @@ the recipes that work on them, and owns the record of what ran and how it behave
 **Registry**:
 A public catalogue of cards, engine profiles, launches and proven recipes in local-ai-registry's format. Vesta only reads
 it and writes to it only when a person publishes a proven recipe. The default one is
-[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry); a Host may name others. Third-party launches
-in it are untrusted until the image allowlist passes.
+[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry); a Host may name several, each with a name
+(the Source of its recipes) and a role: `upstream`, someone else's, whose launches are untrusted until the image
+allowlist passes, or `own`, the owner's, which is trusted like the Cookbook. The first to hold an id keeps it.
 _Avoid_: hub, upstream catalogue
 
 **Cookbook**:
 The git repo of one owner (a person or a team), in the Registry's layout, holding what that owner's Hosts share: cards,
 engine profiles, recipes, drafts, launches, aliases, Pools and Plans, including what the Registry's schema cannot hold.
-It is private by default; `vesta cookbook init` creates one. It wins over the Registry when ids clash.
+It is private by default; `vesta cookbook init` creates one. It wins over every Registry when ids clash.
 _Avoid_: recipes repo, config repo
 
 **Card**:
 A GPU model with its memory and how a program recognises it (an RTX 5090 32 GB), not one physical board in one machine.
 _Avoid_: GPU model, SKU
+
+**GPU memory**:
+What a Host calls the memory of its card when that memory is the RAM too (a Mac; a Card with `unifiedMemory` on the
+`metal` backend); every other Host says VRAM. On a Mac it is a policy, not a size: the **limit** macOS lets the GPU take
+(`gpu.memory_limit`, else `sysctl iogpu.wired_limit_mb`, else two thirds of the RAM up to 32 GB and three quarters
+above), and the rest of the RAM is not GPU-addressable. GPU memory and RAM are one pool, so Fit also sums a recipe's GPU
+and host-RAM needs against the RAM less the **reserve** (`gpu.reserve`). Storage and wire names stay `vram_*`.
+_Avoid_: VRAM (for a Mac), shared memory
 
 **Engine profile**:
 A template for starting one inference engine: how it is launched, its arguments, environment, port and the defaults a

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 // The names this package wrote while Vesta was called llamOS (kata pm3z). Sync removes the sections, profiles and

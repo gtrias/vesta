@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/install"
 )
 
 func writeFile(t *testing.T, p, body string) {
@@ -44,7 +44,7 @@ func fixture(t *testing.T, dialects string) string {
 	writeFile(t, filepath.Join(cook, "drafts/nvidia/rtx/m.l.json"),
 		`{"model":"m","weights":"org/repo@`+strings.Repeat("a", 40)+`","engine":"l@abc123","set":{},"card":"rtx","proof":[]}`)
 	writeFile(t, filepath.Join(cook, "vesta/dialects.json"), dialects)
-	host := `{"name":"n","cards":["rtx"],"cookbook":"` + cook + `","registry":"` + reg +
+	host := `{"name":"n","executor":"berth","cards":["rtx"],"cookbook":"` + cook + `","registry":"` + reg +
 		`","store":"` + root + `","listen":["127.0.0.1:7700"]}`
 	writeFile(t, filepath.Join(root, "config", "vesta", "host.json"), host)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))

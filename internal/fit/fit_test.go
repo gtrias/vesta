@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fit/fittest"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fit/fittest"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 const (
@@ -255,7 +255,7 @@ func TestFitRegistryProvenOnCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := fit.Answer{Recipe: recipeID, Card: "rtx-5090-32gb", Fits: "yes", VRAM: 0, RAM: 16 * gib, Disk: 100,
-		Source: "registry", Detail: "proven on this card by " + regRecipe + "; launch needs 16.0 GiB RAM, 25.9 GiB disk"}
+		Source: "registry", Registry: "registry", Detail: "proven on this card by " + regRecipe + "; launch needs 16.0 GiB RAM, 25.9 GiB disk"}
 	if got != want {
 		t.Fatalf("Fit = %+v, want %+v", got, want)
 	}
@@ -487,5 +487,21 @@ func TestFitEstimateSubtractsOtherProcesses(t *testing.T) {
 		Source: "estimate", Detail: "weights files only x 1.10 (no KV cache); against 24.9 GiB free (card 31.8, other processes 6.9, sample 40s old)"}
 	if got != want {
 		t.Fatalf("Fit = %+v, want %+v", got, want)
+	}
+}
+
+// Any Registry's proven recipe answers, and the answer names the Registry that proved it.
+func TestFitNamesTheRegistryThatProvedIt(t *testing.T) {
+	cat := catalog(t, 32, true)
+	for i := range cat.Recipes {
+		if cat.Recipes[i].Source == "registry" {
+			cat.Recipes[i].Source = "sybil"
+		}
+	}
+	h := host(t)
+	putWeights(t, h, 100)
+	got, err := fit.Fit(h, roomy, cat, store(t), "m.basalt.64k")
+	if err != nil || got.Source != "registry" || got.Registry != "sybil" {
+		t.Fatalf("Fit = %+v, %v; want a registry answer from sybil", got, err)
 	}
 }

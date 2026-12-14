@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)

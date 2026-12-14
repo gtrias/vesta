@@ -3,6 +3,7 @@
 import { ApiError, describeFailure, get, post, openStream, setHost, setUnauthorizedHandler } from "./api.js";
 import { setAliases } from "./colors.js";
 import { esc } from "./format.js";
+import { memoryOf, setHostMemory } from "./memory.js";
 import { initSidebar, renderState, renderSample, setHostLabel, clearRail, showFleetRail } from "./sidebar.js";
 import { initCharts, fetchWindow, applyWindow, failWindow, setModels, addSample, addEvent, addRequest, restyleCharts } from "./charts.js";
 import { REQUEST_CAP, initRequests, renderRequests, renderRequestsFailure, prependRequest, setRequestAliases } from "./requests.js";
@@ -283,9 +284,19 @@ function paintRequests(requests, error) {
   } else renderRequests(requests);
 }
 
+// paintMemoryWords says "GPU memory" for a unified Host and "VRAM" for any other, in the headings the page prints once.
+function paintMemoryWords(mem) {
+  setHostMemory(mem);
+  const h = $("vram-h");
+  h.firstChild.textContent = `${mem.label} over time `;
+  $("vram-chart").setAttribute("aria-label", `${mem.label} over time`);
+  $("meter-k").textContent = `${mem.label} now`;
+}
+
 function applyStatus(status) {
   if (!app.host) app.self = status.host;
   setAliases(status.aliases);
+  paintMemoryWords(memoryOf(status));
   paintHost();
   applyState(status);
   if (status.sample) renderSample(status.sample);

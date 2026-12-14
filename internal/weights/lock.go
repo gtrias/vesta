@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/strictjson"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/strictjson"
 )
 
 // lockRel is where the Cookbook keeps its weights lock (spec 2026-12-11-alternative-weight-sources).

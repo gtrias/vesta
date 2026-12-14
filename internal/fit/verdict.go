@@ -9,18 +9,21 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/install/mark"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/units"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 var (
@@ -52,6 +55,9 @@ type Machine interface {
 	// Disk is the filesystem of path, or of its nearest existing parent when path is not made yet.
 	Disk(path string) Disk
 	HasStorePath(path string) bool
+	// Memory is how h counts its memory: for a unified Host the GPU limit, the RAM and the reserve (gpumem.Of), else
+	// only the RAM. The Host is unified when its card is (gpumem.Unified), which the caller says.
+	Memory(h config.Host, unified bool) gpumem.Memory
 	// HasImage is false only when docker says it has no such image; an image whose presence cannot be told counts.
 	HasImage(ref string) bool
 }
@@ -70,6 +76,14 @@ const imageWait = 5 * time.Second
 type realMachine struct {
 	mu     sync.Mutex
 	images map[string]imageSeen
+	wired  wiredSeen
+	ram    uint64
+}
+
+// wiredSeen is the last read of sysctl iogpu.wired_limit_mb.
+type wiredSeen struct {
+	mib uint64
+	at  time.Time
 }
 
 type imageSeen struct {
@@ -83,6 +97,47 @@ func (*realMachine) Room(h config.Host) Room {
 		r.RAM = total
 	}
 	return r
+}
+
+func (r *realMachine) Memory(h config.Host, unified bool) gpumem.Memory {
+	total := r.ramTotal()
+	if !unified {
+		return gpumem.Of(h, false, total, 0)
+	}
+	return gpumem.Of(h, true, total, r.wiredLimitMiB())
+}
+
+// ramTotal is the machine's RAM, read until it succeeds once: it does not change, and on a Mac reading it forks.
+func (r *realMachine) ramTotal() uint64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ram == 0 {
+		if _, t, err := telemetry.HostRAM(); err == nil {
+			r.ram = t
+		}
+	}
+	return r.ram
+}
+
+// wiredLimitMiB is sysctl iogpu.wired_limit_mb on macOS, 0 (the default) when it is not set or cannot be read. It is
+// asked at most once per imageTTL.
+func (r *realMachine) wiredLimitMiB() uint64 {
+	if runtime.GOOS != "darwin" {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.wired.at.IsZero() && time.Since(r.wired.at) < imageTTL {
+		return r.wired.mib
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), imageWait)
+	defer cancel()
+	var mib uint64
+	if out, err := exec.CommandContext(ctx, "sysctl", "-n", "iogpu.wired_limit_mb").Output(); err == nil {
+		mib, _ = strconv.ParseUint(strings.TrimSpace(string(out)), 10, 64)
+	}
+	r.wired = wiredSeen{mib, time.Now()}
+	return mib
 }
 
 func (*realMachine) Disk(path string) Disk {
@@ -147,13 +202,14 @@ type Verdict struct {
 	Launch  cookbook.Launch
 	Missing []cookbook.Weights // weights of the Store that are not installed; adopted weights never are
 	Engine  error              // nil, or why the launch's Nix engine is not installed as pinned, or its image not pulled (wraps ErrNotInstalled)
-	Room    string             // "", or why the Host lacks the RAM or disk; "" once the recipe reached Ready here
+	Room    string             // "", or why the Host lacks the RAM or disk (on a unified Host, the pool of GPU memory and RAM); the RAM and disk are "" once the recipe reached Ready here
 	// Card is "", or why the card cannot host the recipe at its best estimate: the free VRAM after the processes
 	// without a lease hold it is below what the recipe needs. The cause names who holds it, like the CLI's Fit.
 	Card string
 
 	host  string
 	room  Room            // the Host's room as measured
+	mem   gpumem.Memory   // how the Host counts its memory
 	disks installDisks    // where an install of a Nix launch writes; zero for any other launch
 	needs cookbook.Launch // the launch whose "needs" apply (needsOf)
 	disk  uint64          // bytes of the weights on this Host; 0 unless here
@@ -285,16 +341,16 @@ func (v Verdict) notInstalled() string {
 // (st; nil knows of none) and h's room (m). A launch that does not render is an error wrapping ErrNoLaunch; a weights
 // directory or mark that cannot be read is an error of its own.
 func Of(h config.Host, m Machine, cat *cookbook.Catalog, st *telemetry.Store, r cookbook.Recipe) (Verdict, error) {
-	return of(h, m, m.Room(h), cat, st, r)
+	return of(h, m, m.Room(h), m.Memory(h, gpumem.Unified(h, cat.Cards)), cat, st, r)
 }
 
 // of is Of with h's room already measured.
-func of(h config.Host, m Machine, room Room, cat *cookbook.Catalog, st *telemetry.Store, r cookbook.Recipe) (Verdict, error) {
+func of(h config.Host, m Machine, room Room, mem gpumem.Memory, cat *cookbook.Catalog, st *telemetry.Store, r cookbook.Recipe) (Verdict, error) {
 	l, err := cat.Launch(r)
 	if err != nil {
 		return Verdict{}, fmt.Errorf("%s: %w", r.ID, noLaunch{err})
 	}
-	v := Verdict{Recipe: r, Launch: l, host: h.Name, room: room, here: true}
+	v := Verdict{Recipe: r, Launch: l, host: h.Name, room: room, mem: mem, here: true}
 	for _, w := range l.Weights {
 		n, err := weights.Size(h, w)
 		switch {
@@ -328,6 +384,12 @@ func of(h config.Host, m Machine, room Room, cat *cookbook.Catalog, st *telemetr
 		v.Room = shortfall(h.Name, v.needs, room, v.here)
 	}
 	v.Card = cardBlocked(st, h, cat, v)
+	if v.Room == "" {
+		// On a unified Host the GPU memory the recipe takes and its RAM are one pool, whether it ran here or not.
+		if need, _ := v.estimate(); need > 0 {
+			v.Room = v.unifiedShortfall(need)
+		}
+	}
 	return v, nil
 }
 
@@ -339,28 +401,31 @@ func cardBlocked(st *telemetry.Store, h config.Host, cat *cookbook.Catalog, v Ve
 	if !ok {
 		return ""
 	}
-	var need uint64
-	measured := v.ran && v.peak.VRAM > 0
-	switch {
-	case measured:
-		need = v.peak.VRAM
-	case v.here && v.disk > 0:
-		need = v.disk * 11 / 10
-	default:
+	need, measured := v.estimate()
+	if need == 0 || st == nil {
 		return ""
 	}
-	if st == nil {
-		return ""
-	}
-	free, other, _, err := cardVRAM(st, h, card)
+	free, other, _, err := cardVRAM(st, h, v.mem, card)
 	if err != nil {
 		return ""
 	}
 	if fitsIn(need, free, measured) {
 		return ""
 	}
-	return fmt.Sprintf("card contested: other processes hold %s; %s needs %s free",
-		units.Bytes(other), v.Recipe.Short(), units.Bytes(need))
+	return fmt.Sprintf("%s contested: other processes hold %s; %s needs %s free",
+		v.mem.Name(), units.Bytes(other), v.Recipe.Short(), units.Bytes(need))
+}
+
+// estimate is the card memory the recipe needs at its best estimate: the measured peak when the recipe ran on this
+// Host, else the weights' size x 1.10 when they are on this Host; 0 when neither exists.
+func (v Verdict) estimate() (need uint64, measured bool) {
+	switch {
+	case v.ran && v.peak.VRAM > 0:
+		return v.peak.VRAM, true
+	case v.here && v.disk > 0:
+		return v.disk * 11 / 10, false
+	}
+	return 0, false
 }
 
 // noLaunch is a launch that does not render: its own error, which also is ErrNoLaunch.
@@ -441,12 +506,13 @@ type Report struct {
 // read cannot start, and the error is its reason. Peers send it in /v1/vesta/measured; the Models view reads it.
 func Rooms(h config.Host, m Machine, cat *cookbook.Catalog, st *telemetry.Store) Report {
 	room := m.Room(h)
+	mem := m.Memory(h, gpumem.Unified(h, cat.Cards))
 	out := Report{Why: map[string]string{}, Installed: map[string]bool{}}
 	for _, r := range cat.Recipes {
 		if !slices.Contains(h.Cards, r.Card) {
 			continue
 		}
-		v, err := of(h, m, room, cat, st, r)
+		v, err := of(h, m, room, mem, cat, st, r)
 		switch {
 		case errors.Is(err, ErrNoLaunch):
 		case err != nil:
@@ -491,4 +557,32 @@ func ramShortfall(name string, l cookbook.Launch, room Room) string {
 		return "needs " + units.Trim(ram) + " GiB RAM; " + name + " has " + units.TrimBytes(room.RAM) + " GiB"
 	}
 	return ""
+}
+
+// peakRAM is the host RAM peak measured while the recipe ran here; 0 when it did not.
+func (v Verdict) peakRAM() uint64 {
+	if v.ran {
+		return v.peak.RAM
+	}
+	return 0
+}
+
+// unifiedShortfall says why a unified Host cannot hold a recipe that takes gpu bytes of GPU memory: that and the RAM
+// its launch needs add up (they are one pool) to more than the RAM less the reserve, so macOS would swap. "" for any
+// other Host, and when the sum is not known to be too much.
+func (v Verdict) unifiedShortfall(gpu uint64) string {
+	if !v.mem.Unified || v.mem.RAM == 0 || gpu == 0 {
+		return ""
+	}
+	budget := uint64(0)
+	if v.mem.RAM > v.mem.Reserve {
+		budget = v.mem.RAM - v.mem.Reserve
+	}
+	// The launch's RAM need, or the host RAM peak measured while it ran (host-wide, so only ever a larger need).
+	ram := max(uint64(needGiB(v.needs, "host_ram_gb")*units.GiB), v.peakRAM())
+	if gpu+ram <= budget {
+		return ""
+	}
+	return fmt.Sprintf("needs %s GPU memory + %s RAM = %s, one pool; %s has %s RAM less a %s reserve (gpu.reserve) = %s",
+		units.Bytes(gpu), units.Bytes(ram), units.Bytes(gpu+ram), v.host, units.Bytes(v.mem.RAM), units.Bytes(v.mem.Reserve), units.Bytes(budget))
 }

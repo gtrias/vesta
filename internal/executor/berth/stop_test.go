@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -15,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 func TestStopWaitsForLeaseToDisappear(t *testing.T) {
@@ -361,6 +362,9 @@ while :; do sleep 0.05; done`)
 
 // With berthd gone there is no lease to name the engine: it is found as the wrapper's child.
 func TestStopKillsATermIgnoringEngineWhenBerthdIsGone(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: the fake wrapper uses setsid, which macOS does not ship")
+	}
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "engine.pid")
 	bin := fakeWrapper(t, `trap '' TERM

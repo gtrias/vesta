@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fit/fittest"
-	"github.com/gtrias/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fit/fittest"
+	"github.com/vestahq/vesta/internal/install/mark"
 )
 
 const (
@@ -473,6 +473,7 @@ func TestInstallPullNeedsDocker(t *testing.T) {
 func TestInstallRoomUsesTheHubsSizes(t *testing.T) {
 	i := installer(t, &fakeNix{out: testOut, unavailable: true})
 	i.machine = fittest.Machine{DiskFree: 10 << 30}
+	i.docker, _ = fakeDocker(t, false, "")
 	var asked int
 	i.remaining = func(context.Context, config.Host, cookbook.Weights) (uint64, error) { asked++; return 30 << 30, nil }
 	if _, err := i.Start("m.coder.64k", false); !errors.Is(err, ErrShortfall) ||

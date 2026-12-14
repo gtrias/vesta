@@ -177,6 +177,8 @@ h1, h2, h3, h4 { margin: 0; }
 .bar > span { height: 100%; transition: width var(--motion-base) var(--ease-standard); }
 .bar .seg-model, .sw.seg-model { background: var(--accent-fill); }
 .bar .seg-other, .sw.seg-other { background: var(--series-other); }
+/* a unified Host's RAM above the GPU memory limit: not GPU-addressable */
+.bar .seg-locked, .sw.seg-locked { background: repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 5px); }
 .meter-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: var(--text-xs); color: var(--muted); }
 .meter-legend b { color: var(--fg-2); font-weight: 600; }
 .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
@@ -575,6 +577,25 @@ button.rtoggle:focus-visible::after { outline: 2px solid var(--focus); border-ra
 .rnote { margin: 4px 0 12px; font-size: var(--text-xs); color: var(--muted); }
 .rlaunch .argv { max-height: 420px; overflow-y: auto; }
 
+/* Replay: a fixed answer written at a measured speed. The button sits under the decode figure; the dialog is outside the detail. */
+.rreplay { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 32px; margin: 2px -6px 0 auto; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--accent); font: 600 var(--text-xs) var(--font-body); cursor: pointer; }
+.rreplay:hover { background: var(--tint-hover); }
+@media (pointer: coarse) { .rreplay { min-height: 44px; } }
+.replay { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--fg); }
+.replay::backdrop { background: rgba(0, 0, 0, .6); }
+.replay-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
+.replay-head h2 { margin: 0; overflow-wrap: anywhere; }
+.replay-from, .replay-note { margin: 4px 0 0; font-size: var(--text-xs); color: var(--muted); line-height: 1.45; }
+.replay-note { color: var(--fg-2); }
+.replay-out { height: min(23em, 52vh); margin: var(--space-3) 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-sm); background: var(--tint); box-shadow: var(--elev-ring); font-size: var(--text-sm); line-height: 1.5; }
+.replay-out p { margin: 0 0 var(--space-3); }
+.replay-out pre { margin: 0 0 var(--space-3); overflow-x: auto; font: 12px/1.5 var(--font-mono); color: var(--fg); }
+.replay-out[data-phase="writing"] > :last-child::after { content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: var(--accent); animation: replay-caret 1s steps(2, start) infinite; }
+@keyframes replay-caret { to { visibility: hidden; } }
+@media (max-width: 560px) { .replay-out pre { font-size: 11px; } }
+.replay-status { margin: 0; font: 500 var(--text-xs) var(--font-mono); color: var(--fg-2); }
+.replay-acts { display: flex; justify-content: flex-end; margin-top: var(--space-3); }
+
 .ped-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 8px; padding-left: 4px; }
 .ped-h .psec { display: block; overflow-wrap: anywhere; }
 .ped-h .mono { font-weight: 500; color: var(--fg-2); font-size: 13px; }
@@ -592,6 +613,7 @@ button.rtoggle:focus-visible::after { outline: 2px solid var(--focus); border-ra
   .rrow.is-base { margin: 0 -8px; padding: 12px 8px; border-radius: var(--radius-sm); }
   .rlaunch > td { padding: 12px 0 20px; }
   .rrow .c-name { min-height: 44px; }
+  .rreplay { margin: 2px 0 0 -6px; }
 }
 @container detail (max-width: 480px) {
   .rrow { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "name name name" "dec pre vram" "state act act"; }
@@ -919,6 +941,7 @@ body { font-size: 15px; font-variant-numeric: tabular-nums; position: relative; 
 .app { gap: 32px; }
 .brand h1 { font: 800 28px/1 var(--font-display); letter-spacing: -.04em; }
 .brand-link:hover { color: var(--accent); }
+.brand-mark { flex: none; margin-right: 8px; width: 24px; height: 24px; color: var(--accent); }
 @media (min-width: 861px) {
   .side { padding-right: 24px; border-right: 1px solid var(--border); gap: 20px; }
   .side > * + *, .rail-host > * + * { padding-top: 20px; border-top: 1px solid var(--border); }

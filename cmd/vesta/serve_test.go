@@ -17,11 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/sockettest"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // fakeExec satisfies executor.Executor without Berth. Start is never reached: no request is made
@@ -123,12 +124,12 @@ func newServeOpts(t *testing.T, out io.Writer, listen listenFunc) serveOpts {
 		t.Fatal(err)
 	}
 	return serveOpts{
-		Host:    config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Cookbook: dir, Registry: dir},
+		Host:    config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Cookbook: dir, Registry: config.Registries{{Name: "registry", Path: dir}}},
 		Catalog: cookbook.NewLive(cat),
 		Exec:    fakeExec{},
 		Store:   st,
 		Keys:    keys,
-		Sock:    filepath.Join(t.TempDir(), "control.sock"),
+		Sock:    filepath.Join(sockettest.Dir(t), "control.sock"),
 		Out:     out,
 		Listen:  listen,
 	}

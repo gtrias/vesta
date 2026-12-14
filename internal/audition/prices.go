@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 // Usage is omp's account of one call: its tokens by category and what each category cost in API-equivalent $. The

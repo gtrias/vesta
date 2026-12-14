@@ -3,8 +3,8 @@ package fleet
 import (
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
 )
 
 // poolCatalog has aliases a (card x), b (card y) and c (card z, which no Host has), all with a launch and a Dialect.

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/pairing"
 )
 
 // fakeClock is a settable clock for pairing.New.

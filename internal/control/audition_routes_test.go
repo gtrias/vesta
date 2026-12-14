@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/cookbook"
-	cooktest "github.com/gtrias/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/cookbook"
+	cooktest "github.com/vestahq/vesta/internal/cookbook/cookbooktest"
 )
 
 const (

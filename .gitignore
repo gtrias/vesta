@@ -5,3 +5,5 @@
 /cmd/vesta/vesta
 scripts/landing/config.local.json
 .worktrees/
+.kata.toml
+.claude/settings.local.json

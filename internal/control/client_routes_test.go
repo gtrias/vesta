@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/clients"
 )
 
 func TestPostClientsAddsClientAndReturnsKeyPath(t *testing.T) {

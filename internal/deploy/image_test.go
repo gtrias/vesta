@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // imageCatalog has one recipe per source, both running the same container image.
@@ -88,5 +88,23 @@ func TestRegistryImageAllowedByDefaultAndByHost(t *testing.T) {
 	m, _ := imageManager(t, "vllm/vllm-openai:v1@sha256:ab", config.Host{Images: config.Images{Allow: []string{"docker.io/mine"}}})
 	if _, err := m.Ensure(context.Background(), "theirs", "cli"); !errors.Is(err, ErrImageRefused) {
 		t.Fatalf("err = %v, want a configured list to replace the default", err)
+	}
+}
+
+// The allowlist follows the Registry a recipe came from: an upstream Registry's recipe is checked whatever its name,
+// and a Registry the Host marks as its own is trusted like the Cookbook.
+func TestImageAllowlistFollowsTheRegistryRole(t *testing.T) {
+	const bad = "docker.io/evil/engine:v1@sha256:ab"
+	h := config.Host{Registry: config.Registries{
+		{Name: "mine", Path: "/m", Role: config.RoleOwn}, {Name: "sybil", Path: "/s", Role: config.RoleUpstream}}}
+	for source, refused := range map[string]bool{"sybil": true, "mine": false} {
+		m, _ := imageManager(t, bad, h)
+		cat := imageCatalog(bad)
+		cat.Recipes[0].Source = source
+		m.cat = cookbook.NewLive(cat)
+		_, err := m.Ensure(context.Background(), "theirs", "cli")
+		if got := errors.Is(err, ErrImageRefused); got != refused || (!refused && err != nil) {
+			t.Errorf("recipe from %s: Ensure err = %v, want refused = %v", source, err, refused)
+		}
 	}
 }

@@ -4,8 +4,8 @@
 // committed (src/content/docs/.gitignore, docs-site/.gitignore), and `npm run build` runs this first.
 //
 // The site is public and the landing page never names the real Hosts (scripts/landing/config.json), so the text is
-// scrubbed with that same file: Host names and tailnet addresses become the landing's aliases, and the private repo is
-// never linked. A README link that does not resolve to a page of the site, or an image that is not there, fails the
+// scrubbed with that same file: Host names and tailnet addresses become the landing's aliases, and the owner's private
+// repositories (the Cookbook, llamOS's old one) are never linked; this repo is public and may be. A README link that does not resolve to a page of the site, or an image that is not there, fails the
 // build rather than dying quietly.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

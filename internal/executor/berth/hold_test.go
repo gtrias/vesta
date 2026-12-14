@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 func TestHoldGrantedThenReleasedByHangUp(t *testing.T) {

@@ -4,11 +4,13 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/vestahq/vesta/internal/config"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 
-	"github.com/gtrias/vesta/internal/executor/berth"
+	"github.com/vestahq/vesta/internal/executor/berth"
 )
 
 func init() {
@@ -40,6 +42,9 @@ func berthInstallFlags(svc string) (fs *flag.FlagSet, bin, cfg *string) {
 func runBerth(args []string, out io.Writer) error {
 	if len(args) == 0 || args[0] != "install" {
 		return usageErr("berth", "")
+	}
+	if h, err := config.Load(config.DefaultPath()); err == nil && h.ExecutorKind(runtime.GOOS) == config.ExecutorLocal {
+		return fmt.Errorf("this Host runs engines itself (host.json executor %q, ADR 0018), so it has no Berth to install", config.ExecutorLocal)
 	}
 	svc, err := berth.ServiceConfigPath()
 	if err != nil {

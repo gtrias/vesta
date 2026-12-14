@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/executor/executortest"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor/executortest"
 )
 
 func TestExecutorContract(t *testing.T) {

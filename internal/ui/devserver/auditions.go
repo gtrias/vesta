@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // The Roles view's fake backend: GET /roles and the /auditions routes of the Audition contract, answered from memory
@@ -80,7 +80,7 @@ var fakePairs = []fakePair{
 	},
 	{
 		id: "f6a7b8c9d0", role: "default", candidate: "anthropic/claude-sonnet-5-5", group: "reply-long",
-		project: "sunflare", tokens: 88_900, thinking: "medium", tools: "bash, read",
+		project: "gallery-app", tokens: 88_900, thinking: "medium", tools: "bash, read",
 		task:         "Why does the `<Gallery>` component re-render on every keystroke in the search box?",
 		start:        "Assignment: performance pass on the gallery page.",
 		tail:         "assistant: The search input is controlled by the page component.\ntool(read): Gallery.tsx (212 lines)",
@@ -90,7 +90,7 @@ var fakePairs = []fakePair{
 	},
 	{
 		id: "0912ab34cd", role: "task", candidate: "vesta/qwen4", group: "tool-short",
-		project: "ticketdoor", tokens: 31_200, thinking: "", tools: "read, grep, bash",
+		project: "booking-api", tokens: 31_200, thinking: "", tools: "read, grep, bash",
 		task:         "",
 		start:        "You are a subagent. Task: list every call to `Booking.refund` outside tests and say which of them pass a nil context.\nReturn a table of file:line and whether the context can be nil.",
 		tail:         "tool(grep): 9 matches for \"Booking.refund(\"\nassistant: Nine call sites; I'll open the six outside tests.",

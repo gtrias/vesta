@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // PoolMembers returns the Alias members of the Pool name in the Pool's order, each a Target on the Host that serves it as

@@ -2,10 +2,12 @@
 //
 // Usage:
 //   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
-//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL]
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL] [--mac URL] [--unusable URL]
 //
 // --empty and --single are the pair URLs of dev servers started with -fixture empty and -fixture single (one Host
-// with nothing to run, one Host with no peers); each gets a first-run pass of its own. scripts/uicheck.sh starts both.
+// with nothing to run, one Host with no peers); each gets a first-run pass of its own. --unusable is a dev server
+// started with -fixture single -gpu unusable (nvidia-smi cannot start NVML): the rail says so and a start is refused.
+// scripts/uicheck.sh starts all three.
 //
 // It pairs a browser, checks the page, drives Start, Stop and a failing Start, checks the Models view (sort presets,
 // recipes across the fake Fleet, an unreachable peer, a frozen launch), edits the inkling template (preview, Save and
@@ -19,7 +21,7 @@ const coreFile = process.env.PW_CORE;
 const chromeFile = process.env.CHROME;
 const args = process.argv.slice(2);
 const flagURLs = {};
-for (const name of ["empty", "single"]) {
+for (const name of ["empty", "single", "mac", "unusable"]) {
   const i = args.indexOf(`--${name}`);
   if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
 }
@@ -115,6 +117,61 @@ async function firstRun(kind, url) {
   await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
   await p.locator(kind === "empty" ? "#mlist .empty" : "#mlist [data-pick]").first().waitFor({ timeout: 10000 });
   await shot("models-phone-dark");
+  await ctx.close();
+}
+
+// macRun checks the dev server started with -fixture mac: a unified-memory Host says "GPU memory" where the others say
+// "VRAM", and its meter draws the RAM above the GPU memory limit as a locked segment that names the limit and the sysctl.
+async function macRun(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  await p.waitForFunction(() => document.getElementById("meter-val").textContent.includes("GiB"), null, { timeout: 15000 });
+  check((await p.textContent("#meter-k")) === "GPU memory now", `mac: the meter is GPU memory (got "${await p.textContent("#meter-k")}")`);
+  check((await p.textContent("#vram-h")).startsWith("GPU memory over time"), "mac: the chart's heading says GPU memory");
+  check(((await p.textContent("#rail-vram")) ?? "").startsWith("GPU memory"), "mac: the rail's summary says GPU memory");
+  const locked = p.locator("#bar-locked");
+  const tip = (await locked.getAttribute("title")) ?? "";
+  check(tip.includes("21.3 GiB of the 32.0 GiB") && tip.includes("iogpu.wired_limit_mb"), `mac: the locked segment names the limit and the sysctl (got "${tip}")`);
+  check((await p.textContent("#meter-legend")).includes("not GPU-addressable"), "mac: the legend names the locked segment");
+  check((await p.textContent("#vram-ro")).includes("RAM (shared)"), "mac: the readout draws RAM as the same pool");
+  await p.screenshot({ path: path.join(outDir, "mac-telemetry-deck-dark.png"), fullPage: true });
+  await ctx.close();
+}
+
+// unusableRun checks the dev server started with -gpu unusable: its fake nvidia-smi fails with the driver/library
+// version mismatch, so the rail's banner says the GPU is unusable with both versions and the fix, and a Start is
+// refused at once with the same words instead of waiting for a card.
+async function unusableRun(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  const shot = (name) => p.screenshot({ path: path.join(outDir, `unusable-${name}.png`), fullPage: true });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#banner").getByText("GPU unusable").waitFor({ timeout: 15000 });
+  const banner = (await p.textContent("#banner")) ?? "";
+  check(banner.includes("kernel module 620.70, libraries 620.85") && banner.includes("reboot, or reload the nvidia module") && banner.includes("Models cannot start"),
+    `unusable: the rail's banner names the libraries' version and the fix (got "${banner}")`);
+  await shot("rail-deck-dark");
+  await card(p, "inkling").locator('button[data-act="up"]').click();
+  await p.locator("#toast.show", { hasText: "driver" }).waitFor({ timeout: 10000 }).catch(() => {});
+  const toast = (await p.textContent("#toast")) ?? "";
+  check(toast.includes("The GPU driver does not work") && toast.includes("kernel module 620.70, libraries 620.85"), `unusable: a Start is refused with the reason (got "${toast}")`);
+  check((await card(p, "inkling").locator("[data-label]").textContent()) === "Stopped", "unusable: the refused model stays stopped, not starting");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.reload();
+  await p.locator("#banner").getByText("GPU unusable").waitFor({ timeout: 15000 });
+  await shot("rail-phone-dark");
   await ctx.close();
 }
 try {
@@ -379,6 +436,34 @@ try {
   await pair.locator("[data-launch]").click();
   await page.locator("#l-dev-inkling-2-mini-fake-256k-2x .argv").getByText("--ready-after 1s").waitFor({ timeout: 10000 });
   check(true, "a frozen recipe expands to its launch");
+
+  // Replay: only a speed Vesta measured has the button; it writes a fixed answer at that speed, says where the figure
+  // comes from and that it is not live output, and with reduced motion shows the whole text at once.
+  check((await page.locator('tr.rrow[data-recipe="rtx-3090-24gb/inkling-2-mini.fake.64k"] [data-replay]').count()) === 0 &&
+    (await page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.fake.256k.2x"] [data-replay]').count()) === 0,
+    "a lab proof or a reported speed has no Replay");
+  const measured = page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.dev.256k"]');
+  const figure = (await measured.locator(".c-dec b").textContent()).trim();
+  await measured.locator("[data-replay]").click();
+  check(await page.locator("#replay").evaluate((d) => d.open), "Replay opens its dialog");
+  const from = (await page.locator("#replay-from").textContent()) ?? "";
+  check(/^Measured by Vesta on dev: the median of \d+ answers in the last 30 days, the latest on /.test(from), `Replay says where the speed comes from (${from})`);
+  check(((await page.locator("#replay-note").textContent()) ?? "").includes(`${figure} tok/s, not live model output`),
+    "Replay says the answer is fixed and shows the measured speed");
+  await page.waitForFunction(() => document.getElementById("replay-status").textContent.startsWith("Replayed at"), null, { timeout: 30000 });
+  check(((await page.locator("#replay-out").textContent()) ?? "").includes("O(n log n)") && (await page.locator("#replay-out pre").count()) === 1,
+    "Replay writes the whole answer, code block included");
+  await page.keyboard.press("Escape");
+  check(!(await page.locator("#replay").evaluate((d) => d.open)) &&
+    (await page.evaluate(() => document.activeElement?.dataset.replay)) === "dev/inkling-2-mini.dev.256k",
+    "Escape closes Replay and focus returns to its button");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await measured.locator("[data-replay]").click();
+  check((await page.locator("#replay-status").textContent())?.startsWith("Replayed at") &&
+    ((await page.locator("#replay-out").textContent()) ?? "").includes("O(n log n)"),
+    "with prefers-reduced-motion Replay shows the whole text at once");
+  await page.locator("#replay-close").click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await page.locator('[data-edit="dev/inkling-2-mini.dev.256k"]').click();
   await page.locator('input[data-key="ctx"]').fill("131072");
@@ -1003,7 +1088,11 @@ try {
 
   // First run: a Host with nothing to run, and a Host with no peers. Each gets its own browser context, so its pairing
   // cookie does not meet the main server's.
-  for (const [kind, url] of Object.entries(flagURLs)) await firstRun(kind, url);
+  for (const [kind, url] of Object.entries(flagURLs)) {
+    if (kind === "unusable") await unusableRun(url);
+    else if (kind === "mac") await macRun(url);
+    else await firstRun(kind, url);
+  }
 
   check(pageErrors.length === 0, `no page errors${pageErrors.length ? `: ${pageErrors.join(" | ")}` : ""}`);
 } catch (err) {

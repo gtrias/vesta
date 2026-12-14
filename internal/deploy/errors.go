@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 // gpuLostError is a start refused because a card of this Host fell off the bus; it wraps ErrGPULost.
@@ -18,6 +18,13 @@ func (e gpuLostError) Error() string {
 	return "start " + e.key + ": gpu-lost: " + strings.Join(e.ids, ", ") + " fell off the bus; the Host needs a reboot"
 }
 func (e gpuLostError) Unwrap() error { return ErrGPULost }
+
+// gpuUnusableError is a start refused because no card of this Host can be used; it wraps ErrGPUUnusable. why is the
+// sentence the Sampler built from nvidia-smi's message, with the fix.
+type gpuUnusableError struct{ key, why string }
+
+func (e gpuUnusableError) Error() string { return "start " + e.key + ": gpu-unusable: " + e.why }
+func (e gpuUnusableError) Unwrap() error { return ErrGPUUnusable }
 
 // imageRefusedError is a start of a Registry recipe refused because its image is not in images.allow; it wraps
 // ErrImageRefused.

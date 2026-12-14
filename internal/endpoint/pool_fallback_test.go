@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // A member here that cannot start leaves the Pool's request to the member on a peer, whatever the cause.
@@ -18,7 +18,7 @@ func TestFleetPoolTriesThePeerWhenThisHostsMemberCannotStart(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		err  error
-	}{{"held", deploy.ErrHeld}, {"gpu lost", deploy.ErrGPULost}, {"not installed", fit.ErrNotInstalled}, {"no room", deploy.ErrNoRoom}} {
+	}{{"held", deploy.ErrHeld}, {"gpu lost", deploy.ErrGPULost}, {"gpu unusable", deploy.ErrGPUUnusable}, {"not installed", fit.ErrNotInstalled}, {"no room", deploy.ErrNoRoom}} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newFakePeer(t, "") // the peer holds nothing, so both members are loads: here first, then the peer
 			h := fleetPoolHarness(t, p, "")
@@ -130,9 +130,9 @@ func TestChooseDropsLostPeersOnlyWhenTheActiveMemberHereDoesNotServe(t *testing.
 	members := []fleet.Target{member("a", 65_536, ""), member("b", 65_536, "vicuna")}
 	all := func(fleet.Target) bool { return true }
 	var asked int
-	lost := func(ms []fleet.Target) []fleet.Target {
+	lost := func(ms []fleet.Target) ([]fleet.Target, error) {
 		asked++
-		return slices.DeleteFunc(slices.Clone(ms), func(m fleet.Target) bool { return m.Peer != nil })
+		return slices.DeleteFunc(slices.Clone(ms), func(m fleet.Target) bool { return m.Peer != nil }), deploy.ErrGPULost
 	}
 	if _, err := choose("auto", members, "a", all, nil, lost, needs{}); err != nil || asked != 0 {
 		t.Fatalf("err %v, lost cards read %d times, want 0 with the active member here serving", err, asked)

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/launch"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/launch"
 )
 
 // TestFixturesLoadAndRender writes the fixture cookbook and renders one recipe with the real launch.Render. The
@@ -60,7 +60,7 @@ func TestFixturesLoadAndRender(t *testing.T) {
 // this Host's own card and none of a peer's, empty has no recipe and no alias to run.
 func TestSmallFixturesLoad(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	for fx, want := range map[string]int{fixtureSingle: len(fakeModels) + len(recipesOf(fixtureSingle)), fixtureEmpty: 0} {
+	for fx, want := range map[string]int{fixtureSingle: len(fakeModels) + len(recipesOf(fixtureSingle)), fixtureMac: len(fakeModels) + len(recipesOf(fixtureMac)), fixtureEmpty: 0} {
 		root := t.TempDir()
 		if err := writeFixtures(root, "/usr/local/bin/vesta-devserver", 18300, fx); err != nil {
 			t.Fatalf("%s: writeFixtures: %v", fx, err)

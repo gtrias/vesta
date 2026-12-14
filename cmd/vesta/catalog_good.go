@@ -10,12 +10,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // lastGood remembers, in one file of the state directory, the commits of the Cookbook and the Registry that loaded
@@ -44,10 +45,10 @@ func (g *lastGood) save(dirs, heads []string) {
 	}
 }
 
-// restore loads the Catalog of the commits recorded for cookbookDir and registryDir. Each recorded commit is
+// restore loads the Catalog of the commits recorded for cookbookDir and the Registries regs. Each recorded commit is
 // extracted from git into a temporary directory removed on return; a directory with none recorded is read in place.
 // It returns the short commits it used (one per directory, "" for a directory read in place).
-func (g *lastGood) restore(cookbookDir, registryDir string) (*cookbook.Catalog, []string, error) {
+func (g *lastGood) restore(cookbookDir string, regs config.Registries) (*cookbook.Catalog, []string, error) {
 	if g == nil || g.file == "" {
 		return nil, nil, errors.New("no last good Catalog is recorded")
 	}
@@ -64,7 +65,7 @@ func (g *lastGood) restore(cookbookDir, registryDir string) (*cookbook.Catalog, 
 		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
-	dirs := []string{cookbookDir, registryDir}
+	dirs := append([]string{cookbookDir}, regs.Dirs()...)
 	used := make([]string, len(dirs))
 	for i, d := range dirs {
 		head := rec[d]
@@ -77,7 +78,11 @@ func (g *lastGood) restore(cookbookDir, registryDir string) (*cookbook.Catalog, 
 		}
 		dirs[i], used[i] = dest, head
 	}
-	cat, err := loadCatalogFrom(dirs[0], dirs[1])
+	restored := slices.Clone(regs)
+	for i := range restored {
+		restored[i].Path = dirs[i+1]
+	}
+	cat, err := loadCatalogFrom(dirs[0], restored)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the last good commits no longer load: %w", err)
 	}
@@ -159,18 +164,18 @@ func writeEntry(path string, r io.Reader) error {
 // as the last good one. Otherwise serve still starts, and the returned Refusal says why: with the last good Catalog
 // when one is recorded and still loads, else with an empty one (no recipes). The refusal is nil for a good Catalog.
 func startCatalog(h config.Host, good *lastGood) (cat *cookbook.Catalog, heads []string, refusal *cookbook.Refusal) {
-	dirs := []string{h.Cookbook, h.Registry}
+	dirs, names := catalogDirs(h), catalogNames(h)
 	heads = readDirHeads(dirs)
 	cat, err := loadCatalog(h)
 	if err == nil {
 		good.save(dirs, heads)
 		return cat, heads, nil
 	}
-	refusal = &cookbook.Refusal{Heads: shortHeads(heads), Error: err.Error(), At: time.Now()}
+	refusal = &cookbook.Refusal{Heads: shortHeads(heads), Names: names, Error: err.Error(), At: time.Now()}
 	prev, used, rerr := good.restore(h.Cookbook, h.Registry)
 	if rerr == nil {
 		slog.Error("catalog refused at start; serving the last good Catalog", "heads", refusal.Heads, "good", used, "err", err)
-		refusal.Serving = "the last good Catalog (" + commitList(used) + ")"
+		refusal.Serving = "the last good Catalog (" + commitList(names, used) + ")"
 		return prev, heads, refusal
 	}
 	slog.Error("catalog refused at start; serving no recipes", "heads", refusal.Heads, "err", err, "last_good", rerr)
@@ -178,9 +183,13 @@ func startCatalog(h config.Host, good *lastGood) (cat *cookbook.Catalog, heads [
 	return cookbook.Merge(&cookbook.Catalog{}, &cookbook.Catalog{}), heads, refusal
 }
 
-// commitList names the short commits that are not empty, Cookbook first.
-func commitList(heads []string) string {
-	names := [...]string{"cookbook", "registry"}
+// commitList names the short commits that are not empty, Cookbook first, each with the name of its directory; names
+// is the Cookbook and the Registries, as a Refusal has it. A Refusal of an older Host has none: its heads are the
+// Cookbook's and the Registry's.
+func commitList(names, heads []string) string {
+	if names == nil {
+		names = []string{config.CookbookSource, config.DefaultRegistryName}
+	}
 	var out []string
 	for i, h := range heads {
 		if h != "" && i < len(names) {
@@ -196,7 +205,7 @@ func refusalSummary(r *cookbook.Refusal) string {
 	if more && strings.TrimSpace(rest) != "" {
 		why += " (and more: vesta cookbook check)"
 	}
-	return fmt.Sprintf("refused %s at %s: %s; serving %s", commitList(r.Heads), fmtTime(r.At), why, r.Serving)
+	return fmt.Sprintf("refused %s at %s: %s; serving %s", commitList(r.Names, r.Heads), fmtTime(r.At), why, r.Serving)
 }
 
 // printRefusal tells vesta ps and vesta metrics that the Catalog in use is not the one on disk.

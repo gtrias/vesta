@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // feedByByte delivers s one byte at a time, so SSE lines split at every position.

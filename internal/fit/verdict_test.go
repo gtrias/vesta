@@ -4,15 +4,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fit/fittest"
-	"github.com/gtrias/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fit/fittest"
+	"github.com/vestahq/vesta/internal/install/mark"
 )
 
 // The Registry proof says the launch needs 16 GiB RAM and 25.9 GiB disk: a Host short of either does not fit.
@@ -134,6 +135,9 @@ func TestRoomsRanHere(t *testing.T) {
 }
 
 func TestRealMachineReadsThisMachine(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: fit.Real reads RAM from /proc/meminfo (macOS Host, slice 3)")
+	}
 	h := config.Host{Store: t.TempDir() + "/not/yet/made"}
 	r := fit.Real.Room(h)
 	if r.RAM < 256<<20 || r.DiskFree == 0 {

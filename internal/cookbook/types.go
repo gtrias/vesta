@@ -143,7 +143,7 @@ type Recipe struct {
 	Card    string         `json:"card"`
 	Proof   []Proof        `json:"proof"`
 	Draft   bool           `json:"-"` // read from drafts/
-	Source  string         `json:"-"` // "cookbook" or "registry"
+	Source  string         `json:"-"` // "cookbook", or the name of the Registry it was read from
 	Path    string         `json:"-"` // file path relative to its source directory, "drafts/nvidia/<card>/<stem>.json"
 }
 

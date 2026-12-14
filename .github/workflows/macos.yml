@@ -1,0 +1,29 @@
+name: macos
+
+# vesta on Apple silicon (macos-15 is arm64; macos-14 is not available to this account): it vets, tests and builds for darwin/arm64 on a GitHub-hosted arm64 runner. The binary is an
+# artifact, which is what the borrowed-MacBook trial downloads. scripts/check.sh is not used here: it needs GNU stat.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -o vesta-darwin-arm64 ./cmd/vesta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vesta-darwin-arm64
+          path: vesta-darwin-arm64
+          if-no-files-found: error

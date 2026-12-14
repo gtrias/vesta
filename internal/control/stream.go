@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 // Stream timings. Tests shorten them before they start a server.
@@ -44,6 +44,7 @@ type streamState struct {
 	Held         bool              `json:"held"`
 	Units        []deploy.UnitView `json:"units"`
 	GPULost      []string          `json:"gpu_lost"`
+	GPUUnusable  string            `json:"gpu_unusable"`
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
 }
 
@@ -185,7 +186,7 @@ func (s *streamConn) sendRows() error {
 
 // sendState sends the state message when its JSON differs from the last one sent.
 func (s *streamConn) sendState(reply StatusReply) error {
-	payload, err := json.Marshal(streamState{Models: reply.Models, Claims: reply.Claims, Held: reply.Held, Units: reply.Units, GPULost: reply.GPULost, CatalogError: reply.CatalogError})
+	payload, err := json.Marshal(streamState{Models: reply.Models, Claims: reply.Claims, Held: reply.Held, Units: reply.Units, GPULost: reply.GPULost, GPUUnusable: reply.GPUUnusable, CatalogError: reply.CatalogError})
 	if err != nil {
 		return err
 	}

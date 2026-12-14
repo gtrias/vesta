@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/gtrias/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/clients"
 )
 
 // The three check commands (clients check, host check, cookbook check) end the same way: one summary line, and on

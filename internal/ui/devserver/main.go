@@ -30,17 +30,20 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/draft"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/pairing"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/weights"
-	"github.com/gtrias/vesta/internal/wire"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/draft"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/nvml"
+	"github.com/vestahq/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/wire"
 )
 
 const (
@@ -157,7 +160,19 @@ const (
 	fixtureTrio   = "trio"
 	fixtureSingle = "single"
 	fixtureEmpty  = "empty"
+	// fixtureMac is single on an Apple Silicon Mac: a unified-memory card, 32 GiB of RAM and a 21.3 GiB GPU memory limit.
+	fixtureMac = "mac"
 )
+
+// macFixture is whether the dev server plays a Mac; sampleFor and the card read it.
+var macFixture bool
+
+// macMachine is this machine with the memory of a 32 GiB Mac, so the status says the same wherever the dev server runs.
+type macMachine struct{ fit.Machine }
+
+func (macMachine) Memory(h config.Host, unified bool) gpumem.Memory {
+	return gpumem.Of(h, unified, 32*gib, 0)
+}
 
 // fleeted reports whether a fixture is a Fleet with peers, Pools, Plans and Roles: full and trio.
 func fleeted(fixture string) bool { return fixture == fixtureFull || fixture == fixtureTrio }
@@ -167,7 +182,7 @@ func recipesOf(fixture string) []fleetRecipe {
 	switch fixture {
 	case fixtureEmpty:
 		return nil
-	case fixtureSingle:
+	case fixtureSingle, fixtureMac:
 		var own []fleetRecipe
 		for _, r := range fleetRecipes {
 			if r.card == cardID {
@@ -181,10 +196,57 @@ func recipesOf(fixture string) []fleetRecipe {
 
 var (
 	listen   = flag.String("addr", listenAddr, "listen address")
-	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers) or empty (one Host, nothing to run)")
+	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory) or empty (one Host, nothing to run)")
 	claimAt  = flag.Duration("claim-at", 0, "start a fake claim this long after boot; 0 never starts one")
 	claimFor = flag.Duration("claim-for", 20*time.Second, "how long a fake claim holds the cards")
+	gpu      = flag.String("gpu", gpuOK, "state of the cards: ok (no Sampler, as before) or unusable (a Sampler reads an nvidia-smi that fails with the driver/library version mismatch)")
 )
+
+// The values of -gpu.
+const (
+	gpuOK       = "ok"
+	gpuUnusable = "unusable"
+)
+
+// fakeSMIMismatch is the nvidia-smi of -gpu unusable: it prints what the real one prints after a driver update whose
+// kernel module and libraries disagree, and fails.
+const fakeSMIMismatch = `#!/bin/sh
+echo "Failed to initialize NVML: Driver/library version mismatch" >&2
+echo "NVML library version: 620.85" >&2
+exit 18
+`
+
+// fakeProcVersion is /proc/driver/nvidia/version of -gpu unusable: the kernel module is 620.70, the libraries 620.85.
+const fakeProcVersion = "NVRM version: NVIDIA UNIX x86_64 Kernel Module  620.70  Tue Dec  2 18:44:03 UTC 2026\n"
+
+// startSampler runs a Sampler over a fake nvidia-smi that fails with the version mismatch, so the Host reports its
+// cards unusable: the banner of the rail, ps, and a start that fails fast. dir is a scratch directory.
+func startSampler(ctx context.Context, dir string, st *telemetry.Store, mgr *deploy.Manager, ex *fakeExec) (*telemetry.Sampler, error) {
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(bin, "nvidia-smi"), []byte(fakeSMIMismatch), 0o755); err != nil {
+		return nil, err
+	}
+	// The loaded module is the other version, whatever driver this machine really runs.
+	nvml.ProcVersion = filepath.Join(dir, "nvidia-version")
+	if err := os.WriteFile(nvml.ProcVersion, []byte(fakeProcVersion), 0o644); err != nil {
+		return nil, err
+	}
+	if err := os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
+		return nil, err
+	}
+	s := telemetry.NewSampler(st, host, ex.Usage, func() string {
+		if a, ok := mgr.Active(); ok {
+			return a.Name
+		}
+		return ""
+	})
+	mgr.SetGPUUnusable(s.Unusable)
+	go s.Run(ctx, time.Second)
+	return s, nil
+}
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "engine" {
@@ -194,8 +256,11 @@ func main() {
 		return
 	}
 	flag.Parse()
-	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty}, *fixture) {
-		log.Fatalf("-fixture %q: want %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty)
+	if !slices.Contains([]string{gpuOK, gpuUnusable}, *gpu) {
+		log.Fatalf("-gpu %q: want %s or %s", *gpu, gpuOK, gpuUnusable)
+	}
+	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty, fixtureMac}, *fixture) {
+		log.Fatalf("-fixture %q: want %s, %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureMac, fixtureEmpty)
 	}
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -256,6 +321,12 @@ func writeFixtures(root, exe string, portBase int, fixture string) error {
 			"id": cardID, "name": "Fake 32 GB card", "vendor": "nvidia", "backend": "none", "vram_gb": 32,
 		},
 		"models.json": map[string]any{"models": known},
+	}
+	if fixture == fixtureMac {
+		files[filepath.Join("cards", cardID+".json")] = map[string]any{
+			"id": cardID, "name": "Fake Mac, 32 GB", "vendor": "apple", "backend": "metal", "vram_gb": 32,
+			"match": map[string]any{"unifiedMemory": true},
+		}
 	}
 	if fleeted(fixture) {
 		for _, card := range []string{peerCard, downCard} {
@@ -425,6 +496,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	macFixture = *fixture == fixtureMac // before seed, which takes the Mac's limit and RAM
 	cookbookDir := filepath.Join(dir, "cookbook")
 	if err := writeFixtures(cookbookDir, exe, portBase, *fixture); err != nil {
 		return err
@@ -469,10 +541,21 @@ func run() error {
 	if err := writeStore(h.Store); err != nil {
 		return err
 	}
-	mgr := deploy.New(h, liveCat, newFakeExec(*claimAt, *claimFor), st)
+	var machine fit.Machine
+	if macFixture {
+		machine = macMachine{fit.Real}
+	}
+	ex := newFakeExec(*claimAt, *claimFor)
+	mgr := deploy.New(h, liveCat, ex, st)
 	mgr.SetYielder(newFakeYielder(*fixture))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var sampler *telemetry.Sampler
+	if *gpu == gpuUnusable {
+		if sampler, err = startSampler(ctx, dir, st, mgr, ex); err != nil {
+			return err
+		}
+	}
 	go func() {
 		if err := mgr.Watch(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("watch: %v", err)
@@ -503,7 +586,7 @@ func run() error {
 	}
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
-		Usage: usage})
+		Usage: usage, Sampler: sampler, Machine: machine})
 	if err != nil {
 		return err
 	}
