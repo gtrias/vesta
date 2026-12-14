@@ -222,10 +222,7 @@ func fitsIn(need, free uint64, measured bool) bool {
 // (host.json's gpu.memory_limit when set), not vram_gb itself.
 func cardVRAM(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbook.Card) (free, other uint64, how string, err error) {
 	at := now()
-	what := "card"
-	if mem.Unified {
-		what = "GPU memory limit"
-	}
+	what := mem.TotalName()
 	x, other, ok, err := latestOther(st, h)
 	if err != nil {
 		return 0, 0, "", err
@@ -233,10 +230,13 @@ func cardVRAM(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbo
 	if !ok {
 		total := uint64(card.VRAMGB) * units.GiB
 		if mem.Unified {
-			total = gpumem.Of(h, true, total, 0).Limit
-			return total, 0, fmt.Sprintf("against %s (no recent sample; GPU memory limit)", units.Bytes(total)), nil
+			// The machine's own limit when it is known, else the rule on the card's memory.
+			total = mem.Limit
+			if mem.RAM == 0 {
+				total = gpumem.Of(h, true, total, 0).Limit
+			}
 		}
-		return total, 0, fmt.Sprintf("against %s (no recent sample; card total)", units.Bytes(total)), nil
+		return total, 0, fmt.Sprintf("against %s (no recent sample; %s)", units.Bytes(total), what+totalSuffix(mem)), nil
 	}
 	free = x.VRAMTotal - min(other, x.VRAMTotal)
 	return free, other, fmt.Sprintf("against %s free (%s %s, other processes %s, sample %s old)",
@@ -266,4 +266,12 @@ func OtherHolds(st *telemetry.Store, h config.Host) (other uint64, ok bool) {
 func headroom(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbook.Card) (uint64, string, error) {
 	free, _, how, err := cardVRAM(st, h, mem, card)
 	return free, how, err
+}
+
+// totalSuffix is " total" for a dedicated card ("card total"), nothing for the GPU memory limit.
+func totalSuffix(mem gpumem.Memory) string {
+	if mem.Unified {
+		return ""
+	}
+	return " total"
 }

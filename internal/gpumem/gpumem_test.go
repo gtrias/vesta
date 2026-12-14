@@ -54,3 +54,14 @@ func TestUnifiedNeedsAnAppleCard(t *testing.T) {
 		}
 	}
 }
+
+// No source takes the GPU past the RAM.
+func TestLimitIsClampedToRAM(t *testing.T) {
+	h := config.Host{GPU: config.GPU{MemoryLimit: "64GiB"}}
+	if got := Of(h, true, 32*units.GiB, 0).Limit; got != 32*units.GiB {
+		t.Errorf("host.json: %d", got)
+	}
+	if got := Of(config.Host{}, true, 32*units.GiB, 40*1024).Limit; got != 32*units.GiB {
+		t.Errorf("sysctl: %d", got)
+	}
+}

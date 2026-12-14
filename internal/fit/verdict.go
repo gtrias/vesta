@@ -202,7 +202,7 @@ type Verdict struct {
 	Launch  cookbook.Launch
 	Missing []cookbook.Weights // weights of the Store that are not installed; adopted weights never are
 	Engine  error              // nil, or why the launch's Nix engine is not installed as pinned, or its image not pulled (wraps ErrNotInstalled)
-	Room    string             // "", or why the Host lacks the RAM or disk; "" once the recipe reached Ready here
+	Room    string             // "", or why the Host lacks the RAM or disk (on a unified Host, the pool of GPU memory and RAM); the RAM and disk are "" once the recipe reached Ready here
 	// Card is "", or why the card cannot host the recipe at its best estimate: the free VRAM after the processes
 	// without a lease hold it is below what the recipe needs. The cause names who holds it, like the CLI's Fit.
 	Card string
@@ -384,6 +384,12 @@ func of(h config.Host, m Machine, room Room, mem gpumem.Memory, cat *cookbook.Ca
 		v.Room = shortfall(h.Name, v.needs, room, v.here)
 	}
 	v.Card = cardBlocked(st, h, cat, v)
+	if v.Room == "" {
+		// On a unified Host the GPU memory the recipe takes and its RAM are one pool, whether it ran here or not.
+		if need, _ := v.estimate(); need > 0 {
+			v.Room = v.unifiedShortfall(need)
+		}
+	}
 	return v, nil
 }
 
@@ -395,17 +401,8 @@ func cardBlocked(st *telemetry.Store, h config.Host, cat *cookbook.Catalog, v Ve
 	if !ok {
 		return ""
 	}
-	var need uint64
-	measured := v.ran && v.peak.VRAM > 0
-	switch {
-	case measured:
-		need = v.peak.VRAM
-	case v.here && v.disk > 0:
-		need = v.disk * 11 / 10
-	default:
-		return ""
-	}
-	if st == nil {
+	need, measured := v.estimate()
+	if need == 0 || st == nil {
 		return ""
 	}
 	free, other, _, err := cardVRAM(st, h, v.mem, card)
@@ -415,12 +412,20 @@ func cardBlocked(st *telemetry.Store, h config.Host, cat *cookbook.Catalog, v Ve
 	if fitsIn(need, free, measured) {
 		return ""
 	}
-	what := "card"
-	if v.mem.Unified {
-		what = "GPU memory"
-	}
 	return fmt.Sprintf("%s contested: other processes hold %s; %s needs %s free",
-		what, units.Bytes(other), v.Recipe.Short(), units.Bytes(need))
+		v.mem.Name(), units.Bytes(other), v.Recipe.Short(), units.Bytes(need))
+}
+
+// estimate is the card memory the recipe needs at its best estimate: the measured peak when the recipe ran on this
+// Host, else the weights' size x 1.10 when they are on this Host; 0 when neither exists.
+func (v Verdict) estimate() (need uint64, measured bool) {
+	switch {
+	case v.ran && v.peak.VRAM > 0:
+		return v.peak.VRAM, true
+	case v.here && v.disk > 0:
+		return v.disk * 11 / 10, false
+	}
+	return 0, false
 }
 
 // noLaunch is a launch that does not render: its own error, which also is ErrNoLaunch.
@@ -554,6 +559,14 @@ func ramShortfall(name string, l cookbook.Launch, room Room) string {
 	return ""
 }
 
+// peakRAM is the host RAM peak measured while the recipe ran here; 0 when it did not.
+func (v Verdict) peakRAM() uint64 {
+	if v.ran {
+		return v.peak.RAM
+	}
+	return 0
+}
+
 // unifiedShortfall says why a unified Host cannot hold a recipe that takes gpu bytes of GPU memory: that and the RAM
 // its launch needs add up (they are one pool) to more than the RAM less the reserve, so macOS would swap. "" for any
 // other Host, and when the sum is not known to be too much.
@@ -565,7 +578,8 @@ func (v Verdict) unifiedShortfall(gpu uint64) string {
 	if v.mem.RAM > v.mem.Reserve {
 		budget = v.mem.RAM - v.mem.Reserve
 	}
-	ram := uint64(needGiB(v.needs, "host_ram_gb") * units.GiB)
+	// The launch's RAM need, or the host RAM peak measured while it ran (host-wide, so only ever a larger need).
+	ram := max(uint64(needGiB(v.needs, "host_ram_gb")*units.GiB), v.peakRAM())
 	if gpu+ram <= budget {
 		return ""
 	}

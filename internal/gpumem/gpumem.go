@@ -59,6 +59,9 @@ func Of(h config.Host, unified bool, ram, wiredMiB uint64) Memory {
 	if n, err := units.ParseSize(h.GPU.MemoryLimit); err == nil && h.GPU.MemoryLimit != "" {
 		m.Limit = n
 	}
+	if ram > 0 {
+		m.Limit = min(m.Limit, ram) // the GPU cannot take more than the machine has
+	}
 	if n, err := units.ParseSize(h.GPU.Reserve); err == nil && h.GPU.Reserve != "" {
 		m.Reserve = n
 	}
@@ -79,6 +82,22 @@ func (m Memory) Label() string {
 		return LabelUnified
 	}
 	return LabelVRAM
+}
+
+// TotalName is what the total of the memory is called in a Fit's detail: "GPU memory limit" or "card".
+func (m Memory) TotalName() string {
+	if m.Unified {
+		return LabelUnified + " limit"
+	}
+	return "card"
+}
+
+// Name is what the memory is called in a sentence about who holds it: "GPU memory" or "card".
+func (m Memory) Name() string {
+	if m.Unified {
+		return LabelUnified
+	}
+	return "card"
 }
 
 // View is the "memory" object of /status.
