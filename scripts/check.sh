@@ -41,6 +41,7 @@ brand_copies() {
 	for f in brand/*.svg; do cmp -s "$f" "site/assets/brand/$(basename "$f")" || { echo "site/assets/brand/$(basename "$f") differs from $f"; bad=1; }; done
 	cmp -s brand/favicon.svg docs-site/public/favicon.svg || { echo "docs-site/public/favicon.svg differs from brand/favicon.svg"; bad=1; }
 	cmp -s brand/favicon.svg internal/ui/assets/favicon.svg || { echo "internal/ui/assets/favicon.svg differs from brand/favicon.svg"; bad=1; }
+	node scripts/logocheck.mjs || bad=1
 	return $bad
 }
 
