@@ -1,7 +1,7 @@
 // Checks the built site in dist/ before it can be published:
 //
 // - no built file names what the landing page is checked against (scripts/landing/config.json): the real Host names,
-//   their tailnet addresses, the private repository. The docs are public, and so is everything in dist/;
+//   their tailnet addresses, the owner's private repositories. The docs are public, and so is everything in dist/;
 // - every image a built page shows (<img src>, srcset) is a file of the site, so no page ships a broken picture.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

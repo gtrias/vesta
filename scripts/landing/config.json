@@ -2,7 +2,7 @@
   "page": "site/index.html",
   "aliases": {},
   "addresses": {},
-  "private": ["github.com/gtrias/vesta", "github.com/gtrias/llamos"],
+  "private": ["github.com/gtrias/llamos", "github.com/gtrias/vesta-cookbook"],
   "blocks": {
     "fit-inkling": ["fit", "inkling"],
     "clients-check": ["clients", "check"]

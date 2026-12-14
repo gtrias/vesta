@@ -5,7 +5,7 @@ import { anchorMap, escapeAngles, forbidden, glossary, landingTokens, readmePage
 const privacy = {
   aliases: { hostone: "alpaca", hosttwo: "vicuna" },
   addresses: { "100.1.2.3": "hostone" },
-  private: ["github.com/gtrias/vesta"],
+  private: ["github.com/gtrias/vesta-cookbook"],
 };
 
 test("scrub names no real Host, address or private repository", () => {
