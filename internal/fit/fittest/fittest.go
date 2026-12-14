@@ -89,11 +89,25 @@ func PutWeights(t testing.TB, h config.Host, w cookbook.Weights, files map[strin
 	}
 }
 
-// Installed writes the mark vesta install leaves for l, a Nix launch: its pinned store path and its preparation. The
-// Machine must also have that store path for l to be installed. Run directories are under XDG_STATE_HOME, which the
+// Installed writes the mark vesta install leaves for l, a Nix or archive launch: its pinned store path (or archive
+// sha256, with its unpacked directory made) and its preparation. For a Nix launch the Machine must also have that
+// store path for l to be installed. Run directories are under XDG_STATE_HOME, which the
 // test should point at a temp dir.
 func Installed(t testing.TB, l cookbook.Launch) {
 	t.Helper()
+	if l.Archive != nil {
+		_, sha, ok := l.ArchivePin()
+		if !ok {
+			t.Fatalf("launch %s pins no archive (install %q)", l.ID, l.Install)
+		}
+		if err := os.MkdirAll(mark.EngineDir(l.ID, sha), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := mark.Write(l.ID, mark.Mark{Archive: sha, Prepare: l.Archive.Prepare, At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	out, ok := l.NixOut()
 	if !ok {
 		t.Fatalf("launch %s pins no Nix store path (install %q)", l.ID, l.Install)

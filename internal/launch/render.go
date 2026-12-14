@@ -87,11 +87,19 @@ func renderHost(h config.Host, l cookbook.Launch, r cookbook.Recipe) (executor.S
 	if err := weights.Link(h, l, dir); err != nil {
 		return executor.Spec{}, err
 	}
+	engineDir, err := archiveDir(l)
+	if err != nil {
+		return executor.Spec{}, err
+	}
 	argv := append([]string(nil), l.Command...)
-	if nixOut != "" {
-		for i, a := range argv {
-			argv[i] = strings.ReplaceAll(a, "${nix}", nixOut)
+	for i, a := range argv {
+		if nixOut != "" {
+			a = strings.ReplaceAll(a, "${nix}", nixOut)
 		}
+		if engineDir != "" {
+			a = strings.ReplaceAll(a, "${engine}", engineDir)
+		}
+		argv[i] = a
 	}
 	// A bare Command[0] is resolved under Dir, not PATH, by design.
 	if !filepath.IsAbs(argv[0]) {
@@ -159,6 +167,19 @@ func nixPath(l cookbook.Launch) (string, error) {
 		return "", fmt.Errorf("%s: install %q pins no Nix store path", l.ID, l.Install)
 	}
 	return out, nil
+}
+
+// archiveDir is the directory an archive launch's engine is unpacked in, or "" for a launch that is not one. Whether
+// vesta install unpacked it is the Host's Fit, which a start asks first.
+func archiveDir(l cookbook.Launch) (string, error) {
+	if l.Archive == nil {
+		return "", nil
+	}
+	_, sha, ok := l.ArchivePin()
+	if !ok {
+		return "", fmt.Errorf("%s: install %q pins no archive", l.ID, l.Install)
+	}
+	return mark.EngineDir(l.ID, sha), nil
 }
 
 func renderContainer(h config.Host, l cookbook.Launch, r cookbook.Recipe) (executor.Spec, error) {

@@ -31,7 +31,7 @@ const (
 	PhaseNone      Phase = "none"      // never installed, and no install in this daemon
 	PhaseFetching  Phase = "fetching"  // weights into the store
 	PhasePulling   Phase = "pulling"   // docker pull of the container image
-	PhaseBuilding  Phase = "building"  // nix build
+	PhaseBuilding  Phase = "building"  // nix build, or an archive downloaded and unpacked
 	PhasePreparing Phase = "preparing" // the launch's nix.prepare
 	PhaseDone      Phase = "done"
 	PhaseFailed    Phase = "failed"
@@ -91,6 +91,8 @@ type Installer struct {
 	fetch func(context.Context, config.Host, cookbook.Weights, io.Writer) error
 	// remaining is the bytes fetch would still download (weights.Remaining); tests stub it.
 	remaining func(context.Context, config.Host, cookbook.Weights) (uint64, error)
+	// unpack downloads and unpacks an archive launch's engine (fetchArchive); tests stub it.
+	unpack Unpacker
 	// docker is the docker command that pulls images; tests point it at a fake.
 	docker string
 
@@ -108,7 +110,7 @@ type job struct {
 // New returns an Installer for h. ctx is the daemon's: it ends every running install.
 func New(ctx context.Context, h config.Host, cat *cookbook.Live, nix Runner) *Installer {
 	return &Installer{ctx: ctx, host: h, cat: cat, nix: nix, machine: fit.Real, fetch: weights.Fetch,
-		remaining: weights.Remaining, docker: "docker", jobs: map[string]*job{}}
+		remaining: weights.Remaining, docker: "docker", unpack: fetchArchive, jobs: map[string]*job{}}
 }
 
 // launchOf maps name to its recipe and its launch on this Host. It reads neither the Host's room nor its telemetry:
@@ -124,8 +126,8 @@ func (i *Installer) launchOf(name string) (cookbook.Recipe, cookbook.Launch, err
 	if err != nil {
 		return cookbook.Recipe{}, cookbook.Launch{}, fmt.Errorf("%s: %w", r.ID, err)
 	}
-	if l.Nix == nil && !pulls(l) && !slices.ContainsFunc(l.Weights, func(w cookbook.Weights) bool { return !weights.IsAdopted(i.host, w) }) {
-		return cookbook.Recipe{}, cookbook.Launch{}, fmt.Errorf("%s: %w: its launch %s has no Nix package, no container image and no weights of the store",
+	if l.Nix == nil && l.Archive == nil && !pulls(l) && !slices.ContainsFunc(l.Weights, func(w cookbook.Weights) bool { return !weights.IsAdopted(i.host, w) }) {
+		return cookbook.Recipe{}, cookbook.Launch{}, fmt.Errorf("%s: %w: its launch %s has no Nix package, no archive, no container image and no weights of the store",
 			r.ID, ErrNothing, l.ID)
 	}
 	return r, l, nil
@@ -173,6 +175,11 @@ func (i *Installer) StartFrom(name string, force bool, source string) (Status, e
 		var ok bool
 		if out, ok = l.NixOut(); !ok {
 			return Status{}, fmt.Errorf("%s: %w (install %q): run vesta cookbook pin %s", l.ID, ErrNotPinned, l.Install, l.ID)
+		}
+	}
+	if l.Archive != nil {
+		if _, _, ok := l.ArchivePin(); !ok {
+			return Status{}, fmt.Errorf("%s: %w (install %q): want archive:<url>#sha256=<hex>", l.ID, ErrNotPinned, l.Install)
 		}
 	}
 	i.mu.Lock()
@@ -298,6 +305,9 @@ func (i *Installer) install(ctx context.Context, j *job, l cookbook.Launch, out 
 			return err
 		}
 	}
+	if l.Archive != nil {
+		return i.installArchive(ctx, j, l, host, dir, log)
+	}
 	if l.Nix == nil {
 		if pull == "" {
 			return nil
@@ -335,6 +345,38 @@ func (i *Installer) install(ctx context.Context, j *job, l cookbook.Launch, out 
 		}
 	}
 	return mark.Write(l.ID, mark.Mark{Out: out, Prepare: prepare, At: time.Now()})
+}
+
+// installArchive unpacks an archive launch's engine, links its weights and runs its preparation, then writes the
+// mark. An engine directory already there for this sha256 is kept: it was verified when it was unpacked, and a
+// running Deployment may be using it.
+func (i *Installer) installArchive(ctx context.Context, j *job, l cookbook.Launch, host config.Host, dir string, log io.Writer) error {
+	url, sha, _ := l.ArchivePin()
+	engine := mark.EngineDir(l.ID, sha)
+	if fi, err := os.Stat(engine); err == nil && fi.IsDir() {
+		fmt.Fprintf(log, "vesta install: %s is already unpacked\n", engine)
+	} else {
+		i.setPhase(j, PhaseBuilding)
+		if err := i.unpack(ctx, url, sha, engine, log); err != nil {
+			return err
+		}
+	}
+	if err := weights.Link(host, l, dir); err != nil {
+		return err
+	}
+	prepare := l.Archive.Prepare
+	if len(prepare) > 0 {
+		i.setPhase(j, PhasePreparing)
+		argv := make([]string, len(prepare))
+		for k, a := range prepare {
+			argv[k] = strings.ReplaceAll(a, "${engine}", engine)
+		}
+		fmt.Fprintf(log, "vesta install: preparing in %s: %s\n", dir, strings.Join(argv, " "))
+		if err := runCmd(ctx, dir, "prepare "+argv[0], argv, log); err != nil {
+			return err
+		}
+	}
+	return mark.Write(l.ID, mark.Mark{Archive: sha, Prepare: prepare, At: time.Now()})
 }
 
 func (i *Installer) setPhase(j *job, p Phase) {

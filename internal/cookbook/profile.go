@@ -26,6 +26,7 @@ type Profile struct {
 	Args       []string          `json:"args"`    // container
 	Command    []string          `json:"command"` // host
 	Install    string            `json:"install"` // host
+	Archive    *ArchiveInstall   `json:"archive"` // host: Vesta's own, see Launch.Archive
 	Env        map[string]string `json:"env"`
 	Port       int               `json:"port"`
 	Shm        string            `json:"shm"`
@@ -112,10 +113,13 @@ func (p Profile) Render(r Recipe, card Card) (Launch, error) {
 		if len(p.Config) > 0 {
 			return fail(errors.New("config is for container profiles; a native engine profile takes none"))
 		}
+		if p.Archive != nil {
+			values["engine"] = "${engine}" // vesta fills it in at start, with the directory the archive is unpacked in
+		}
 		if l.Command, err = expandArgs(p.Command, values); err != nil {
 			return fail(fmt.Errorf("command: %w", err))
 		}
-		l.Install, l.Weights = p.Install, p.Weights
+		l.Install, l.Archive, l.Weights = p.Install, p.Archive, p.Weights
 		return l, nil
 	}
 	if l.Args, err = expandArgs(p.Args, values); err != nil {

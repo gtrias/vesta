@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -75,6 +76,7 @@ type Launch struct {
 	Backend    string            `json:"backend"`
 	Config     *LaunchConfig     `json:"config"`    // a file a container launch has mounted at config.at; a host launch with one is refused
 	Nix        *NixInstall       `json:"nix"`       // Vesta's own: the engine is a package of the Cookbook's flake
+	Archive    *ArchiveInstall   `json:"archive"`   // Vesta's own: the engine is a release archive pinned by sha256 in Install
 	APIKey     *APIKey           `json:"api_key"`   // Vesta's own: how the engine is told to require a key; nil starts it open
 	Resources  map[string]any    `json:"resources"` // the Registry's container limits (memory, memlock); Vesta applies none, so Catalog.Launch refuses one
 	Companion  map[string]any    `json:"companion"` // the Registry's second container; Vesta starts none, so Catalog.Launch refuses one
@@ -97,6 +99,45 @@ func (l Launch) NixOut() (string, bool) {
 	}
 	out, ok := strings.CutPrefix(l.Install, "nix:")
 	return out, ok && strings.HasPrefix(out, "/nix/store/") && len(out) > len("/nix/store/")
+}
+
+// ArchiveInstall is a launch whose engine is a release archive (a .tar.gz), pinned in Install as
+// "archive:<url>#sha256=<hex>". vesta install downloads it, checks the hash, unpacks it under the engines directory
+// and runs Prepare, when set, in the launch's run directory; "${engine}" in it, and in Command, is the unpacked directory.
+type ArchiveInstall struct {
+	Prepare []string `json:"prepare"`
+}
+
+// ArchivePin is the URL and the lowercase hex sha256 a launch pins in Install ("archive:<url>#sha256=<hex>"), and
+// whether l is an archive launch that pins one.
+func (l Launch) ArchivePin() (url, sha string, ok bool) {
+	if l.Archive == nil {
+		return "", "", false
+	}
+	rest, ok := strings.CutPrefix(l.Install, "archive:")
+	if !ok {
+		return "", "", false
+	}
+	url, frag, ok := strings.Cut(rest, "#")
+	sha, found := strings.CutPrefix(frag, "sha256=")
+	if !ok || !found || !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") || !sha256RE.MatchString(sha) {
+		return "", "", false
+	}
+	return url, sha, true
+}
+
+var sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// PrepareArgs is the preparation vesta install runs after the engine is in place: the Nix launch's or the archive
+// launch's, nil for neither.
+func (l Launch) PrepareArgs() []string {
+	switch {
+	case l.Nix != nil:
+		return l.Nix.Prepare
+	case l.Archive != nil:
+		return l.Archive.Prepare
+	}
+	return nil
 }
 
 // ImageRef is the image a container launch runs, as docker run is given it: Image with any ":tag" removed before
