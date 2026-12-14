@@ -159,7 +159,9 @@ func TestHostCheckBadHostJSONIsOneError(t *testing.T) {
 	if err := runDoctor(nil, &out); err == nil {
 		t.Fatal("missing host.json: want an error")
 	}
-	if got := out.String(); !strings.HasPrefix(got, "blocking\n  fail  host.json: ") || !strings.Contains(got, "fix: create or fix ") {
+	// A long temp path wraps the lines, so the fix is read as words.
+	got := out.String()
+	if !strings.HasPrefix(got, "blocking\n  fail  host.json: ") || !strings.Contains(strings.Join(strings.Fields(got), " "), "fix: create or fix ") {
 		t.Errorf("output %q; want the host.json failure first, with its fix", got)
 	}
 }
