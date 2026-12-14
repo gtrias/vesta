@@ -15,6 +15,9 @@ hero:
     - text: CLI reference
       link: /docs/reference/cli/
       variant: minimal
+    - text: Source on GitHub
+      link: https://github.com/gtrias/vesta
+      variant: minimal
     - text: Back to getvesta.app
       link: /
       variant: minimal
@@ -23,6 +26,9 @@ hero:
 Vesta is one Go binary, `vesta`. On each Host `vesta serve` starts and stops inference engines through Berth, serves
 an OpenAI- and Anthropic-compatible endpoint on port 7700, and keeps the record of what ran and how fast. Hosts that
 register with each other form a Fleet: any Host's endpoint serves every Host's models.
+
+Install it with `go install github.com/gtrias/vesta/cmd/vesta@latest` (needs Go 1.27 or later; the source is at
+[github.com/gtrias/vesta](https://github.com/gtrias/vesta)), then [set up a Host](/docs/start/set-up-a-host/).
 
 <p class="eyebrow">Where to go</p>
 

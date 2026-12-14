@@ -54,6 +54,7 @@ export default defineConfig({
       title: "Vesta",
       description: "Documentation of Vesta, a control plane for local AI models on your own Hosts.",
       favicon: "/favicon.svg",
+      social: [{ icon: "github", label: "GitHub", href: "https://github.com/gtrias/vesta" }],
       editLink: { baseUrl: undefined },
       lastUpdated: false,
       pagination: true,

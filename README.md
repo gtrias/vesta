@@ -51,7 +51,9 @@ config.
 On the new Host, in order:
 
 1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
-   `go build -o ~/.local/bin/vesta ./cmd/vesta` from a clone of this repo. Use the same `vesta` on every Host.
+   `GOBIN=~/.local/bin go install github.com/gtrias/vesta/cmd/vesta@latest`, or from a clone of
+   [this repo](https://github.com/gtrias/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
+   every Host.
 2. `vesta berth install` downloads the pinned Berth release to `~/.local/bin/berth` (checking its sha256), writes
    `~/.config/berth/berth.toml` when missing, creates `~/.config/systemd/user/` and runs `berth service install` to
    start `berthd`. `--bin PATH` puts the binary elsewhere; then set `berth.bin` in `host.json`.
@@ -739,8 +741,8 @@ speeds. No window of the web UI (1 h, 24 h, 7 d) or of `vesta metrics --since` r
 old https://llamos.pages.dev/, project `llamos`, redirects there),
 with its images in `site/assets/`: the hero art and real screenshots of the web UI, captured from the isolated dev
 server (`internal/ui/devserver`) with fixture data, which the page says next to each one. It never names the real
-Hosts: they appear as `alpaca` and `vicuna`. It has no link to this repo yet, no
-`go install` line and no install button. Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
+Hosts: they appear as `alpaca` and `vicuna`. It links this repo (nav, footer) and gives the `go install` line under
+"Good to know"; it has no install button. Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
 figures of the games schematic are real `vesta` output, rewritten by a script; its text and layout are changed through
 OpenDesign on vicuna. From the repo root:
 
@@ -770,7 +772,7 @@ guides and settings from this README, the glossary from `CONTEXT.md`, the decisi
 page from `skills/vesta/SKILL.md`. Written by hand are `docs-site/src/content/docs/index.mdx`, `reference/cli.md` (every
 command, checked by `cmd/vesta/docs_test.go`), `reference/control-api.md` and `agents/skill.md`. The generator applies the
 landing page's privacy rules (`scripts/landing/config.json`): Host names become the landing's aliases, and no page links
-the private repository.
+the owner's private repositories (the Cookbook).
 
 The site wears the landing page's design: its fonts, colours and terminal come from the tokens of `site/index.html`,
 read at build time (`src/styles/landing.css` is generated from them, `src/styles/vesta.css` builds on it), and the
