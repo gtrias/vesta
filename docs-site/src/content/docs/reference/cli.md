@@ -393,7 +393,7 @@ unless `--replace`, which makes the next version.
 
 `build` flags: `--repo PATH` (required, repeatable), `--name NAME` (`main`), `--since AGE` (`90d`; a number of days or a Go
 duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; default `go build ./...` for a Go module),
-`--test COMMAND` (the check; default `go test` of the merge's test packages for a Go module, else the Exercise is
+`--test COMMAND` (the check; `{files}` stands for the merge's test files; default `go test` of the merge's test packages for a Go module, else the Exercise is
 judge-graded), `--timeout SECONDS` (600), `--replace`.
 
 ### `vesta audition`
