@@ -26,8 +26,8 @@ func TestUnknownCommandIsUsageError(t *testing.T) {
 	if !errors.Is(err, errUsage) {
 		t.Fatalf("got %v, want errUsage", err)
 	}
-	if !strings.HasPrefix(errb.String(), "vesta: unknown command \"nope\"\n") || !strings.Contains(errb.String(), "usage: vesta") {
-		t.Fatalf("stderr = %q, want the vesta: prefix, the command and the usage", errb.String())
+	if !strings.HasPrefix(errb.String(), "vesta: unknown command \"nope\"\n") || !strings.Contains(errb.String(), "vesta help") {
+		t.Fatalf("stderr = %q, want the vesta: prefix, the command and where the commands are listed", errb.String())
 	}
 }
 
@@ -108,11 +108,55 @@ func TestHelpPerCommandPrintsOnlyThatCommand(t *testing.T) {
 	}
 }
 
-func TestNoCommandIsAUsageMistakeOnStderr(t *testing.T) {
+// vesta with no arguments is not an error: it prints the five commands of a first run on stdout, and each of them is a
+// command vesta has. vesta help is the grouped list of everything.
+func TestNoCommandPrintsTheGettingStartedPage(t *testing.T) {
 	var out, errb bytes.Buffer
 	err := run(nil, &out, &errb)
-	if exitCode(err, io.Discard) != 2 || out.Len() != 0 || !strings.HasPrefix(errb.String(), "usage: vesta") {
-		t.Errorf("err %v, stdout %q, stderr %q", err, out.String(), errb.String())
+	if exitCode(err, io.Discard) != 0 || errb.Len() != 0 {
+		t.Fatalf("err %v, stderr %q; want success", err, errb.String())
+	}
+	var steps []string
+	for _, l := range strings.Split(out.String(), "\n") {
+		if f := strings.Fields(l); len(f) > 1 && f[0] == "vesta" && f[1] != "puts" {
+			steps = append(steps, f[1])
+			if _, ok := commands[f[1]]; !ok && f[1] != "help" {
+				t.Errorf("the page names vesta %s, which is not a command", f[1])
+			}
+		}
+	}
+	if got := strings.Join(steps, " "); !strings.HasPrefix(got, "doctor models install up clients") {
+		t.Errorf("steps %q; want doctor, models, install, up, clients first", got)
+	}
+	if strings.Count(out.String(), "\n") > 14 {
+		t.Errorf("the page is %d lines; want a short one:\n%s", strings.Count(out.String(), "\n"), out.String())
+	}
+}
+
+// vesta help groups the commands, and every command is in exactly one group.
+func TestHelpListsEveryCommandInOneGroup(t *testing.T) {
+	seen := map[string]int{}
+	for _, g := range commandGroups {
+		for _, name := range g.names {
+			seen[name]++
+			if _, ok := commands[name]; !ok {
+				t.Errorf("group %q names %q, which is not a command", g.title, name)
+			}
+		}
+	}
+	for name := range commands {
+		if seen[name] != 1 {
+			t.Errorf("command %q is in %d groups of commandGroups; want exactly one", name, seen[name])
+		}
+	}
+	help := helpOf(t, "help")
+	for _, title := range []string{"Set up a Host", "Run models", "Fleet"} {
+		if !strings.Contains(help, "\n"+title+"\n") {
+			t.Errorf("vesta help lacks the heading %q:\n%s", title, help)
+		}
+	}
+	if !strings.Contains(help, "\n  doctor [--deep]\n") {
+		t.Errorf("vesta help lacks doctor's usage:\n%s", help)
 	}
 }
 

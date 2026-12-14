@@ -136,8 +136,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if len(args) == 0 {
-		printUsage(stderr)
-		return errUsage
+		printStart(stdout)
+		return nil
 	}
 	if isVersionFlag(args[0]) {
 		return runVersion(args[1:], stdout)
@@ -151,8 +151,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	cmd, ok := commands[args[0]]
 	if !ok {
-		fmt.Fprintf(stderr, "vesta: unknown command %q\n", args[0])
-		printUsage(stderr)
+		fmt.Fprintf(stderr, "vesta: unknown command %q\nrun vesta help for the commands, or vesta with no arguments to get started\n", args[0])
 		return errUsage
 	}
 	for _, a := range args[1:] {
@@ -381,18 +380,45 @@ func printHelp(w io.Writer, name string, args []string) error {
 	return nil
 }
 
+// commandGroups orders the commands of `vesta help` by what they are for; every command is in exactly one.
+var commandGroups = []struct {
+	title string
+	names []string
+}{
+	{"Set up a Host", []string{"doctor", "berth", "cookbook", "serve", "clients", "ui", "migrate"}},
+	{"Run models", []string{"models", "install", "up", "down", "ps", "fit", "free", "keep"}},
+	{"Watch and plan", []string{"metrics", "pools", "plans", "roles"}},
+	{"Prove and share", []string{"prove", "publish", "audition", "exam"}},
+	{"Fleet", []string{"host", "peer"}},
+	{"Other", []string{"version", "guard"}},
+}
+
+// printUsage is `vesta help`: the global flags, then every command's usage lines under its group.
 func printUsage(w io.Writer) {
-	names := make([]string, 0, len(commands))
-	for name := range commands {
-		names = append(names, name)
-	}
-	sort.Strings(names)
 	fmt.Fprintln(w, "usage: vesta [--json] [--host NAME] <command> [args]")
 	fmt.Fprintln(w, wrap(fmt.Sprintf("--json can stand anywhere; --host NAME runs the command on that Fleet Host (%s); "+
 		"-h, --help or help [command] print usage and the command's flags on stdout; --version or -v is vesta version", strings.Join(hostCommandNames(), ", ")), "  ", "  ", helpWidth))
-	for _, name := range names {
-		for _, l := range commands[name].usageLines() {
-			fmt.Fprintln(w, wrap(l, "  ", "      ", helpWidth))
+	for _, g := range commandGroups {
+		fmt.Fprintf(w, "\n%s\n", g.title)
+		for _, name := range g.names {
+			for _, l := range commands[name].usageLines() {
+				fmt.Fprintln(w, wrap(l, "  ", "      ", helpWidth))
+			}
 		}
 	}
+}
+
+// printStart is what `vesta` with no arguments prints: the five commands of a first run, in order.
+func printStart(w io.Writer) {
+	fmt.Fprint(w, `vesta puts the models on your GPUs behind one OpenAI-compatible endpoint.
+
+Getting started, in this order:
+  vesta doctor                       check this machine and say what to fix
+  vesta models                       list the recipes this Host's card can run
+  vesta install MODEL                download one
+  vesta up MODEL                     load it on the card
+  vesta clients add NAME --harness H point a coding tool at the endpoint (H: omp, claude-code, opencode, pi, codex, hermes)
+
+vesta help lists every command and vesta help COMMAND describes one. Documentation: https://getvesta.app/docs
+`)
 }

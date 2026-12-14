@@ -237,6 +237,7 @@ A start that is refused carries `hint` next to `error`, so a client can offer th
 | --- | --- | --- |
 | `no-room` | the Host lacks RAM or disk | free some, or force |
 | `card-contested` | the card's free memory is short | stop the holder, or force |
+| `no-gpu-sample` | the card's memory cannot be read: no sample of it and no size in the card file (no GPU, or a driver that does not answer) | `vesta doctor` names the cause; or force |
 | `oom` | the engine ran out of GPU memory | stop what shares the card, or force |
 | `image` | a Registry recipe's image is not in `images.allow` | add its repository to `images.allow`, or `allow_image` |
 | `held` | `vesta free` holds the cards | `vesta free --release` |
