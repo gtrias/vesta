@@ -17,6 +17,7 @@ import (
 	"github.com/gtrias/vesta/internal/atomicfile"
 	"github.com/gtrias/vesta/internal/config"
 	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/gtrias/vesta/internal/duration"
 	"github.com/gtrias/vesta/internal/executor"
 	"github.com/gtrias/vesta/internal/fit"
 	"github.com/gtrias/vesta/internal/launch"
@@ -30,6 +31,17 @@ var ErrHeld = errors.New("cards are held by vesta free; " + nextFor(heldNext, ""
 // ErrGPULost is wrapped by a start's error when a card of this Host fell off the bus: nothing can load until the Host
 // reboots, so a start fails at once (cause CauseGPULost) instead of waiting for a card that never comes back.
 var ErrGPULost = errors.New("a GPU of this Host fell off the bus; the Host needs a reboot")
+
+// ErrGPUUnusable is wrapped by a start's error when no card of this Host can be used: nvidia-smi cannot start NVML (the
+// kernel module and the libraries are two versions, the driver is not loaded). A start fails at once (cause
+// CauseGPUUnusable) instead of waiting for a card that nothing can grant.
+var ErrGPUUnusable = errors.New("no GPU of this Host can be used")
+
+// IsCardDown reports whether err is a start refused because the Host's cards cannot take any engine until the Host is
+// repaired: a card that fell off the bus, or a driver that does not work. Waiting does not help; a Pool moves on.
+func IsCardDown(err error) bool {
+	return errors.Is(err, ErrGPULost) || errors.Is(err, ErrGPUUnusable)
+}
 
 // ErrNoRoom is wrapped by Ensure's error when the Host lacks the host RAM or disk the recipe's launch needs.
 var ErrNoRoom = errors.New("this Host lacks the RAM or disk it needs")
@@ -49,7 +61,9 @@ var ErrUnknownModel = cookbook.ErrNoRecipe
 // timing holds a Manager's waits. New takes it from the Host (timingOf); tests shorten them before the Manager is used.
 type timing struct {
 	readyTimeout time.Duration // how long a Deployment may take to report a loaded model
-	pollEvery    time.Duration // readiness poll interval
+	// cardWait is how long a start may wait for the card, with nothing of vesta's ahead of it, before its Status says so.
+	cardWait  time.Duration
+	pollEvery time.Duration // readiness poll interval
 	// drainGrace is how long reap waits, after a live engine exits with no claim active, for the event that would
 	// explain the exit: executor.EventLag, the contract's bound.
 	drainGrace time.Duration
@@ -68,6 +82,7 @@ type timing struct {
 func timingOf(h config.Host) timing {
 	return timing{
 		readyTimeout: h.ReadyTimeout(),
+		cardWait:     h.CardWait(),
 		pollEvery:    time.Second,
 		drainGrace:   executor.EventLag,
 		backoffMin:   time.Second,
@@ -101,7 +116,8 @@ type Status struct {
 	PID    int       `json:"pid"`
 	Since  time.Time `json:"since"`
 	Cause  Cause     `json:"cause"`
-	// Detail is the line of the error or engine log that says why a Failed run failed; "" for any other state.
+	// Detail is the line of the error or engine log that says why a Failed run failed; for a Starting run that has
+	// waited for the card past host.json's timings.card_wait with nothing ahead of it, the sentence saying so; "" otherwise.
 	Detail string `json:"detail"`
 	// Log is the file the engine's output goes to, "" when the run never got that far.
 	Log string `json:"log"`
@@ -146,6 +162,9 @@ type Manager struct {
 	otherHolds func() (uint64, bool)
 	// gpuLost lists the PCI bus ids of this Host's lost cards, or is nil when the Host does not track them (SetGPULost).
 	gpuLost func() []string
+	// gpuUnusable is why no card of this Host can be used, "" when they can, or nil when the Host does not track it
+	// (SetGPUUnusable).
+	gpuUnusable func() string
 	// samplePoke asks the sampler for a sample now, or is nil (SetSamplePoke).
 	samplePoke func()
 	// yielder stops the units host.json's yield lists when a start's card is contested; yielded records the stops.
@@ -198,6 +217,10 @@ func New(h config.Host, cat *cookbook.Live, ex executor.Executor, st *telemetry.
 // lost, a start fails with ErrGPULost before anything running is stopped. Call it before the Manager serves.
 func (m *Manager) SetGPULost(f func() []string) { m.gpuLost = f }
 
+// SetGPUUnusable sets where the Manager reads why no card can be used (telemetry.Sampler.Unusable). While it says
+// anything, a start fails with ErrGPUUnusable before anything is stopped. Call it before the Manager serves.
+func (m *Manager) SetGPUUnusable(f func() string) { m.gpuUnusable = f }
+
 // SetSamplePoke sets what a start calls after it stopped an orphan, to have a sample taken now (telemetry.Sampler.Poke):
 // with no Deployment active the Sampler samples only every few seconds, which may be later than awaitSample waits.
 // Call it before the Manager serves.
@@ -209,11 +232,35 @@ func (m *Manager) List() []Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]Status, 0, len(m.runs))
+	now := time.Now()
 	for _, r := range m.runs {
-		out = append(out, r.status)
+		st := r.status
+		if why := m.stalledLocked(r, now); why != "" {
+			st.Detail = why
+		}
+		out = append(out, st)
 	}
 	slices.SortFunc(out, func(a, b Status) int { return strings.Compare(a.Name, b.Name) })
 	return out
+}
+
+// stalledLocked says that r has waited for the card longer than the Host's card_wait with nothing ahead of it: no other
+// live Deployment, no claim, no hold, no Keep. Whatever holds the card is then outside vesta, or the card does not
+// answer; "" when r is not in that state. Callers hold mu.
+func (m *Manager) stalledLocked(r *run, now time.Time) string {
+	if !r.loading() || !r.grantedAt.IsZero() || now.Sub(r.status.Since) < m.timing.cardWait {
+		return ""
+	}
+	if m.release != nil || len(m.claims) > 0 {
+		return ""
+	}
+	for _, o := range m.runs {
+		if o != r && o.live() {
+			return ""
+		}
+	}
+	return "waiting for the card for " + duration.Short(now.Sub(r.status.Since)) + " with no other Deployment, claim or hold ahead of it; " +
+		"something outside vesta may hold the card, or the card does not answer: check nvidia-smi and berth status"
 }
 
 // Active returns the routable Deployment, if there is one: live, not being stopped, its engine running.

@@ -8,11 +8,13 @@ import (
 	"strings"
 )
 
-// Merge returns a catalog holding both inputs. On an ID clash the cookbook wins, also over a Registry entry of the
-// other kind (a Cookbook launch replaces a Registry profile with its id, and the other way round). A model's metadata
-// merges field by field, the Cookbook's fields over the Registry's. Aliases, the default alias, Pools, Pace and dialects come
-// from the cookbook only; nothing in vesta/ is ever published, so the Registry has none.
-func Merge(cookbook, registry *Catalog) *Catalog {
+// Merge returns a catalog holding the cookbook and the registries, which are in order of precedence: on an ID clash the
+// cookbook wins, then the first registry that has it, also over an entry of the other kind (a Cookbook launch replaces a
+// Registry profile with its id, and the other way round). A model's metadata merges field by field, an earlier
+// catalog's fields over a later one's. Recipes keep that order too: the cookbook's, then each registry's, the first of an
+// id kept, so a recipe's Source names the catalog that won it. Aliases, the default alias, Pools, Pace and dialects come
+// from the cookbook only; nothing in vesta/ is ever published, so a Registry has none.
+func Merge(cookbook *Catalog, registries ...*Catalog) *Catalog {
 	m := &Catalog{
 		Cards:       map[string]Card{},
 		Launches:    map[string]Launch{},
@@ -27,7 +29,9 @@ func Merge(cookbook, registry *Catalog) *Catalog {
 		PaceRefused: cookbook.PaceRefused,
 		Dialects:    cookbook.Dialects,
 	}
-	for _, src := range []*Catalog{registry, cookbook} {
+	byPrecedence := append([]*Catalog{cookbook}, registries...)
+	// The lowest precedence is copied first, so each later source overrides what it shares with those before it.
+	for _, src := range slices.Backward(byPrecedence) {
 		maps.Copy(m.Cards, src.Cards)
 		for id, l := range src.Launches {
 			delete(m.Profiles, id)
@@ -47,7 +51,7 @@ func Merge(cookbook, registry *Catalog) *Catalog {
 		}
 	}
 	seen := map[string]bool{}
-	for _, src := range []*Catalog{cookbook, registry} {
+	for _, src := range byPrecedence {
 		for _, r := range src.Recipes {
 			if !seen[r.ID] {
 				seen[r.ID] = true

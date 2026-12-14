@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -516,4 +518,79 @@ func TestPokeTakesAnIdleSampleAtOnce(t *testing.T) {
 	waitFor(t, "a sample after the second poke", func() bool { return count(t, st, `SELECT COUNT(*) FROM samples`) == 4 })
 	cancel()
 	waitDone(t, done)
+}
+
+const smiMismatch = "nvidia-smi: exit status 18: Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 620.85"
+
+// An nvidia-smi that cannot start NVML (a driver package update left the module and the libraries two versions) makes
+// the cards unusable, with both versions in the reason, until a query works again. It is no lost card.
+func TestUnusableWhileNVMLDoesNotStart(t *testing.T) {
+	st := openTestStore(t)
+	s := NewSampler(st, "kelymaster", fixedUsage(nil), func() string { return "" })
+	s.readMeminfo = fixedMeminfo
+	s.procVersion = func() string {
+		return "NVRM version: NVIDIA UNIX x86_64 Kernel Module  620.70  Tue Dec  2 18:44:03 UTC 2026\n"
+	}
+	step := func(out string, err error) {
+		s.lastIdle = time.Time{}
+		s.queryGPU = func(context.Context) (string, error) { return out, err }
+		_, _ = s.tick(context.Background())
+	}
+	step("0, 0000:01:00.0, 100, 24576, 5, 50.0, 40\n", nil)
+	if got := s.Unusable(); got != "" {
+		t.Fatalf("Unusable with a working nvidia-smi = %q", got)
+	}
+	step("", errors.New(smiMismatch))
+	want := "the driver and its libraries are two versions (kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"
+	if got := s.Unusable(); got != want {
+		t.Fatalf("Unusable = %q, want %q", got, want)
+	}
+	if got := s.Lost(); len(got) != 0 {
+		t.Fatalf("Lost = %v: NVML not starting says nothing of a card", got)
+	}
+	step("", errors.New(smiMismatch))
+	if n := count(t, st, `SELECT COUNT(*) FROM events WHERE kind = 'gpu_unusable' AND cause = 'gpu-unusable' AND detail = ?`, want); n != 1 {
+		t.Fatalf("gpu_unusable events = %d, want 1: the repeat does not flap", n)
+	}
+	step("0, 0000:01:00.0, 100, 24576, 5, 50.0, 40\n", nil)
+	if got := s.Unusable(); got != "" {
+		t.Fatalf("Unusable after a working query = %q", got)
+	}
+	if n := count(t, st, `SELECT COUNT(*) FROM events WHERE kind = 'gpu_usable'`); n != 1 {
+		t.Fatalf("gpu_usable events = %d, want 1", n)
+	}
+}
+
+// The mismatch is read from a real nvidia-smi process, whose stderr reaches the error queryNvidiaSMI builds.
+func TestUnusableFromAFakeNvidiaSMIOnPATH(t *testing.T) {
+	dir := t.TempDir()
+	script := "#!/bin/sh\necho 'Failed to initialize NVML: Driver/library version mismatch' >&2\necho 'NVML library version: 620.85' >&2\nexit 18\n"
+	if err := os.WriteFile(filepath.Join(dir, "nvidia-smi"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	st := openTestStore(t)
+	s := NewSampler(st, "kelymaster", fixedUsage(nil), func() string { return "" })
+	s.readMeminfo = fixedMeminfo
+	s.procVersion = func() string { return "NVRM version: NVIDIA UNIX x86_64 Kernel Module  620.70  Tue\n" }
+	s.queryGPU = queryNvidiaSMI
+	_, _ = s.tick(context.Background())
+	if got := s.Unusable(); !strings.Contains(got, "kernel module 620.70, libraries 620.85") {
+		t.Fatalf("Unusable = %q, want both versions", got)
+	}
+}
+
+// A Host whose nvidia-smi finds no device and never showed a card has none to lose: its cards are unusable. One that
+// showed a card before is a lost card, as before.
+func TestNoDevicesBeforeAnyCardIsUnusableNotLost(t *testing.T) {
+	st := openTestStore(t)
+	s := NewSampler(st, "vicuna", fixedUsage(nil), func() string { return "" })
+	s.readMeminfo = fixedMeminfo
+	s.queryGPU = func(context.Context) (string, error) {
+		return "", errors.New("nvidia-smi: exit status 6: No devices were found")
+	}
+	_, _ = s.tick(context.Background())
+	if got := s.Unusable(); !strings.Contains(got, "no devices") {
+		t.Fatalf("Unusable = %q, want nvidia-smi finding no devices", got)
+	}
 }

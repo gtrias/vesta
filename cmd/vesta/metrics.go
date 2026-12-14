@@ -86,6 +86,9 @@ func printMetrics(out io.Writer, m control.MetricsReply) {
 	if len(m.GPULost) > 0 {
 		fmt.Fprintf(out, "gpu-lost: %s (this Host needs a reboot)\n", stringsJoin(m.GPULost))
 	}
+	if m.GPUUnusable != "" {
+		printWrapped(out, "", "  ", "gpu-unusable: "+m.GPUUnusable)
+	}
 	if m.CatalogError != nil {
 		printRefusal(out, m.CatalogError)
 	}

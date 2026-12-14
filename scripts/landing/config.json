@@ -7,6 +7,7 @@
     "fit-inkling": ["fit", "inkling"],
     "clients-check": ["clients", "check"]
   },
+  "speeds": { "speed-inkling": "inkling" },
   "widths": [390, 1280, 1440],
   "pages": { "account": "8d98bbb4f0bb19c15ce61155c9313d1d", "project": "getvesta", "branch": "main", "url": "https://getvesta.app/" }
 }

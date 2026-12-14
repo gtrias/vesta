@@ -11,14 +11,15 @@ the recipes that work on them, and owns the record of what ran and how it behave
 **Registry**:
 A public catalogue of cards, engine profiles, launches and proven recipes in local-ai-registry's format. Vesta only reads
 it and writes to it only when a person publishes a proven recipe. The default one is
-[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry); a Host may name others. Third-party launches
-in it are untrusted until the image allowlist passes.
+[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry); a Host may name several, each with a name
+(the Source of its recipes) and a role: `upstream`, someone else's, whose launches are untrusted until the image
+allowlist passes, or `own`, the owner's, which is trusted like the Cookbook. The first to hold an id keeps it.
 _Avoid_: hub, upstream catalogue
 
 **Cookbook**:
 The git repo of one owner (a person or a team), in the Registry's layout, holding what that owner's Hosts share: cards,
 engine profiles, recipes, drafts, launches, aliases, Pools and Plans, including what the Registry's schema cannot hold.
-It is private by default; `vesta cookbook init` creates one. It wins over the Registry when ids clash.
+It is private by default; `vesta cookbook init` creates one. It wins over every Registry when ids clash.
 _Avoid_: recipes repo, config repo
 
 **Card**:

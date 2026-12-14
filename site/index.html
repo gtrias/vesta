@@ -153,7 +153,7 @@ h1 em{font-style:italic}
 .name-note strong{font-weight:700}
 @media(max-width:900px){.why-grid{grid-template-columns:minmax(0,1fr);gap:32px}.hearth{justify-content:flex-start}.hearth-art{width:160px}}
 @media(max-width:600px){.why-copy p:not(.eyebrow){font-size:17px}.hearth-art{width:120px}}
-.screen a.full{position:absolute;inset:0;display:block}.demo-stage .screen[data-view="overview"]{--w:100%;--l:0%;--t:0%;aspect-ratio:var(--ar)}.games-shot a,.keep-shot a{display:block;width:fit-content;max-width:100%}.games-shot img{display:block;width:100%;max-width:332px;height:auto;border:2px solid var(--ink);border-radius:8px;background:#fff}.viz .tracks{position:relative;padding-bottom:28px}.viz .track{display:flex;flex-direction:column}.viz .track ol{flex:1;display:flex;flex-direction:column}.viz .track li:last-child{flex:1}.track li:last-child::after{bottom:-28px}.viz .tracks::after{content:"";position:absolute;left:6px;width:calc(50% + 12px);bottom:0;height:2px;background:var(--ink)}.viz .tracks::before{content:"";position:absolute;left:calc(50% - 1px);bottom:-20px;width:2px;height:20px;background:var(--ink)}.viz .ready{margin-top:20px}</style>
+.screen a.full{position:absolute;inset:0;display:block}.demo-stage .screen[data-view="overview"]{--w:100%;--l:0%;--t:0%;aspect-ratio:var(--ar)}.games-shot a,.keep-shot a{display:block;width:fit-content;max-width:100%}.games-shot img{display:block;width:100%;max-width:332px;height:auto;border:2px solid var(--ink);border-radius:8px;background:#fff}.viz .tracks{position:relative;padding-bottom:28px}.viz .track{display:flex;flex-direction:column}.viz .track ol{flex:1;display:flex;flex-direction:column}.viz .track li:last-child{flex:1}.track li:last-child::after{bottom:-28px}.viz .tracks::after{content:"";position:absolute;left:6px;width:calc(50% + 12px);bottom:0;height:2px;background:var(--ink)}.viz .tracks::before{content:"";position:absolute;left:calc(50% - 1px);bottom:-20px;width:2px;height:20px;background:var(--ink)}.viz .ready{margin-top:20px}.replay .terminal-label{justify-content:space-between;min-height:70px}.replay-btn{min-height:44px;min-width:96px;padding:0 18px;border:2px solid var(--orange);border-radius:6px;background:transparent;color:var(--ivory);font:700 15px var(--body);cursor:pointer}.replay-btn:hover{background:var(--orange);color:var(--ink)}.replay-out{height:20em;overflow:auto;padding:16px 20px;color:var(--ivory);font:400 16px/1.55 var(--body)}.hood-list .replay-out p{margin:0 0 12px;max-width:none;font-size:16px;line-height:1.55}.replay-out pre{margin:0 0 12px;padding:0;overflow-x:auto;font:400 13px/1.6 var(--mono);color:var(--ivory);white-space:pre}.replay-out[data-phase="writing"]>:last-child::after{content:"";display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:text-bottom;background:var(--orange);animation:replay-caret 1s steps(2,start) infinite}@keyframes replay-caret{to{visibility:hidden}}.hood-list .replay-status{margin:0;padding:0 20px 14px;max-width:none;font:400 13px/1.5 var(--mono);color:#c9d3e8;min-height:1.5em}@media(max-width:600px){.replay-out{height:23em;padding:14px 16px}.replay-out pre{font-size:12px}.hood-list .replay-status{padding:0 16px 12px}}@media(prefers-reduced-motion:reduce){.replay-out[data-phase="writing"]>:last-child::after{animation:none}}</style>
 <style id="vesta-vars">:root { --fit-inkling-vram: 24.3; --fit-inkling-card: 32; }</style>
 </head>
 <body>
@@ -241,7 +241,10 @@ usage: vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
 <div class="terminal-body"><pre tabindex="0" role="region" aria-label="Terminal output, scrolls sideways on narrow screens" data-vesta-cmd="fit-inkling"><span class="p">$ </span><span class="c">vesta fit inkling</span>
 <span class="c">inkling  </span><span class="ok">fits: yes</span><span class="c">  vram 24.3 GiB  ram 30.7 GiB  disk 18.4 GiB  card rtx-5090-32gb</span>
 <span class="dim">  measured: 147 runs, last 2026-12-09, median load 13s; deployment VRAM peak 24.3 GiB; host RAM peak 30.7 GiB while</span>
-<span class="dim">    running (host-wide); against 29.8 GiB free (card 31.8, other processes 2.1, sample 3s old)</span></pre></div></div></figure></div></li>
+<span class="dim">    running (host-wide); against 29.8 GiB free (card 31.8, other processes 2.1, sample 3s old)</span></pre></div></div></figure><figure class="viz replay" id="replay-demo" data-speed="speed-inkling" hidden>
+<div class="terminal" role="group" aria-labelledby="replay-demo-title"><div class="terminal-label"><span id="replay-demo-title">Replay at the measured decode speed</span><button class="replay-btn" type="button" data-replay-button>Replay</button></div>
+<div class="replay-out" data-replay-out aria-live="off" tabindex="0" role="region" aria-label="Fixed answer, written at the measured speed"></div><p class="replay-status" data-replay-status role="status"></p></div>
+<p class="viz-note">A fixed answer shown at <span data-vesta="speed-inkling.decode">347.9</span> tok/s, not live model output. Measured by Vesta on <span data-vesta="speed-inkling.host">alpaca</span>: the median of <span data-vesta="speed-inkling.runs">1,984</span> inkling answers in the last 30 days, the latest on <span data-vesta="speed-inkling.last">14 Dec 2026</span>. The first token comes after <span data-vesta="speed-inkling.ttft">0.28</span> s, also a median.</p></figure></div></li>
 <li><span class="hood-num" aria-hidden="true">03</span><h3>Telemetry you own.</h3><div><p>Events, request records and hardware samples live in <a href="https://www.sqlite.org">SQLite</a> on each machine.</p><p>Request content is never stored, unless you switch transcripts on for one Deployment.</p><figure class="viz">
 <ul class="chips"><li>tokens</li><li>time to first token</li><li>prefill and decode speed</li><li>draft acceptance</li><li>client</li><li>outcome</li></ul>
 <div class="not-stored"><span class="chip off"><span class="sr-only">Not recorded: </span><s>request content</s></span><span class="off-note">never stored unless you switch transcripts on for one Deployment</span></div></figure></div></li>
@@ -271,6 +274,126 @@ usage: vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
 </div></section>
 </main>
 <footer class="footer"><div class="wrap footer-inner"><p><a class="footer-mark" href="#top">Vesta</a></p><a class="footer-mark" href="docs/">Documentation</a><a class="footer-mark" href="https://github.com/gtrias/vesta">GitHub</a></div></footer>
+<script>
+(()=>{
+// replay:begin
+// ANSWER is what every Replay writes: prose around a code block. It is not the output of any model.
+const ANSWER = [
+  "Here is a small helper that merges overlapping intervals.",
+  "",
+  "```python",
+  "def merge(intervals):",
+  "    out = []",
+  "    for lo, hi in sorted(intervals):",
+  "        if out and lo <= out[-1][1]:",
+  "            out[-1][1] = max(out[-1][1], hi)",
+  "        else:",
+  "            out.append([lo, hi])",
+  "    return out",
+  "```",
+  "",
+  "Sorting first means each interval only has to be compared with the last one kept, so the whole thing runs in",
+  "O(n log n).",
+].join("\n");
+
+// tokenize cuts text into pieces about the size of a model's tokens: a word with the space before it, a punctuation mark,
+// a code fence, a line break with the indent after it. A word longer than seven characters is cut into pieces of six.
+// The pieces joined are the text.
+function tokenize(text) {
+  const pieces = text.match(/```|\n+[ \t]*|[ \t]?[\p{L}\p{N}_]+|[ \t]?[^\s\p{L}\p{N}_]|[ \t]+/gu) || [];
+  return pieces.flatMap((p) => (p.length > 7 ? p.match(/[\s\S]{1,6}/g) : p));
+}
+
+// shownCount is how many of total tokens are on screen elapsedMs after the answer was asked for: none until the first
+// token has come, ttftMs in, then tps tokens every second.
+function shownCount(elapsedMs, tps, ttftMs, total) {
+  if (elapsedMs < ttftMs) return 0;
+  return Math.min(total, Math.floor(((elapsedMs - ttftMs) / 1000) * tps));
+}
+
+// replayMs is how long the whole answer takes: the wait for the first token, then every token at tps.
+function replayMs(total, tps, ttftMs) {
+  return ttftMs + (total / tps) * 1000;
+}
+
+// startReplay writes tokens out at tps after a wait of ttftMs, calling onFrame({ shown, phase }) on every frame:
+// phase is "waiting" until the first token, "writing" after, "done" with the last (called once). With reduced set (the
+// user asked for no motion) the whole answer comes at once. It returns stop, which ends the replay with no more frames.
+// now, schedule and cancel are the clock and the frame scheduler; the defaults are the page's.
+function startReplay({ tokens, tps, ttftMs = 0, reduced = false, onFrame, now = () => performance.now(),
+  schedule = (f) => requestAnimationFrame(f), cancel = (id) => cancelAnimationFrame(id) }) {
+  const total = tokens.length;
+  if (reduced) {
+    onFrame({ shown: total, phase: "done" });
+    return () => {};
+  }
+  const t0 = now();
+  let id = 0;
+  let stopped = false;
+  const tick = () => {
+    const shown = shownCount(now() - t0, tps, ttftMs, total);
+    const phase = shown >= total ? "done" : shown > 0 ? "writing" : "waiting";
+    onFrame({ shown, phase });
+    if (phase !== "done" && !stopped) id = schedule(tick);
+  };
+  tick();
+  return () => {
+    stopped = true;
+    cancel(id);
+  };
+}
+
+const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// answerHTML is the text written so far as HTML: prose in paragraphs and a fenced block as code, whose first line
+// (the language) is not shown. A block still open is code up to the end of the text.
+function answerHTML(text) {
+  return text.split("```").map((part, i) => {
+    if (i % 2 === 0) {
+      const prose = part.replace(/^\n+|\n+$/g, "");
+      return prose ? `<p>${escape(prose)}</p>` : "";
+    }
+    const nl = part.indexOf("\n");
+    const code = nl < 0 ? "" : part.slice(nl + 1).replace(/\n$/, "");
+    return `<pre><code>${escape(code)}</code></pre>`;
+  }).join("");
+}
+
+// speedWords writes a speed in tokens per second with one decimal.
+function speedWords(tps) {
+  return `${tps.toFixed(1)} tok/s`;
+}
+
+// replayNote is the line under every Replay: the speed it ran at and that the answer is not a model's.
+function replayNote(tps) {
+  return `A fixed answer shown at ${speedWords(tps)}, not live model output.`;
+}
+// replay:end
+const root=document.getElementById('replay-demo');
+if(root){
+const field=(name)=>root.querySelector('[data-vesta="'+root.dataset.speed+'.'+name+'"]').textContent;
+const tps=Number(field('decode'));
+const ttftMs=Math.round(Number(field('ttft'))*1000);
+const out=root.querySelector('[data-replay-out]');
+const status=root.querySelector('[data-replay-status]');
+const button=root.querySelector('[data-replay-button]');
+const tokens=tokenize(ANSWER);
+let stop=()=>{};
+const paint=({shown,phase})=>{
+out.innerHTML=answerHTML(tokens.slice(0,shown).join(''));
+out.dataset.phase=phase;
+status.textContent={waiting:'Waiting for the first token, '+(ttftMs/1000).toFixed(2)+' s',writing:'Writing at '+speedWords(tps),done:'Replayed at '+speedWords(tps)}[phase];
+};
+paint({shown:tokens.length,phase:'idle'});
+status.textContent='';
+button.addEventListener('click',()=>{
+stop();
+stop=startReplay({tokens,tps,ttftMs,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,onFrame:paint});
+});
+root.hidden=false;
+}
+})();
+</script>
 <script>
 (()=>{const compact=window.matchMedia('(max-width: 900px)');const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');document.querySelectorAll('[data-guided]').forEach(root=>{const screen=root.querySelector('.screen');const caption=root.querySelector('.caption');const steps=[...root.querySelectorAll('.step')];if(!screen||!caption)return;const title=caption.querySelector('strong');const text=caption.querySelector('p');steps.forEach(button=>button.addEventListener('click',()=>{steps.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));screen.dataset.view=button.dataset.view;if(title)title.textContent=button.dataset.title||'';if(text)text.textContent=button.dataset.caption||'';if(compact.matches){const bounds=screen.getBoundingClientRect();if(bounds.top<0||bounds.bottom>window.innerHeight){screen.scrollIntoView({block:'nearest',behavior:reduce.matches?'instant':'smooth'});}}}));});})();
 (()=>{document.querySelectorAll('.terminal').forEach(term=>{const body=term.querySelector('.terminal-body');const pre=term.querySelector('pre');const hint=term.querySelector('.scroll-hint');if(!body||!pre)return;const update=()=>{const scrollable=pre.scrollWidth>pre.clientWidth+1;body.classList.toggle('is-scrollable',scrollable);body.classList.toggle('at-end',pre.scrollLeft+pre.clientWidth>=pre.scrollWidth-2);if(hint)hint.hidden=!scrollable;};pre.addEventListener('scroll',update,{passive:true});if('ResizeObserver' in window){new ResizeObserver(update).observe(pre);}else{window.addEventListener('resize',update);}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(update);update();});})();

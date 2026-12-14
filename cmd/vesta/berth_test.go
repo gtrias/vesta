@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -32,6 +33,9 @@ func isolateHome(t *testing.T) string {
 }
 
 func TestBerthInstallDefaultsToServiceConfig(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: berth's service config is under ~/Library/Application Support, not XDG_CONFIG_HOME (macOS Host, slice 2)")
+	}
 	root := isolateHome(t)
 	var got berth.InstallOptions
 	old := installBerth

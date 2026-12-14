@@ -89,7 +89,7 @@ type Recipe struct {
 	Profile  string   `json:"profile"`
 	Template bool     `json:"template"`
 	Ctx      int      `json:"ctx"`
-	Source   string   `json:"source"`            // "cookbook" or "registry"
+	Source   string   `json:"source"`            // "cookbook", or the name of its Registry
 	Status   string   `json:"status"`            // "draft", "proven", "reported" (by its author only) or "unproven"
 	Alias    string   `json:"alias,omitempty"`   // the first of Aliases
 	Aliases  []string `json:"aliases,omitempty"` // every alias that names it, sorted

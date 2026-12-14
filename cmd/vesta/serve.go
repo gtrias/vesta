@@ -348,12 +348,13 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 	// can happen: the watcher has not started and nothing is served yet.
 	var w wire.Handlers
 	// watcher reloads the Catalog on a new commit (every WatchEvery) and at once after a Draft is saved from the UI.
-	watcher := newCatalogWatcher([]string{o.Host.Cookbook, o.Host.Registry}, o.CatalogHeads,
+	watcher := newCatalogWatcher(catalogDirs(o.Host), o.CatalogHeads,
 		func() (*cookbook.Catalog, error) { return loadCatalog(o.Host) }, o.Catalog, func() {
 			w.Models.ReloadDownloads()
 			syncHarnesses()
 		})
 	watcher.good = o.Good
+	watcher.names = catalogNames(o.Host)
 	sampler := telemetry.NewSampler(o.Store, o.Host.Name, o.Exec.Usage, func() string {
 		if s, ok := mgr.Active(); ok {
 			return s.Name
@@ -361,6 +362,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		return ""
 	})
 	mgr.SetGPULost(sampler.Lost)
+	mgr.SetGPUUnusable(sampler.Unusable)
 	mgr.SetSamplePoke(sampler.Poke)
 	// drafts commits to the Cookbook for the Drafts routes and for prove: one Store, so their commits take turns.
 	drafts := &draft.Store{Dir: o.Host.Cookbook}
@@ -397,7 +399,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		},
 		Auditions: &audition.Store{Dir: filepath.Join(config.DataDir(), "auditions")},
 		Prover: &prove.Prover{Host: o.Host, Catalog: o.Catalog.Current, Manager: mgr, Store: o.Store,
-			Lab:      prove.Registry{Dir: o.Host.Registry, Cookbook: o.Host.Cookbook},
+			Lab:      prove.Registry{Dir: o.Host.LabDir(), Cookbook: o.Host.Cookbook},
 			Cookbook: drafts, Evidence: filepath.Join(config.DataDir(), "proofs"), Now: time.Now},
 		HarnessRoles: func() (map[string]map[string]string, []error) {
 			homes, err := roles.ResolveHomes()

@@ -131,7 +131,7 @@ func (s *Server) writeResolveError(w http.ResponseWriter, r *http.Request, err e
 			model, s.deps.Host.Name, strings.TrimPrefix(client.Name, "peer-")))
 	case errors.Is(err, cookbook.ErrNoRecipe):
 		writeUnknownModel(w, r, model)
-	case errors.Is(err, deploy.ErrGPULost):
+	case deploy.IsCardDown(err):
 		writeError(w, r, http.StatusServiceUnavailable, err.Error())
 	default:
 		writeError(w, r, http.StatusInternalServerError, err.Error())
@@ -207,7 +207,7 @@ func (s *Server) acquireMember(w http.ResponseWriter, r *http.Request, cands []c
 		// stop every member here, so only the peers' remain.
 		heldHere = errors.Is(h.err, deploy.ErrHeld)
 		if h.err == nil || !(heldHere || errors.Is(h.err, deploy.ErrNoRoom) || errors.Is(h.err, fit.ErrNotInstalled) ||
-			errors.Is(h.err, deploy.ErrGPULost)) {
+			deploy.IsCardDown(h.err)) {
 			break
 		}
 	}

@@ -42,6 +42,9 @@ type StatusReply struct {
 	// GPULost names the PCI bus ids of the cards that fell off the bus, ascending; always an array, empty when
 	// no card is lost or the Host has no Sampler.
 	GPULost []string `json:"gpu_lost"`
+	// GPUUnusable is why no card can be used while nvidia-smi cannot start NVML (a driver/library mismatch, a driver
+	// not loaded), with what to do; "" when the cards work.
+	GPUUnusable string `json:"gpu_unusable"`
 	// Aliases are every alias of the Cookbook, sorted: the same on every Host, so the web UI gives each alias one
 	// colour across the Fleet.
 	Aliases []string `json:"aliases"`
@@ -196,14 +199,15 @@ func Status(d Deps) (StatusReply, error) {
 		newest = &sample
 	}
 	reply := StatusReply{
-		Host:    d.Host.Name,
-		Models:  modelViews(offers, d.Manager.List(), newest),
-		Claims:  d.Manager.Claims(),
-		Held:    d.Manager.Held(),
-		Units:   d.Manager.Units(),
-		Sample:  newest,
-		GPULost: gpuLost(d),
-		Aliases: slices.Sorted(maps.Keys(cat.Aliases)),
+		Host:        d.Host.Name,
+		Models:      modelViews(offers, d.Manager.List(), newest),
+		Claims:      d.Manager.Claims(),
+		Held:        d.Manager.Held(),
+		Units:       d.Manager.Units(),
+		Sample:      newest,
+		GPULost:     gpuLost(d),
+		GPUUnusable: gpuUnusable(d),
+		Aliases:     slices.Sorted(maps.Keys(cat.Aliases)),
 
 		CatalogError: d.Catalog.Refusal(),
 	}

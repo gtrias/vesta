@@ -48,6 +48,12 @@ test("held cards offer Release the cards, which releases and does not start", ()
   assert.deepEqual(f.action, { label: "Release the cards", path: "/free", body: { release: true } });
 });
 
+test("a start refused because no card can be used says why and offers no button", () => {
+  const f = startFailure(failure("x", { kind: "gpu-unusable", model: "big", reason: "NVML does not start: reboot, or reload the nvidia module" }), "big");
+  assert.equal(f.message, "The GPU driver does not work: NVML does not start: reboot, or reload the nvidia module.");
+  assert.equal(f.action, null);
+});
+
 test("a failed Deployment says which button tries again", () => {
   const retry = startFailure(failure("x", { kind: "retry", reason: "exit:3: bad flag" }), "big");
   assert.equal(retry.message, "exit:3: bad flag. Press Start to try again.");

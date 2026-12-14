@@ -55,9 +55,6 @@ Use GitHub issues: pick the bug or feature template. A bug report needs the `ves
 `vesta.service` unit or by hand), the cards and engines involved, and the output of `vesta host check` and of the
 failing command. Do not paste API keys, Fleet tokens or `host.json` files that hold them.
 
-(The maintainer plans their own work in kata, a local issue tracker, and `.kata.toml`
-is its config. You do not need it: outside contributors use GitHub issues and pull requests only.)
-
 Security problems do not go in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## Pull requests

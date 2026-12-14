@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gtrias/vesta/internal/nvml"
 )
 
 // Sampler writes one Sample per GPU on every tick while a Deployment is active, and one per idleEvery while none is.
@@ -24,6 +26,7 @@ type Sampler struct {
 	smi         *smiStream                            // the stream readGPU reads while a Deployment is active
 	gpuActive   bool                                  // set by tick: a Deployment is active, so readGPU streams
 	readMeminfo func() (string, error)
+	procVersion func() string // the loaded nvidia module's description, nvml.ReadProcVersion
 	now         func() time.Time
 	rollupEvery time.Duration
 	tickTimeout time.Duration // bounds one tick, so a stalled nvidia-smi or usage read cannot block Run
@@ -36,6 +39,8 @@ type Sampler struct {
 	seen   map[string]bool // card bus ids nvidia-smi has reported since start
 	misses map[string]int  // consecutive ticks a seen card was missing
 	lost   map[string]bool
+	// unusable is why no card can be used while nvidia-smi cannot start NVML (nvml.Problem.Reason); "" while it can.
+	unusable string
 }
 
 // lostAfter is how many consecutive ticks a card must be missing before it counts as lost, so one slow or failed
@@ -60,22 +65,41 @@ func (s *Sampler) Lost() []string {
 	return out
 }
 
+// Unusable is why no card of this Host can be used, "" when nvidia-smi works: NVML does not start, as after a driver
+// update whose kernel module and libraries disagree. Unlike a lost card it names no bus id, and a successful query
+// ends it.
+func (s *Sampler) Unusable() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.unusable
+}
+
 // observeGPU updates the lost-card state from one nvidia-smi query and records an event on each change, keyed by PCI
 // bus id: the index shifts when a card is missing, the bus id does not. A failed query that is not a gpu-lost
 // message says nothing about the cards. A gpu-lost message that names a card ("Unable to determine the device
 // handle for GPU 0000:01:00.0") loses it at once, even when vesta started with the card already gone; a message
-// that names none ("No devices were found") relies on the seen cards and their misses.
+// that names none ("No devices were found") relies on the seen cards and their misses. A failure that says NVML does
+// not start (nvml.Classify) says nothing of any card: it makes the Host's cards unusable until a query works again.
 func (s *Sampler) observeGPU(out string, err error) {
 	present := map[string]bool{}
 	named := map[string]bool{} // cards the error itself calls out by bus id
 	switch {
 	case err != nil:
+		if p, ok := nvml.Classify(err.Error(), s.procVersion()); ok {
+			s.setUnusable(p.Reason())
+			return
+		}
 		msg := strings.ToLower(err.Error())
 		isLost := false
 		for _, m := range gpuLostMarkers {
 			isLost = isLost || strings.Contains(msg, m)
 		}
 		if !isLost {
+			return
+		}
+		// A Host that has never shown a card has none to lose: its nvidia-smi finds no device to use.
+		if s.neverSeen() && strings.Contains(msg, "no devices were found") {
+			s.setUnusable("nvidia-smi finds no devices: " + nvml.Fix)
 			return
 		}
 		for _, id := range gpuBusID.FindAllString(msg, -1) {
@@ -86,6 +110,7 @@ func (s *Sampler) observeGPU(out string, err error) {
 		if perr != nil {
 			return
 		}
+		s.setUnusable("")
 		for _, g := range gpus {
 			present[g.BusID] = true
 		}
@@ -130,6 +155,34 @@ func (s *Sampler) observeGPU(out string, err error) {
 	}
 }
 
+// neverSeen reports whether no card has been seen since start.
+func (s *Sampler) neverSeen() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.seen) == 0
+}
+
+// setUnusable records why the cards are unusable ("" when they are not) and an event when that changes.
+func (s *Sampler) setUnusable(reason string) {
+	s.mu.Lock()
+	was := s.unusable
+	s.unusable = reason
+	s.mu.Unlock()
+	var e Event
+	switch {
+	case reason == was:
+		return
+	case reason == "":
+		e = Event{Kind: KindGPUUsable, Cause: CauseGPUUnusable, Detail: "nvidia-smi works again"}
+	default:
+		e = Event{Kind: KindGPUUnusable, Cause: CauseGPUUnusable, Detail: reason}
+	}
+	e.At, e.Host = s.now(), s.host
+	if err := s.store.AddEvent(e); err != nil {
+		slog.Warn("telemetry gpu event", "err", err)
+	}
+}
+
 // NewSampler samples host's cards and RAM into st. usage reports card bytes per Deployment name (Executor.Usage).
 // active returns the name of the Deployment that samples are attributed to, or "" when none is active.
 func NewSampler(st *Store, host string, usage func(context.Context) (map[string]uint64, error), active func() string) *Sampler {
@@ -140,6 +193,7 @@ func NewSampler(st *Store, host string, usage func(context.Context) (map[string]
 		active:      active,
 		smi:         newSMIStream(),
 		readMeminfo: readProcMeminfo,
+		procVersion: nvml.ReadProcVersion,
 		now:         time.Now,
 		rollupEvery: time.Hour,
 		tickTimeout: 5 * time.Second,

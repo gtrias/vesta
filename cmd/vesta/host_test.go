@@ -322,6 +322,30 @@ func TestHostLsProbesThePeersAtOnce(t *testing.T) {
 	}
 }
 
+// A peer that answers but cannot use its cards says so in host ls: the cause in the table, the why under it.
+func TestHostLsSaysWhyAPeerCannotLoadAModel(t *testing.T) {
+	why := "gpu-unusable: the driver and its libraries are two versions (kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"
+	if got := cardsDown(peerapi.HelloReply{GPUUnusable: why[len("gpu-unusable: "):], GPULost: []string{"0000:01:00.0"}}); got != why {
+		t.Fatalf("cardsDown = %q, want the unusable driver first: %q", got, why)
+	}
+	if got := cardsDown(peerapi.HelloReply{GPULost: []string{"0000:01:00.0"}}); got != "gpu-lost: 0000:01:00.0 fell off the bus; the Host needs a reboot" {
+		t.Fatalf("cardsDown for a lost card = %q", got)
+	}
+	if got := cardsDown(peerapi.HelloReply{}); got != "" {
+		t.Fatalf("cardsDown with working cards = %q", got)
+	}
+	rows := []hostRow{{Peer: fleet.Peer{Name: "kelymaster", URL: "http://100.64.0.3:7700", Cards: []string{"rtx-3090-24gb"}}, State: "up", Version: "3f65714", Down: why}}
+	var out bytes.Buffer
+	if err := writeHostLs(&out, "alpaca", "3f65714", "3f65714", rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"up     gpu-unusable\n", "kelymaster: gpu-unusable: the driver and its libraries are two versions", "reboot, or reload the nvidia module"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("table:\n%s\nwant %q", out.String(), want)
+		}
+	}
+}
+
 func TestHostLsTableMarksVersionsAndGivesReasons(t *testing.T) {
 	rows := []hostRow{
 		{Peer: fleet.Peer{Name: "vicuna", URL: "http://100.64.0.2:7700", Cards: []string{"rtx-3090-24gb"}}, State: "up", Version: "8a73e0b"},
