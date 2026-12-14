@@ -325,3 +325,17 @@ func TestHostLabDir(t *testing.T) {
 		t.Fatalf("LabDir = %q, want the Registry whose clone has lab/lab.py", got)
 	}
 }
+
+func TestExecutorKind(t *testing.T) {
+	for _, c := range []struct{ set, goos, want string }{
+		{"", "linux", ExecutorBerth}, {"", "darwin", ExecutorLocal},
+		{"local", "linux", ExecutorLocal}, {"berth", "darwin", ExecutorBerth},
+	} {
+		if got := (Host{Executor: c.set}).ExecutorKind(c.goos); got != c.want {
+			t.Errorf("executor %q on %s = %q; want %q", c.set, c.goos, got, c.want)
+		}
+	}
+	if err := (Host{Executor: "docker"}).validate(); err == nil {
+		t.Error("executor \"docker\" passed validation")
+	}
+}

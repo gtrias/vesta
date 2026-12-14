@@ -25,6 +25,7 @@ import (
 	"github.com/gtrias/vesta/internal/deploy"
 	"github.com/gtrias/vesta/internal/executor"
 	"github.com/gtrias/vesta/internal/executor/berth"
+	"github.com/gtrias/vesta/internal/executor/local"
 	"github.com/gtrias/vesta/internal/fleet"
 	"github.com/gtrias/vesta/internal/install"
 	"github.com/gtrias/vesta/internal/pairing"
@@ -118,6 +119,10 @@ func runServe(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	exe, err := newExecutor(h, state)
+	if err != nil {
+		return err
+	}
 	ctx, stop := notifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// The lock is taken and the listeners are open, so clients meet a running vesta (not a refused connection) while
@@ -136,7 +141,7 @@ func runServe(args []string, out io.Writer) error {
 	return serve(ctx, serveOpts{
 		Host:     h,
 		Catalog:  live,
-		Exec:     berth.New(h.Berth),
+		Exec:     exe,
 		Store:    st,
 		Keys:     keys,
 		Fleet:    fl,
@@ -473,4 +478,21 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		runErr = errors.Join(runErr, fmt.Errorf("stop deployments: %w", err))
 	}
 	return runErr
+}
+
+// newExecutor is the executor h names: Berth, or the local one that runs each engine behind `vesta guard` and takes
+// over the engines a previous serve left running.
+func newExecutor(h config.Host, state string) (executor.Executor, error) {
+	if h.ExecutorKind(runtime.GOOS) != config.ExecutorLocal {
+		return berth.New(h.Berth), nil
+	}
+	bin, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("find the vesta binary the guards run from: %w", err)
+	}
+	e := local.New(local.Config{Bin: bin, Dir: filepath.Join(state, "engines")})
+	if err := e.Adopt(); err != nil {
+		return nil, fmt.Errorf("adopt running engines: %w", err)
+	}
+	return e, nil
 }

@@ -37,7 +37,7 @@ func host(t *testing.T) config.Host {
 	if err := os.WriteFile(filepath.Join(root, "lab", "lab.py"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return config.Host{Name: "n", Cards: []string{"rtx"}, Store: filepath.Join(root, "store"), Registry: config.Registries{{Name: "registry", Path: filepath.Join(root, "registry")}}}
+	return config.Host{Name: "n", Executor: config.ExecutorBerth, Cards: []string{"rtx"}, Store: filepath.Join(root, "store"), Registry: config.Registries{{Name: "registry", Path: filepath.Join(root, "registry")}}}
 }
 
 // catalog has one card, a container launch and a Nix launch, and a recipe of each from source.
