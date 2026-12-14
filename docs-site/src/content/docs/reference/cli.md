@@ -498,10 +498,14 @@ goes to `~/.local/state/vesta/migrated.json` as it is done. Refuses `--json`. Se
 
 ```
 vesta version
+vesta --version
+vesta -v
 ```
 
-Prints `vesta VERSION`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes). `--json`
-prints `{version}`. Every Host must run the same `vesta`; `vesta host ls` marks one that differs.
+Prints `vesta VERSION (commit COMMIT)` for a release: its tag and the commit it was built from. A build from a commit
+prints just that commit (12 hex digits, `+dirty` with uncommitted changes), and `go install` of a tag prints the tag.
+`--json` prints `{version}`, and `commit` too when it is known and not the version. Every Host must run the same `vesta`;
+`vesta host ls` marks one that differs.
 
 ## Which commands need the daemon
 
