@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gtrias/vesta/internal/telemetry"
 )
@@ -30,6 +31,19 @@ func (r *lockedRecorder) all() []telemetry.Request {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]telemetry.Request(nil), r.reqs...)
+}
+
+// await returns the recorded rows once there are n of them. A handler records after it has written the reply, so a
+// client that has read a whole reply may be ahead of it.
+func (r *lockedRecorder) await(t *testing.T, n int) []telemetry.Request {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if rows := r.all(); len(rows) >= n || time.Now().After(deadline) {
+			return rows
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // cutStream is a server that writes one SSE event and then drops the connection without ending the chunked body.
