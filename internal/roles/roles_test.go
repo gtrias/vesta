@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // rolesCatalog has Plans max (omp and Claude Code hold it) and codex-plus (omp and Codex), an Alias inkling, Pools

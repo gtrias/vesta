@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gtrias/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/dialect"
 )
 
 // reqBody is a request body the proxy reads once. Most requests need only their model name, and most reach the

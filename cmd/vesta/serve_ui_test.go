@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/control"
 )
 
 // socketClient returns an HTTP client that dials the control socket at sock.

@@ -5,9 +5,9 @@ package main
 import (
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/roles"
 )
 
 // The Cookbook files of the Fleet fixtures that make Pools, Plans and Roles: vesta/plans.json, pools.json and

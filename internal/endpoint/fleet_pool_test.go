@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 // fakePeer stands in for vicuna's endpoint: GET /ps reports holds (or fails with psStatus), and a chat request is

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/install"
 )
 
 // installControl serves an install that logs chunks, one per GET, then ends in last.

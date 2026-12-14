@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // peerSource is the other Hosts of the Fleet (hosts.json) that set serve_weights: each file is asked of each peer in

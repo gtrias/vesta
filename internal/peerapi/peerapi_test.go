@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 func key(string) (string, bool) { return "tok", true }

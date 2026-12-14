@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gtrias/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/duration"
 )
 
 // How the commands write times, durations, shares and sizes, so one thing reads the same in every table:

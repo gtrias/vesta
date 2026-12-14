@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/duration"
 )
 
 var max20 = cookbook.Plan{

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/executor/executortest"
-	"github.com/gtrias/vesta/internal/guard"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor/executortest"
+	"github.com/vestahq/vesta/internal/guard"
 )
 
 // The test binary doubles as `vesta guard`, so the guard is real.

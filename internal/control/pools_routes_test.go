@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 func TestPoolsRefusesABadWindowBeforeReadingAnything(t *testing.T) {

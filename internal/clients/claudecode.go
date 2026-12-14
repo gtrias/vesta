@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // claudeCode writes one file, <configDir>/claude-code.settings.json, for `claude --settings <path>`.

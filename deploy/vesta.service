@@ -1,6 +1,6 @@
 [Unit]
 Description=Vesta control plane (vesta serve)
-Documentation=https://github.com/gtrias/vesta
+Documentation=https://github.com/vestahq/vesta
 After=berthd.service
 Wants=berthd.service
 # tailscaled is not ordered before this unit, so host.listen addresses on the tailscale IP may not exist yet at boot.

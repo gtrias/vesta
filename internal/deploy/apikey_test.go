@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // keyedEngine serves GET /v1/models only to a request that carries key as a Bearer token, like an engine started with

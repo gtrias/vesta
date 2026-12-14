@@ -12,15 +12,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // poolRecentN is how many of a Pool's newest requests GET /pools lists.

@@ -3,7 +3,7 @@ package discover
 import (
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // The quantization comes from the main weights' files, path or repo, as the Registry names them today.

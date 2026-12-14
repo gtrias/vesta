@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 var badIDs = []string{"", "../victim", "../../victim", "/etc/passwd", `..\victim`, "abc", "0D78C2C788", "0d78c2c78g", "0d78c2c7881",

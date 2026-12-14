@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // PairReply is what POST /ui/pair returns: the client name the code is for, one pairing URL per reachable

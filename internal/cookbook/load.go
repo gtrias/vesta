@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/strictjson"
+	"github.com/vestahq/vesta/internal/strictjson"
 )
 
 // Load reads a Registry-shaped directory. source marks each recipe: "cookbook", or the name of the Registry dir is.

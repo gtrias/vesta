@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // routeCatalog's recipes all have a launch and a Dialect, as an Offer needs, wherever they run. broken.x has no

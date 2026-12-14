@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/control"
 	"rsc.io/qr"
 )
 

@@ -14,10 +14,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/duration"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // Omp is what omp keeps on this Host that the Cookbook's references can be checked against. Present is false on a

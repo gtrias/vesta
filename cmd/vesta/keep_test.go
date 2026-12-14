@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 // keepRoute answers POST /keep with the units it is given and records the body it was sent.

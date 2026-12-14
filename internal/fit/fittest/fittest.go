@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/install/mark"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 // Machine is a fit.Machine with a fixed room, the Nix store paths it has and the container images docker has. The zero

@@ -14,7 +14,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/gtrias/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/clients"
 )
 
 // Homes are where the Harnesses whose Roles Vesta reads keep their config.

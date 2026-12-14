@@ -7,9 +7,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
 )
 
 // Status returns the status for err and the Retry-After value, if any, and whether err is one of the mapped errors.

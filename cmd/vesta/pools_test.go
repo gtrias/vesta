@@ -6,8 +6,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 func TestPrintPoolLabelsItsColumnsAndShowsWindowsAsTheCookbookNamesThem(t *testing.T) {

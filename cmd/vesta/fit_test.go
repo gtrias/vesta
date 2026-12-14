@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fit"
 )
 
 func TestPrintFitMeasuredLine(t *testing.T) {

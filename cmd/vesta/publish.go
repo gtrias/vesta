@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/prove"
 )
 
 func init() {

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // member is a Pool member serving recipe id with a context of ctx tokens, on peer, or on this Host when peer is "".

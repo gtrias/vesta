@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 var requestIDShape = regexp.MustCompile(`^req_[0-9a-f]{12}$`)

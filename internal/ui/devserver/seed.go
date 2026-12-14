@@ -8,8 +8,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // loaded reports whether a fake model is loaded at an offset from now. Inkling is loaded 35 to 5 minutes ago with a

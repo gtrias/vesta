@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fit"
 )
 
 // The kinds of Hint: what stopped a start, so a client can offer the step that fits it. The web UI renders a button or

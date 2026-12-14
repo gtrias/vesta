@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // ModelOwners maps every alias some Host of the Fleet serves and every Pool with a member on a Host of the Fleet to

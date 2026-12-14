@@ -13,8 +13,8 @@ import (
 	"text/tabwriter"
 	"unicode/utf8"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/discover"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/discover"
 )
 
 func init() {

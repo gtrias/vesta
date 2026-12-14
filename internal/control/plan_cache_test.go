@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // cachePeer is a peer whose GET /plans answers reading, or blocks until release is closed when hang is set.

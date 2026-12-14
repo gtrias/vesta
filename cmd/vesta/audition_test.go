@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // auditionRunFixture sets up a Cookbook whose Plan "max" pays for Sonnet, the daemon's /plans answering with effect,

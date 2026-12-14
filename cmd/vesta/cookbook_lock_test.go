@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/preflight"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 // lockHub serves org/repo at the fixture's pin: a weights file kept in LFS and a README that is not.

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // lockedRecorder is a recorder a real server's handler goroutine and the test may both touch.

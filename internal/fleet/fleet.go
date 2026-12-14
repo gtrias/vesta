@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 // Peer is another Host this Host forwards requests to.

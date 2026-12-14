@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/prove"
 )
 
 // proveRoutes registers POST /prove (vesta prove). The request runs the whole proof (the lab's gates take minutes) and

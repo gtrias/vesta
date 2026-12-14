@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // catalogEvery is how often serve looks for a new Cookbook or Registry commit.

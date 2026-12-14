@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/duration"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 // Settings are the thresholds Pace is judged by.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 func engineExitedOnItsOwn(m *Manager, name string) bool {

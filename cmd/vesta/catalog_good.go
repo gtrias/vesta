@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // lastGood remembers, in one file of the state directory, the commits of the Cookbook and the Registry that loaded

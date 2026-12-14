@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/clients"
 )
 
 func write(t *testing.T, path, content string) {

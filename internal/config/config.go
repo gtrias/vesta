@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/duration"
-	"github.com/gtrias/vesta/internal/strictjson"
+	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/strictjson"
 )
 
 // What an unset timing or container port of host.json is.

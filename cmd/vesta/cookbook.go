@@ -13,13 +13,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/install"
-	"github.com/gtrias/vesta/internal/preflight"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 func init() {

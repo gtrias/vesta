@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/dialect"
 )
 
 // engineBody is what the engine received: the exact bytes.

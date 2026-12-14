@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/discover"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/discover"
 )
 
 func yes() *bool { b := true; return &b }

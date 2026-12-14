@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 func init() {

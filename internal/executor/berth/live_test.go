@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // TestLiveStartStopUsageEvents runs against the real berthd on this Host. Nothing here uses VRAM: the engine is sleep.

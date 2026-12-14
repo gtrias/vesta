@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Ensure makes name the live Deployment, starting it if needed, and returns once it is Ready. It

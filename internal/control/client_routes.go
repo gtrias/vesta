@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // clientRoutes registers the client endpoints. Errors use writeError; replies use writeJSON.

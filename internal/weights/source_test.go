@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // lockOf is the lock entry of everything hb serves, whole revision.

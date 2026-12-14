@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/discover"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/discover"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // ModelsSource holds what GET /models reads besides the Catalog, the Store and the Manager: the peers' measured
