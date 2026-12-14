@@ -1,0 +1,36 @@
+{
+  "id": "llama-cpp-metal",
+  "kind": "host",
+  "engine": "llama.cpp",
+  "backend": "metal",
+  "about": "llama.cpp b13171 on Apple Silicon (Metal), from the project's own macos-arm64 release archive, so a Mac needs no Nix. Settings: ctx = context per slot, seqs = parallel slots, pool = total context shared by the slots, extra = additional llama-server arguments",
+  "install": "archive:https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz#sha256=2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+  "archive": {},
+  "command": [
+    "${engine}/llama-b13171/llama-server",
+    "--model", "models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "--host", "127.0.0.1",
+    "--port", "18110",
+    "--ctx-size", "${pool}",
+    "--parallel", "${seqs}",
+    "--n-gpu-layers", "99",
+    "${extra}"
+  ],
+  "port": 18110,
+  "weights": [
+    {
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "at": "models",
+      "layout": "dir",
+      "files": ["qwen2.5-0.5b-instruct-q4_k_m.gguf"]
+    }
+  ],
+  "defaults": {
+    "ctx": 8192,
+    "seqs": 1,
+    "pool": 8192,
+    "vision": false,
+    "extra": "--jinja"
+  }
+}

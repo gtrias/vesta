@@ -1,0 +1,8 @@
+{
+  "model": "qwen2.5-0.5b",
+  "weights": "Qwen/Qwen2.5-0.5B-Instruct-GGUF@9217f5db79a29953eb74d5343926648285ec7e67",
+  "engine": "llama-cpp-metal@ec7b708ebb7e",
+  "set": {},
+  "card": "apple-m2-16gb",
+  "proof": []
+}

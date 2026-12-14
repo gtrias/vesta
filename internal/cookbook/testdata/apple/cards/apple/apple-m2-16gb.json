@@ -1,0 +1,14 @@
+{
+  "id": "apple-m2-16gb",
+  "name": "Apple M2",
+  "vendor": "apple",
+  "backend": "metal",
+  "vram_gb": 16,
+  "bandwidth_gb_s": 100,
+  "match": {
+    "backend": "metal",
+    "name": "Apple M2",
+    "vramGb": 16,
+    "unifiedMemory": true
+  }
+}

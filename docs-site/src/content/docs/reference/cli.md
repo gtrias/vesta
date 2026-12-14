@@ -160,7 +160,7 @@ vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
 ```
 
 Makes a recipe ready to start on this Host and follows the install's log: weights fetched into the store, a container
-image pulled, a Nix engine built and prepared. Until it has run, the recipe does not start. A Host installs one launch at
+image pulled, a Nix engine built and prepared, or an archive engine downloaded, verified and unpacked. Until it has run, the recipe does not start. A Host installs one launch at
 a time.
 
 | Flag | What it does |

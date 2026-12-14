@@ -261,6 +261,24 @@ launch's weights into its run directory (`~/.local/state/vesta/run/<launch id>`)
 change to the package, `vesta cookbook pin ID` writes the new store path into the launch (then re-pin the recipes
 that name it), and `vesta cookbook check` reports launches whose package no longer evaluates to their pin.
 
+A Host without Nix (a Mac, [ADR 0018](docs/adr/0018-hosts-without-berth-run-a-local-executor.md)) installs an engine
+from a release archive instead. The launch, or the engine profile, pins the archive's URL and sha256 and says it is an
+archive:
+
+```json
+"install": "archive:https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz#sha256=2aabc6be…",
+"archive": {"prepare": []},
+"command": ["${engine}/llama-b13171/llama-server", "--model", "models/m.gguf", "--port", "18110"]
+```
+
+`vesta install` downloads it, refuses it when its sha256 is not the pinned one, unpacks it (a `.tar.gz`; a path or link
+that leaves the directory is refused) into `$XDG_DATA_HOME/vesta/engines/<launch id>/<first 12 hex of the sha256>/`,
+links the weights into the run directory, runs `archive.prepare` there once (`${engine}` is the unpacked directory, in
+`command` too) and writes the mark last. A changed archive is a changed pin, so a recipe's proofs of the old build stop
+counting, and `--force` does not download an archive again whose directory is already there. The Cookbook example in
+`internal/cookbook/testdata/apple` has the Apple cards (`cards/apple/`, `unifiedMemory`, backend `metal`), the llama.cpp
+Metal engine profile and a small recipe to copy.
+
 The install checks the disk where each part lands, and adds the parts that share a filesystem: the weights to fetch in
 the store, the preparation in the run directory (`needs.disk_gb` of a launch with `prepare` is what the preparation
 writes there, weights not included), and a Nix build in `/nix/store` (8 GiB, or `needs.nix_gb`, when the pinned path

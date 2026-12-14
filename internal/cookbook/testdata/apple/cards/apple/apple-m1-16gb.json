@@ -1,0 +1,14 @@
+{
+  "id": "apple-m1-16gb",
+  "name": "Apple M1",
+  "vendor": "apple",
+  "backend": "metal",
+  "vram_gb": 16,
+  "bandwidth_gb_s": 68,
+  "match": {
+    "backend": "metal",
+    "name": "Apple M1",
+    "vramGb": 16,
+    "unifiedMemory": true
+  }
+}

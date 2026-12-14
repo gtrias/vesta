@@ -199,7 +199,7 @@ func (v Verdict) InstallRoom(fetch uint64) string {
 	}
 	l := v.Launch
 	disk := needGiB(v.needs, "disk_gb") * units.GiB
-	prepare := l.Nix != nil && len(l.Nix.Prepare) > 0
+	prepare := len(l.PrepareArgs()) > 0
 	type use struct {
 		what string
 		need uint64
@@ -260,7 +260,7 @@ func (v Verdict) InstallRoom(fetch uint64) string {
 // WantsFetchSize reports whether InstallRoom is better for the size of the weights still to fetch: some are missing
 // and needs.disk_gb does not say what they take, because it is absent or counts a preparation (nix.prepare).
 func (v Verdict) WantsFetchSize() bool {
-	prepare := v.Launch.Nix != nil && len(v.Launch.Nix.Prepare) > 0
+	prepare := len(v.Launch.PrepareArgs()) > 0
 	return len(v.Missing) > 0 && (prepare || needGiB(v.needs, "disk_gb") == 0)
 }
 
@@ -371,11 +371,11 @@ func (e noLaunch) Unwrap() []error { return []error{e.err, ErrNoLaunch} }
 
 // installDisksOf reads the disks l's install writes to, when l is a Nix launch.
 func installDisksOf(h config.Host, m Machine, room Room, l cookbook.Launch) installDisks {
-	if l.Nix == nil {
+	if l.Nix == nil && l.Archive == nil {
 		return installDisks{store: Disk{Free: room.DiskFree}}
 	}
 	d := installDisks{store: m.Disk(h.Store), runDir: mark.RunDir(l.ID)}
-	if len(l.Nix.Prepare) > 0 {
+	if len(l.PrepareArgs()) > 0 {
 		d.run = m.Disk(d.runDir)
 	}
 	if out, ok := l.NixOut(); ok && !m.HasStorePath(out) {
@@ -390,6 +390,9 @@ func installDisksOf(h config.Host, m Machine, room Room, l cookbook.Launch) inst
 // launch is installed when its image is pulled: a mark of vesta install naming the image, or docker having it.
 // Otherwise engine says why not, wrapping ErrNotInstalled. A mark that cannot be read is the returned error.
 func engine(m Machine, l cookbook.Launch) (why, err error) {
+	if l.Archive != nil {
+		return archive(l)
+	}
 	if l.Nix == nil {
 		return image(m, l)
 	}
@@ -409,6 +412,30 @@ func engine(m Machine, l cookbook.Launch) (why, err error) {
 		return fmt.Errorf("installed with another preparation: %w", ErrNotInstalled), nil
 	case !m.HasStorePath(out):
 		return fmt.Errorf("the engine %s is not in the Nix store: %w", out, ErrNotInstalled), nil
+	}
+	return nil, nil
+}
+
+// archive is nil for an archive launch installed as it pins: a mark naming the sha256 and the preparation, and the
+// unpacked directory still there.
+func archive(l cookbook.Launch) (why, err error) {
+	_, sha, ok := l.ArchivePin()
+	if !ok {
+		return fmt.Errorf("launch %s pins no archive (install %q): %w", l.ID, l.Install, ErrNotInstalled), nil
+	}
+	mk, ok, err := mark.Read(l.ID)
+	switch {
+	case err != nil:
+		return nil, err
+	case !ok:
+		return ErrNotInstalled, nil
+	case mk.Archive != sha:
+		return fmt.Errorf("installed archive %s, the launch pins %s: %w", mk.Archive, sha, ErrNotInstalled), nil
+	case !slices.Equal(mk.Prepare, l.Archive.Prepare):
+		return fmt.Errorf("installed with another preparation: %w", ErrNotInstalled), nil
+	}
+	if fi, err := os.Stat(mark.EngineDir(l.ID, sha)); err != nil || !fi.IsDir() {
+		return fmt.Errorf("the engine %s is gone: %w", mark.EngineDir(l.ID, sha), ErrNotInstalled), nil
 	}
 	return nil, nil
 }

@@ -29,3 +29,11 @@ A Host that installs needs Nix with flakes and its daemon, the build user `trust
 copied in from another Host, and, for CUDA engines, the driver's libraries linked into `/run/opengl-driver/lib`. The
 engine's preparation still runs with the user's network (Strata's downloads its weights); confining it is a later
 project, as are weights in llos's store and `llos gc`. Linux only, like `llos`.
+
+## Note: the archive kind
+
+[ADR 0018](0018-hosts-without-berth-run-a-local-executor.md) takes the "release archives with a sha256" option for Hosts
+without Nix, starting with macOS. A host launch may pin `install: "archive:<url>#sha256=<hex>"` with an `archive` object
+(in place of `nix`): `vesta install` downloads the archive, checks the hash, unpacks it under
+`$XDG_DATA_HOME/vesta/engines/<launch>/<sha prefix>/`, runs `archive.prepare` with `${engine}` for that directory and
+writes the mark last. Fit reads that mark as it reads the Nix one. Nix stays the choice where it is available.

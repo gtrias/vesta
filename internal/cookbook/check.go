@@ -86,6 +86,9 @@ func (c *Catalog) CheckRecipe(r Recipe) []string {
 	if l, ok := c.Launches[r.LaunchID()]; ok && l.Nix != nil {
 		msgs = append(msgs, checkNix(l)...)
 	}
+	if l, ok := c.Launches[r.LaunchID()]; ok && l.Archive != nil {
+		msgs = append(msgs, checkArchive(l)...)
+	}
 	if l, ok := c.Launches[r.LaunchID()]; ok {
 		if err := l.unsupported(); err != nil {
 			msgs = append(msgs, err.Error())
@@ -116,6 +119,14 @@ func checkNix(l Launch) []string {
 	return msgs
 }
 
+// checkArchive reports an archive launch whose install does not pin a URL and a sha256.
+func checkArchive(l Launch) []string {
+	if _, _, ok := l.ArchivePin(); ok {
+		return nil
+	}
+	return []string{fmt.Sprintf("launch %s: install %q is not archive:<http(s) url>#sha256=<64 hex>", l.ID, l.Install)}
+}
+
 // checkTemplate reports what is wrong with r's settings on engine profile p: a setting p does not have, a value of
 // another type or a flag a native engine's command must not take (checkSettings), a launch
 // that does not render, and on a native engine profile weights other than the profile's or slots that overflow its pool.
@@ -136,6 +147,9 @@ func (c *Catalog) checkTemplate(p Profile, r Recipe) []string {
 	}
 	if p.Kind != "host" {
 		return msgs
+	}
+	if l.Archive != nil {
+		msgs = append(msgs, checkArchive(l)...)
 	}
 	if len(p.Weights) == 0 {
 		msgs = append(msgs, fmt.Sprintf("native engine profile %s has no weights", p.ID))
