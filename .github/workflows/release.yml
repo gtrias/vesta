@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-snapshot' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -31,14 +33,14 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Build the archives
-        run: scripts/release.sh "${GITHUB_REF_NAME:-v0.0.0-snapshot}" dist
+        run: scripts/release.sh "$TAG" dist
       - name: Install them in a clean container
-        run: RELEASE_DIR=dist VESTA_TEST_TAG="${GITHUB_REF_NAME:-v0.0.0-snapshot}" scripts/installtest.sh
+        run: RELEASE_DIR=dist VESTA_TEST_TAG="$TAG" scripts/installtest.sh
       - name: Publish the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=(--generate-notes --verify-tag)
-          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/checksums.txt --title "$GITHUB_REF_NAME" "${flags[@]}"
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" dist/*.tar.gz dist/checksums.txt --title "$TAG" "${flags[@]}"
