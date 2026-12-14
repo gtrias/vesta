@@ -370,6 +370,31 @@ sign-in.
 | `--dry-run` | check with `lab.py check`, without forking, pushing or opening the pull request |
 | `--to NAME` | the Registry of `host.json`'s `registry` list to send it to, by its `name`; needed when the list has more than one. One with `"role": "own"` gets a branch of its own repository and the pull request opens there, with no fork |
 
+### `vesta exam`
+
+```
+vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD]
+                 [--timeout 600] [--replace]
+vesta exam ls
+```
+
+Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far only the builder
+exists. Both subcommands run locally, not through the daemon, and read and write the Cookbook.
+
+| Subcommand | What it does |
+| --- | --- |
+| `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
+| `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts; an Exercise file edited after the freeze is an error |
+
+An Exercise is test-graded when its check fails at the parent with the merge's tests applied and passes at the merge,
+and judge-graded otherwise. A second `build` of the same set changes nothing; another set under the same name is refused
+unless `--replace`, which makes the next version.
+
+`build` flags: `--repo PATH` (required, repeatable), `--name NAME` (`main`), `--since AGE` (`90d`; a number of days or a Go
+duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; default `go build ./...` for a Go module),
+`--test COMMAND` (the check; default `go test` of the merge's test packages for a Go module, else the Exercise is
+judge-graded), `--timeout SECONDS` (600), `--replace`.
+
 ### `vesta audition`
 
 ```
