@@ -79,7 +79,7 @@ func Build(a Adapters) (Handlers, error) {
 		return Handlers{}, fmt.Errorf("wire: client Keys are required")
 	}
 	room := func() fit.Report { return fit.Rooms(a.Host, fit.Real, a.Catalog.Current(), a.Store) }
-	models := control.NewModelsSource(a.Host.Registry, room)
+	models := control.NewModelsSource(a.Host.Registry.Dirs(), room)
 	peers := peerapi.New() // one transport and one memory of down peers for the control routes and the endpoint
 	cdeps := control.Deps{
 		Host:     a.Host,

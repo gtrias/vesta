@@ -18,7 +18,9 @@ type Live struct {
 type Refusal struct {
 	// Heads are the short commits refused, one per watched directory (the Cookbook, then the Registry); "" for a
 	// directory that is not watched.
-	Heads   []string  `json:"heads"`
+	Heads []string `json:"heads"`
+	// Names are what Heads belong to: "cookbook", then the name of each Registry. Absent from an older Host's.
+	Names   []string  `json:"names,omitempty"`
 	Error   string    `json:"error"`   // why: the load error or every Check problem
 	At      time.Time `json:"at"`      // when it was refused
 	Serving string    `json:"serving"` // what serve uses instead, as a sentence

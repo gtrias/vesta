@@ -237,9 +237,9 @@ func (m *Manager) launchEngine(startCtx context.Context, rec cookbook.Recipe, ur
 }
 
 // checkImage refuses a Registry recipe whose container image is not in images.allow, unless the start allows it. The
-// Cookbook's own recipes are the owner's and pass. A launch that does not render or runs no container is left to the render.
+// Cookbook's own recipes, and those of a Registry the Host marks as its own, are the owner's and pass. A launch that does not render or runs no container is left to the render.
 func (m *Manager) checkImage(cat *cookbook.Catalog, rec cookbook.Recipe, opts StartOpts) error {
-	if opts.AllowImage || rec.Source != "registry" {
+	if opts.AllowImage || !m.host.Foreign(rec.Source) {
 		return nil
 	}
 	l, err := cat.Launch(rec)

@@ -37,7 +37,7 @@ func host(t *testing.T) config.Host {
 	if err := os.WriteFile(filepath.Join(root, "lab", "lab.py"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return config.Host{Name: "n", Cards: []string{"rtx"}, Store: filepath.Join(root, "store"), Registry: filepath.Join(root, "registry")}
+	return config.Host{Name: "n", Cards: []string{"rtx"}, Store: filepath.Join(root, "store"), Registry: config.Registries{{Name: "registry", Path: filepath.Join(root, "registry")}}}
 }
 
 // catalog has one card, a container launch and a Nix launch, and a recipe of each from source.
@@ -80,7 +80,7 @@ func TestRunAllOK(t *testing.T) {
 func TestRunFindsEachProblemWithItsFix(t *testing.T) {
 	h := host(t)
 	h.Cards = []string{"rtx", "gtx"}
-	h.Registry = filepath.Join(t.TempDir(), "no-registry")
+	h.Registry = config.Registries{{Name: "registry", Path: filepath.Join(t.TempDir(), "no-registry")}}
 	h.Adopted = map[string]string{"org/repo@" + strings.Repeat("a", 40): filepath.Join(t.TempDir(), "gone")}
 	env := okEnv()
 	env.LookPath = func(f string) (string, error) { return "", errors.New("not found") }
@@ -120,7 +120,7 @@ func TestLabWarnsWhenProveCannotRun(t *testing.T) {
 	if f := lab(h, env); f.Level != Warn || !strings.Contains(f.Message, "python3") {
 		t.Errorf("lab without python3 = %+v; want a warning naming python3", f)
 	}
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(h.Registry), "lab")); err != nil {
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(h.Registry[0].Path), "lab")); err != nil {
 		t.Fatal(err)
 	}
 	if f := lab(h, okEnv()); f.Level != Warn || !strings.Contains(f.Fix, "whole local-ai-registry") {
@@ -262,5 +262,31 @@ func TestImagesListsAllowlistAndWarnsOfRefusedRegistryRecipes(t *testing.T) {
 	cat.Launches["box"] = cookbook.Launch{ID: "box", Image: "docker.io/evil/engine@sha256:ab"}
 	if got := find(Run(context.Background(), host(t), cat, okEnv()), "images"); got[0].Level != OK {
 		t.Fatalf("images = %+v; want ok for Cookbook recipes", got)
+	}
+}
+
+// Each Registry is checked and named when there are several: the one without cards/ is the error, not the others.
+func TestRunChecksEachRegistry(t *testing.T) {
+	h := host(t)
+	good := h.Registry[0].Path
+	h.Registry = config.Registries{{Name: "mine", Path: good, Role: config.RoleOwn}, {Name: "sybil", Path: filepath.Join(t.TempDir(), "gone")}}
+	got := find(Run(context.Background(), h, catalog("cookbook"), okEnv()), "registry")
+	if len(got) != 2 || got[0].Level != OK || !strings.Contains(got[0].Message, "mine") ||
+		got[1].Level != Error || !strings.Contains(got[1].Message, "sybil") {
+		t.Fatalf("registry findings = %+v, want mine ok and sybil an error", got)
+	}
+}
+
+// A missing docker is a warning for the recipes of an upstream Registry and an error for those of an own one.
+func TestMissingDockerIsAnErrorForAnOwnRegistrysRecipes(t *testing.T) {
+	env := okEnv()
+	env.LookPath = func(string) (string, error) { return "", errors.New("not found") }
+	for role, want := range map[string]string{config.RoleUpstream: Warn, config.RoleOwn: Error} {
+		h := host(t)
+		h.Registry[0].Role = role
+		got := find(Run(context.Background(), h, catalog("registry"), env), "docker")
+		if len(got) != 1 || got[0].Level != want {
+			t.Errorf("role %s: docker findings %+v, want level %s", role, got, want)
+		}
 	}
 }
