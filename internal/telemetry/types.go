@@ -15,12 +15,18 @@ const (
 	KindClaimEnded   = "claim_ended"
 	KindGPULost      = "gpu_lost" // a card that was seen has gone missing; names no Deployment
 	KindGPUBack      = "gpu_back"
+	KindGPUUnusable  = "gpu_unusable" // NVML does not start, so no card answers; names no Deployment
+	KindGPUUsable    = "gpu_usable"
 	KindMeasured     = "measured" // the peak card memory a prove run measured past load; not a run of its own
 )
 
 // CauseGPULost is the Cause of a failed Deployment whose engine died with its card, and of the gpu_lost and
 // gpu_back events.
 const CauseGPULost = "gpu-lost"
+
+// CauseGPUUnusable is the Cause of a start refused because nvidia-smi cannot start NVML (a driver/library version
+// mismatch, a driver not loaded), and of the gpu_unusable and gpu_usable events.
+const CauseGPUUnusable = "gpu-unusable"
 
 // CauseProve is the Cause of a measured event: the peak a prove run observed.
 const CauseProve = "prove"
@@ -34,7 +40,7 @@ type Event struct {
 	Recipe     string    `json:"recipe"`
 	Kind       string    `json:"kind"`
 	// Cause is one of "client:<name>", "cli", "start", "switch", "berth", "claim:<rule>", "claim-ended", "oom",
-	// "gpu-lost", "prove", "exit:<code>", "timeout".
+	// "gpu-lost", "gpu-unusable", "prove", "exit:<code>", "timeout".
 	Cause string `json:"cause"`
 	// VRAM is the card bytes held at the moment of the event, 0 if unknown.
 	VRAM uint64 `json:"vram"`

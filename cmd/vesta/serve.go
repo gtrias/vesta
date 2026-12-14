@@ -362,6 +362,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		return ""
 	})
 	mgr.SetGPULost(sampler.Lost)
+	mgr.SetGPUUnusable(sampler.Unusable)
 	mgr.SetSamplePoke(sampler.Poke)
 	// drafts commits to the Cookbook for the Drafts routes and for prove: one Store, so their commits take turns.
 	drafts := &draft.Store{Dir: o.Host.Cookbook}

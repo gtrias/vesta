@@ -212,11 +212,12 @@ func down(d Deps) http.HandlerFunc {
 }
 
 // PsReply is GET /ps?warnings=1: the Deployments with what explains their failures at the Host level, so vesta ps
-// needs no second call. GPULost, Yielded and Kept are always arrays; CatalogError is null unless serve refused a Cookbook or
+// needs no second call. GPULost, Yielded and Kept are always arrays, GPUUnusable is "" while the cards work; CatalogError is null unless serve refused a Cookbook or
 // Registry commit. Plain GET /ps answers the bare list of Deployments, which the Fleet's peers and old clients read.
 type PsReply struct {
 	Deployments  []deploy.Status   `json:"deployments"`
 	GPULost      []string          `json:"gpu_lost"`
+	GPUUnusable  string            `json:"gpu_unusable"`
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
 	// Yielded is the units a start stopped for the card (host.json's yield) since vesta serve began.
 	Yielded []deploy.Yielded `json:"yielded"`
@@ -231,7 +232,7 @@ func ps(d Deps) http.HandlerFunc {
 			httpjson.Write(w, http.StatusOK, list)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, PsReply{Deployments: list, GPULost: gpuLost(d), CatalogError: d.Catalog.Refusal(), Yielded: d.Manager.Yielded(), Kept: d.Manager.Kept()})
+		httpjson.Write(w, http.StatusOK, PsReply{Deployments: list, GPULost: gpuLost(d), GPUUnusable: gpuUnusable(d), CatalogError: d.Catalog.Refusal(), Yielded: d.Manager.Yielded(), Kept: d.Manager.Kept()})
 	}
 }
 
@@ -244,6 +245,15 @@ func gpuLost(d Deps) []string {
 		}
 	}
 	return []string{}
+}
+
+// gpuUnusable is why no card of this Host can be used (NVML does not start), "" when they can or when the Host does
+// not track it.
+func gpuUnusable(d Deps) string {
+	if d.Sampler != nil {
+		return d.Sampler.Unusable()
+	}
+	return ""
 }
 
 func free(d Deps) http.HandlerFunc {

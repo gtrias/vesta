@@ -22,6 +22,7 @@ const (
 	DefaultReadyTimeout  = 15 * time.Minute // how long a Deployment may take to report a loaded model
 	DefaultSwitchWait    = 10 * time.Minute // how long a switch waits for the requests using the Deployment it stops
 	DefaultBodyTimeout   = 60 * time.Second // how long the endpoint waits for a request's body
+	DefaultCardWait      = 3 * time.Minute  // how long a start waits for the card, with nothing ahead of it, before ps says so
 	DefaultContainerPort = 18200            // the host port container launches publish
 )
 
@@ -30,6 +31,7 @@ type Timings struct {
 	ReadyTimeout *duration.Duration `json:"ready_timeout,omitempty"`
 	SwitchWait   *duration.Duration `json:"switch_wait,omitempty"`
 	BodyTimeout  *duration.Duration `json:"body_timeout,omitempty"`
+	CardWait     *duration.Duration `json:"card_wait,omitempty"`
 }
 
 // BerthConfig locates the Berth binary and socket.
@@ -268,6 +270,10 @@ func (h Host) SwitchWait() time.Duration { return h.Timings.SwitchWait.Or(Defaul
 // BodyTimeout is how long the endpoint waits for the body of a request.
 func (h Host) BodyTimeout() time.Duration { return h.Timings.BodyTimeout.Or(DefaultBodyTimeout) }
 
+// CardWait is how long a start may wait for the card, with no other Deployment, claim or hold ahead of it, before
+// vesta ps says so.
+func (h Host) CardWait() time.Duration { return h.Timings.CardWait.Or(DefaultCardWait) }
+
 // HostPort is the host port container launches publish; two container Deployments would collide on it.
 func (h Host) HostPort() int {
 	if h.ContainerPort == 0 {
@@ -285,7 +291,7 @@ func (h Host) validate() error {
 	for _, t := range []struct {
 		name string
 		d    *duration.Duration
-	}{{"ready_timeout", h.Timings.ReadyTimeout}, {"switch_wait", h.Timings.SwitchWait}, {"body_timeout", h.Timings.BodyTimeout}} {
+	}{{"ready_timeout", h.Timings.ReadyTimeout}, {"switch_wait", h.Timings.SwitchWait}, {"body_timeout", h.Timings.BodyTimeout}, {"card_wait", h.Timings.CardWait}} {
 		if t.d != nil && t.d.D() <= 0 {
 			return fmt.Errorf("timings.%s is %s; it must be longer than 0", t.name, t.d.D())
 		}

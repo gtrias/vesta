@@ -49,7 +49,7 @@ export function clearRail() {
 }
 
 // causeText says in words why a model is not running: cause is the Deployment's cause token ("start", "oom",
-// "timeout", "gpu-lost", "stop", "switch", "claim:<rule>", "exit:<code>").
+// "timeout", "gpu-lost", "gpu-unusable", "stop", "switch", "claim:<rule>", "exit:<code>").
 export function causeText(cause) {
   switch (cause) {
     case "start":
@@ -60,6 +60,8 @@ export function causeText(cause) {
       return "Not ready in time";
     case "gpu-lost":
       return "A GPU fell off the bus";
+    case "gpu-unusable":
+      return "The GPU driver does not work";
     case "stop":
       return "The engine would not stop";
     case "switch":
@@ -180,6 +182,11 @@ function reasonHTML(model) {
   return `<p class="reason"><b>${esc(causeText(model.cause))}</b>${detail ? `<span>${esc(detail)}</span>` : ""}</p>`;
 }
 
+// stalledHTML says a start has waited for the card longer than the Host's card_wait with nothing ahead of it.
+function stalledHTML(model) {
+  return `<p class="reason"><b>Still waiting for the card</b><span>${esc(model.detail)}</span></p>`;
+}
+
 function card(model, nowSec, held, kept) {
   const view = stateView(model, nowSec);
   const since = model.state === "starting" && model.since ? ` data-since="${unixSec(model.since)}"` : "";
@@ -191,7 +198,7 @@ function card(model, nowSec, held, kept) {
     .filter(Boolean)
     .map((t) => `<span class="tag">${esc(t)}</span>`)
     .join("");
-  const reason = model.state === "failed" ? reasonHTML(model) : "";
+  const reason = model.state === "failed" ? reasonHTML(model) : model.state === "starting" && model.detail ? stalledHTML(model) : "";
   const vram = model.vram ? `${gib(model.vram)} GiB` : "—";
   const act = actionFor(model, held, Boolean(kept));
   const state = `<span class="state" title="${esc(view.label)}"><span class="dot ${view.tone}"></span><span data-label>${esc(view.label)}</span></span>`;
@@ -227,13 +234,17 @@ export function catalogNotice(refused) {
   };
 }
 
-function renderBanner(claims, held, gpuLost, refused, kept) {
+function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept) {
   const banner = $("banner");
   const lines = [];
   const notice = catalogNotice(refused);
   if (notice) {
     lines.push(`<div class="t">${esc(notice.title)}</div>
     <div class="s">${esc(notice.detail)}</div>`);
+  }
+  if (gpuUnusable) {
+    lines.push(`<div class="t">GPU unusable</div>
+    <div class="s">${esc(gpuUnusable.charAt(0).toUpperCase() + gpuUnusable.slice(1))}. Models cannot start until it works.</div>`);
   }
   if (gpuLost.length) {
     lines.push(`<div class="t">GPU lost: ${esc(gpuLost.join(", "))}</div>
@@ -284,7 +295,7 @@ function refreshFree() {
 }
 
 // renderState draws the model cards, the banner, the units outside vesta and the free control from a state payload
-// ({models, claims, held, gpu_lost, catalog_error, units}).
+// ({models, claims, held, gpu_lost, gpu_unusable, catalog_error, units}).
 export function renderState(state) {
   const nowSec = Math.floor(Date.now() / 1000);
   lastState = state;
@@ -297,7 +308,7 @@ export function renderState(state) {
     : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta host check</code> on it to see what is missing.</p></div>`;
   if (keep) refocusCard($("models"), "alias", keep);
   renderUnits(state.units || []);
-  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.catalog_error, lastKept);
+  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept);
   refreshFree();
 }
 

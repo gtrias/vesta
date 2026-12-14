@@ -38,6 +38,8 @@ export function startFailure(err, model) {
       return { message: `${sentence}.`, action: { label: "Release the cards", path: "/free", body: { release: true } } };
     case "kept":
       return { message: `${sentence}.`, action: { label: `Unpin ${unitLabel(hint.unit)}`, path: "/keep", body: { unit: hint.unit, release: true } } };
+    case "gpu-unusable":
+      return { message: `The GPU driver does not work: ${reason}.`, action: null };
     case "retry":
       return { message: `${reason}. Press Start to try again.`, action: null };
     case "stuck":

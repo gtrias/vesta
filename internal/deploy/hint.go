@@ -18,6 +18,7 @@ const (
 	HintKept          = "kept"           // the card is kept for a unit; releasing the Keep is the way out
 	HintNotInstalled  = "not-installed"  // the launch's weights or engine are not on this Host
 	HintGPULost       = "gpu-lost"       // a card fell off the bus; the Host needs a reboot
+	HintGPUUnusable   = "gpu-unusable"   // no card can be used (the driver does not work); the Host needs a reboot or a module reload
 	HintTimeout       = "timeout"        // the engine did not report a loaded model in time
 	HintStuck         = "stuck"          // the engine would not stop; stopping again retries
 	HintRetry         = "retry"          // the Deployment ended (claim, switch, exit, stop); starting again retries
@@ -101,6 +102,10 @@ func (e imageRefusedError) hint() Hint {
 
 func (e gpuLostError) hint() Hint {
 	return Hint{Kind: HintGPULost, Model: e.key, Reason: strings.Join(e.ids, ", ") + " fell off the bus"}
+}
+
+func (e gpuUnusableError) hint() Hint {
+	return Hint{Kind: HintGPUUnusable, Model: e.key, Reason: e.why}
 }
 
 func (e noRoomError) hint() Hint {

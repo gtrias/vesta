@@ -2,10 +2,12 @@
 //
 // Usage:
 //   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
-//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL]
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL] [--unusable URL]
 //
 // --empty and --single are the pair URLs of dev servers started with -fixture empty and -fixture single (one Host
-// with nothing to run, one Host with no peers); each gets a first-run pass of its own. scripts/uicheck.sh starts both.
+// with nothing to run, one Host with no peers); each gets a first-run pass of its own. --unusable is a dev server
+// started with -fixture single -gpu unusable (nvidia-smi cannot start NVML): the rail says so and a start is refused.
+// scripts/uicheck.sh starts all three.
 //
 // It pairs a browser, checks the page, drives Start, Stop and a failing Start, checks the Models view (sort presets,
 // recipes across the fake Fleet, an unreachable peer, a frozen launch), edits the inkling template (preview, Save and
@@ -19,7 +21,7 @@ const coreFile = process.env.PW_CORE;
 const chromeFile = process.env.CHROME;
 const args = process.argv.slice(2);
 const flagURLs = {};
-for (const name of ["empty", "single"]) {
+for (const name of ["empty", "single", "unusable"]) {
   const i = args.indexOf(`--${name}`);
   if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
 }
@@ -115,6 +117,36 @@ async function firstRun(kind, url) {
   await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
   await p.locator(kind === "empty" ? "#mlist .empty" : "#mlist [data-pick]").first().waitFor({ timeout: 10000 });
   await shot("models-phone-dark");
+  await ctx.close();
+}
+
+// unusableRun checks the dev server started with -gpu unusable: its fake nvidia-smi fails with the driver/library
+// version mismatch, so the rail's banner says the GPU is unusable with both versions and the fix, and a Start is
+// refused at once with the same words instead of waiting for a card.
+async function unusableRun(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  const shot = (name) => p.screenshot({ path: path.join(outDir, `unusable-${name}.png`), fullPage: true });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#banner").getByText("GPU unusable").waitFor({ timeout: 15000 });
+  const banner = (await p.textContent("#banner")) ?? "";
+  check(banner.includes("kernel module 620.70, libraries 620.85") && banner.includes("reboot, or reload the nvidia module") && banner.includes("Models cannot start"),
+    `unusable: the rail's banner names the libraries' version and the fix (got "${banner}")`);
+  await shot("rail-deck-dark");
+  await card(p, "inkling").locator('button[data-act="up"]').click();
+  await p.locator("#toast.show", { hasText: "driver" }).waitFor({ timeout: 10000 }).catch(() => {});
+  const toast = (await p.textContent("#toast")) ?? "";
+  check(toast.includes("The GPU driver does not work") && toast.includes("kernel module 620.70, libraries 620.85"), `unusable: a Start is refused with the reason (got "${toast}")`);
+  check((await card(p, "inkling").locator("[data-label]").textContent()) === "Stopped", "unusable: the refused model stays stopped, not starting");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.reload();
+  await p.locator("#banner").getByText("GPU unusable").waitFor({ timeout: 15000 });
+  await shot("rail-phone-dark");
   await ctx.close();
 }
 try {
@@ -1031,7 +1063,10 @@ try {
 
   // First run: a Host with nothing to run, and a Host with no peers. Each gets its own browser context, so its pairing
   // cookie does not meet the main server's.
-  for (const [kind, url] of Object.entries(flagURLs)) await firstRun(kind, url);
+  for (const [kind, url] of Object.entries(flagURLs)) {
+    if (kind === "unusable") await unusableRun(url);
+    else await firstRun(kind, url);
+  }
 
   check(pageErrors.length === 0, `no page errors${pageErrors.length ? `: ${pageErrors.join(" | ")}` : ""}`);
 } catch (err) {

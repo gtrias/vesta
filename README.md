@@ -175,6 +175,12 @@ game taking the GPU, while it lasts. Running models drain and new starts wait un
 
 ![The rail while a game holds the GPU: the banner reads "GPU held by steam-game" and says running models drain and new starts wait until it ends](docs-site/public/shots/games.png)
 
+When no card can be used, the banner says so and why: "GPU unusable", with the versions of the kernel module and of the
+libraries when `nvidia-smi` cannot start NVML, or "GPU lost" with the bus id of a card that fell off the bus. A Start is
+refused at once with the same words.
+
+![The rail when nvidia-smi cannot start NVML: the banner reads "GPU unusable" and says the driver and its libraries are two versions (kernel module 620.70, libraries 620.85), to reboot or reload the nvidia module, and that models cannot start until it works](docs-site/public/shots/unusable.png)
+
 The page follows the OS's light or dark setting. The Theme control at the foot of the rail (Auto, Dark, Light) overrides
 it; the pick is kept in this browser's local storage, and Auto follows the OS again.
 
@@ -285,6 +291,17 @@ before. A client gets a 409 with `x-should-retry: false`, so the OpenAI and Anth
 --force MODEL` starts it anyway, for a `needs` you know is too cautious (swap, a smaller context); once it has reached
 Ready, later starts of that recipe on that Host are not checked.
 
+A Host whose cards cannot take any engine says so and refuses a start at once, instead of letting it wait for a card that
+nothing grants. A card that fell off the bus (Xid 79) is `gpu-lost`. When `nvidia-smi` itself cannot start NVML (after a
+driver package update the kernel module and the userspace libraries are two versions, "Driver/library version mismatch";
+or the driver is not loaded) the cards are `gpu-unusable`, and the reason names both versions: "kernel module 620.70,
+libraries 620.85: reboot, or reload the nvidia module". Both answer a start with 503 and no `Retry-After`; `vesta ps`,
+`vesta metrics`, `vesta fit` (the answer is `no`), the web UI's rail and `vesta host ls` show them, and the Fleet stops
+routing to that Host: a Pool moves on to its next member, an Alias pinned to it answers the cause. They end when
+`nvidia-smi` answers again. A start that has waited for the card longer than `timings.card_wait` (3 minutes) with no other
+Deployment, claim or hold ahead of it says so under its row in `vesta ps`: whatever holds the card is then outside vesta,
+or the card does not answer.
+
 A start whose card is contested (other processes hold memory the recipe needs) first stops the systemd user units that
 `yield` in `host.json` lists and that are active, then judges the card again on a fresh sample: a demo that keeps a
 model in GPU memory gives the card up instead of refusing the start with a 409. Vesta never starts a unit again; `vesta
@@ -376,7 +393,8 @@ its keys; adding one under another name at an address a peer already has is refu
 
 `vesta host ls` probes the other Hosts at once (a peer that does not answer within 1 s is down) and shows each one's vesta
 version (marked when it differs from this Host's), whether it answers, and why not: timeout, refused, a refused key, or
-an older vesta. It also refreshes the cards a peer reports (an older vesta reports none) and marks a peer that answers
+an older vesta. A peer that answers but whose cards cannot take an engine (`gpu-lost`, `gpu-unusable`) shows that in the
+table and, under it, why. It also refreshes the cards a peer reports (an older vesta reports none) and marks a peer that answers
 under another name (it was renamed). The Fleet-wide reports (`vesta plans`, `vesta pools`, Roles) skip a Host that failed
 for 30 s instead of waiting on it again. Every Host must run the same `vesta`.
 
@@ -628,7 +646,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Metrics
 
 `vesta metrics` prints the Host's current state in one document: the Deployment running on the card, the latest
-hardware sample (VRAM, util, power, temperature, RAM), the cards that fell off the bus, the claims and free-hold, the
+hardware sample (VRAM, util, power, temperature, RAM), the cards that fell off the bus or cannot be used, the claims and free-hold, the
 aliases the Cookbook serves, what each Plan's quota does to its models (see [Plans](#plans)) and the measured speed of
 every recipe it ran (last 24 h by default; `--since 7d` or `--since 12h` for another window). `--json` prints the same
 document as JSON, with times to the whole second and without a time that is zero (a quota reading with no reset has no
@@ -638,7 +656,7 @@ the quota of the cloud Plans in detail.
 The document comes from `GET /metrics` on the control socket, which every Host serves — `vesta metrics` calls it locally,
 or on a peer through `--host NAME` — and which the endpoint forwards to peers as `/v1/vesta/control/metrics` (the Host
 switcher). Peers read it with the peer key the same way they read `/v1/vesta/control/status`. `GET /ps?warnings=1`
-answers `{deployments, gpu_lost, catalog_error, yielded}` where plain `GET /ps` answers the bare list peers read; `vesta ps` uses
+answers `{deployments, gpu_lost, gpu_unusable, catalog_error, yielded, kept}` where plain `GET /ps` answers the bare list peers read; `vesta ps` uses
 it so one call shows both.
 
 ### Measuring speed
@@ -803,7 +821,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
 - `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
 - `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
-- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths. Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
+- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
 - `peer join`, `peer leave --name NAME`: the other half of `host add` and `host rm`, run over SSH; not by hand.
 - `cookbook init [DIR]`: create your own Cookbook ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). `cookbook` in `host.json` is set when the file exists without one; with no file, or one that names a Cookbook, the line to put there is printed. Works offline and without the daemon; `--json` prints `{dir, files, committed, host, line, note}`.
 - `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
@@ -845,6 +863,7 @@ not know.
 | `timings.ready_timeout` | `"15m"` | over 0 | how long a Deployment may take to report a loaded model |
 | `timings.switch_wait` | `"10m"` | over 0 | how long a switch waits for the requests using the Deployment it stops |
 | `timings.body_timeout` | `"60s"` | over 0 | how long the endpoint waits for a request's body |
+| `timings.card_wait` | `"3m"` | over 0 | how long a start may wait for the card, with no other Deployment, claim or hold ahead of it, before `vesta ps` says so under its row |
 | `container_port` | `18200` | 1 to 65535 | the host port container launches publish on 127.0.0.1 |
 | `sources` | `["hf"]` | `hf`, `http`, `peers`, `torrent`, each once | the order weights are fetched from (see [Install a recipe](#install-a-recipe)) |
 | `torrent.aria2c` | `aria2c` on PATH | | the aria2c the `torrent` source runs |

@@ -114,3 +114,39 @@ func TestHostCheckBadHostJSONIsOneError(t *testing.T) {
 		t.Errorf("output %q; want an error line for host.json", got)
 	}
 }
+
+// A Host whose nvidia-smi cannot start NVML fails host check with the loaded module's version and the libraries'.
+func TestHostCheckReportsTheDriverLibraryMismatch(t *testing.T) {
+	cook := fixture(t, `{"l": "basalt"}`)
+	hostCheckFake(t, "")
+	root := filepath.Dir(cook)
+	for _, dir := range []string{"registry/cards", "lab"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "lab", "lab.py"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	base := hostCheckEnv
+	hostCheckEnv = func() preflight.Env {
+		env := base()
+		env.NvidiaSMI = func(context.Context) (string, error) {
+			return "Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 620.85\n", errors.New("exit status 18")
+		}
+		env.ProcVersion = func() string {
+			return "NVRM version: NVIDIA UNIX x86_64 Kernel Module  620.70  Tue Dec  2 18:44:03 UTC 2026\n"
+		}
+		return env
+	}
+	var out bytes.Buffer
+	err := hostCheck(&out)
+	if err == nil || err.Error() != "host check: 1 error" {
+		t.Fatalf("err = %v; want one error", err)
+	}
+	want := "error nvidia driver: nvidia-smi cannot use the driver: the driver and its libraries are two versions " +
+		"(kernel module 620.70, libraries 620.85); fix: reboot, or reload the nvidia module"
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("output:\n%s\nwant the line %q", out.String(), want)
+	}
+}

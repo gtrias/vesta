@@ -226,6 +226,16 @@ export const shots = {
       return around(page, ["#view-roles"], 12);
     },
   },
+  // Web UI: nvidia-smi cannot start NVML (the dev server's -gpu unusable): the banner says no card can be used and
+  // why, with the two versions and the fix.
+  unusable: {
+    server: "unusable",
+    async run(page) {
+      await page.locator("#banner").getByText("GPU unusable").waitFor({ timeout: 30_000 });
+      await settle(page, 1500);
+      return around(page, [".side .brand", "#free-note"]);
+    },
+  },
   // Web UI: a game took the cards through a Berth claim (the dev server's fake one, steam-game); starts wait until it
   // ends.
   games: {
@@ -255,6 +265,7 @@ async function capture(names) {
     const needs = new Set(names.map((n) => shots[n].server ?? "main"));
     // The claim server's fake game takes the cards 15 s after boot and keeps them for 10 minutes.
     if (needs.has("main")) servers.main = await devserver(bin, base);
+    if (needs.has("unusable")) servers.unusable = await devserver(bin, base + 80, ["-gpu", "unusable"]);
     if (needs.has("claim")) servers.claim = await devserver(bin, base + 50, ["-claim-at", "15s", "-claim-for", "10m"]);
     const pages = {};
     for (const [name, srv] of Object.entries(servers)) {

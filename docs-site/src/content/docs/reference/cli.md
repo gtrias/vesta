@@ -95,8 +95,10 @@ vesta ps
 ```
 
 Lists the Deployments: `NAME STATE ALIAS URL PID CAUSE SERVED`. Under a failed one, `detail:` gives the engine's line
-and its log file. After the table come the Host-level facts: a refused Cookbook commit, cards that fell off the bus
-(`gpu-lost`), units stopped for a model (`yielded`) and the Keeps in force.
+and its log file; a start that has waited for the card longer than `timings.card_wait` (3 minutes) with nothing ahead of
+it gets one too. After the table come the Host-level facts: a refused Cookbook commit, cards that fell off the bus
+(`gpu-lost`), cards that cannot be used because `nvidia-smi` cannot start NVML (`gpu-unusable`, with the kernel module's
+and the libraries' versions), units stopped for a model (`yielded`) and the Keeps in force.
 
 `--json` prints the **list of Deployments only** (`name`, `recipe`, `alias`, `state`, `url`, `served`, `pid`, `since`,
 `cause`, `detail`, `log`). `state` is `starting`, `ready`, `drained`, `stopped` or `failed`. The Host-level facts are not
@@ -148,7 +150,8 @@ Whether MODEL fits this Host, from measured data: one line with `fits:` (`yes`, 
 needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail; a
 `registry` source says which of `host.json`'s Registries proved it. `--json` prints `{recipe, card, fits, vram, ram,
 disk, source, registry, detail}` with sizes in bytes (0 is unknown; `registry` only with that source). It applies the
-same checks as every start and exits 0 whatever it answers.
+same checks as every start and exits 0 whatever it answers. While no card can be used (`gpu-unusable`) the answer is `no`
+and the detail starts with why.
 
 ### `vesta install`
 
@@ -195,7 +198,7 @@ vesta metrics [--since 24h]
 ```
 
 The Host's state in one document: the Deployment running on the card, the latest hardware sample (VRAM, load, power,
-temperature, RAM), cards that fell off the bus, claims and the free-hold, the aliases the Cookbook serves, the measured
+temperature, RAM), cards that fell off the bus or cannot be used, claims and the free-hold, the aliases the Cookbook serves, the measured
 speed of every recipe over the window and each Plan's state. Use it for "how is the Host doing" questions instead of
 scraping several routes.
 
@@ -259,12 +262,12 @@ vesta host check
 | --- | --- |
 | `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
-| `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta) |
-| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs, the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set and whether aria2c is there |
+| `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
+| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs, the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
 
 `--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
 keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
-`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as}`. `vesta serve` runs the same checks as `host check` at
+`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as, down}`, `down` being `gpu-lost: …` or `gpu-unusable: …` when the peer's cards cannot take an engine. `vesta serve` runs the same checks as `host check` at
 start and logs the warnings and errors; it starts anyway. See [Join a Fleet](/docs/guides/join-a-fleet/).
 
 ### `vesta clients`
