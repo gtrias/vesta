@@ -12,6 +12,7 @@
   data; each is a link to its full-size image. fleet-demo.png is 1440x2783 and models-demo.png 1440x1483 (scripts/landing/shots.mjs captures them); the guided crops were set for them.
   Data pipeline (scripts/landing): <pre data-vesta-cmd> blocks, [data-vesta] fields and #vesta-vars are rewritten by
   `landing.mjs refresh` from real vesta output; never edit them by hand. The games schematic reads its figures from them.
+  Route strip: right under the hero, three steps (GPU, tested model, harness) on ink, with the Harnesses' own marks in assets/logos/ (omp, Claude Code, OpenCode, Pi and Codex as SVG tiles, Hermes Agent as its app icon), each linked to its project; it carries no label or caption.
   Docs: the nav and the footer link the documentation at docs/ (getvesta.app/docs, built from docs-site/, which takes
   its fonts and colours from this page's :root tokens and links back here). Keep the token names.
 -->
@@ -52,6 +53,19 @@ code{font-family:var(--mono);font-size:.92em}
 .route-steps li+li::before{content:'→';content:'→' / '';position:absolute;left:-31px;top:50%;transform:translateY(-50%);font-size:22px;font-weight:700;color:var(--ink)}
 .limit{font:600 clamp(20px,1.8vw,24px)/1.35 var(--display);letter-spacing:-.01em;border-top:2px solid var(--ink);padding-top:16px}
 .games h2{font-size:clamp(56px,7vw,104px)}
+.strip{padding:56px 0}
+.strip-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr);gap:56px;align-items:start}
+.strip-steps>li{position:relative;min-width:0;display:grid;gap:10px}
+.strip-steps>li+li::before{content:'→';content:'→' / '';position:absolute;left:-40px;top:-2px;font-size:28px;font-weight:700;line-height:1;color:var(--orange)}
+.strip-steps .num{font:800 13px/1 var(--body);letter-spacing:.1em;color:var(--orange)}
+.strip-steps strong{font:700 clamp(26px,2.4vw,34px)/1.1 var(--display);letter-spacing:-.01em}
+.strip-steps p{margin:0;font-size:17px;line-height:1.5;max-width:34ch}
+.harnesses{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 16px}
+.harnesses a{display:flex;align-items:center;gap:12px;min-height:48px;color:var(--ivory);font-weight:600;font-size:16px;line-height:1.2;text-decoration:none}
+.on-ink .harnesses a{color:var(--ivory)}.on-ink .harnesses a:hover{color:var(--orange);text-decoration:underline;text-underline-offset:4px}
+.harnesses img{flex:none;width:48px;height:48px;border-radius:22%;display:block}
+@media(max-width:900px){.strip{padding:44px 0}.strip-steps{grid-template-columns:minmax(0,1fr);gap:60px}.strip-steps>li+li::before{content:'↓';content:'↓' / '';left:0;top:-46px}}
+@media(max-width:600px){.harnesses{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
 
@@ -161,7 +175,24 @@ h1 em{font-style:italic}
 <header class="nav wrap"><a class="wordmark" href="#top" id="top" aria-label="Vesta home">Vesta</a><nav class="navlinks" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#demo">See it in action</a><a href="#why-vesta">Why Vesta</a><a href="#fleet">Fleet</a><a href="#status">Status</a><a href="docs/">Docs</a></nav></header>
 <div class="hero-grid wrap" id="main"><div class="hero-copy"><div class="kicker">Local AI, at home on your hardware</div><h1 id="hero-title">A home <em>for your local models.</em></h1><p class="lede">Keep using the tools you know. Vesta picks the right model and connects each request to a machine that can run it.</p><a class="cta" href="#demo">See it in action <span aria-hidden="true">↗</span></a><p class="support">Built for your own GPUs.</p></div><div class="hero-art"><img src="assets/personal-lab-optimized.webp" width="1536" height="1024" alt="Illustration of a personal GPU tower, small computer, laptop and handheld on a shared plinth."></div></div>
 </section>
-<main><section class="demo" id="how-it-works" aria-labelledby="demo-title"><div class="wrap"><div class="demo-intro"><div><p class="eyebrow">KNOW BEFORE YOU LOAD</p><h2 id="demo-title">Which model can I run?</h2></div><p>See what fits your hardware, what it needs, and how it actually performed.</p></div><div class="demo-stage" id="demo" data-guided="models"><div class="viewer"><div class="screen" data-view="overview" style="--ar:1440/1483"><a class="full" href="assets/models-demo.png" target="_blank" rel="noopener"><img src="assets/models-demo.png" width="1440" height="1483" alt="Captured Vesta Models interface showing a model list, resource verdicts and recipe performance evidence using demo data."></a></div></div><div class="guide"><h3>Explore the screen.</h3><div class="steps" aria-label="Screenshot guide"><button class="step" type="button" data-view="find" data-title="Find a model" data-caption="The model list brings candidates together, including a model marked “Does not fit”." aria-pressed="false"><span class="num">01</span> Find a model <span class="arrow" aria-hidden="true">↗</span></button><button class="step" type="button" data-view="fit" data-title="Check the fit" data-caption="Recipe rows show resource needs and launch options. One example is marked “Needs 2 cards”." aria-pressed="false"><span class="num">02</span> Check the fit <span class="arrow" aria-hidden="true">↗</span></button><button class="step" type="button" data-view="evidence" data-title="See the evidence" data-caption="Blue marks identify measurements by Vesta; outlined marks indicate lab proof. Different prompts mean they are not strictly comparable." aria-pressed="false"><span class="num">03</span> See the evidence <span class="arrow" aria-hidden="true">↗</span></button></div><div class="caption" aria-live="polite"><strong>Start with the whole picture</strong><p>Browse the model list, then inspect the resources and evidence shown for a selected model.</p></div></div></div></div></section>
+<main><section class="strip on-ink" id="route" aria-labelledby="strip-title"><div class="wrap">
+<h2 id="strip-title" class="sr-only">From your GPU to your harness</h2>
+<ol class="strip-steps">
+<li><span class="num" aria-hidden="true">01</span><strong>Your GPU</strong><p>Any NVIDIA card in a machine you own.</p></li>
+<li><span class="num" aria-hidden="true">02</span><strong>A tested model</strong><p>Vesta checks the fit, then measures speed and proofs on that card.</p></li>
+<li><span class="num" aria-hidden="true">03</span><strong>Your harness</strong>
+<ul class="harnesses">
+<li><a href="https://github.com/can1357/oh-my-pi"><img src="assets/logos/omp.svg" width="48" height="48" alt="">omp</a></li>
+<li><a href="https://www.anthropic.com/claude-code"><img src="assets/logos/claude-code.svg" width="48" height="48" alt="">Claude Code</a></li>
+<li><a href="https://opencode.ai"><img src="assets/logos/opencode.svg" width="48" height="48" alt="">OpenCode</a></li>
+<li><a href="https://github.com/earendil-works/pi"><img src="assets/logos/pi.svg" width="48" height="48" alt="">Pi</a></li>
+<li><a href="https://github.com/openai/codex"><img src="assets/logos/codex.svg" width="48" height="48" alt="">Codex</a></li>
+<li><a href="https://hermes-agent.nousresearch.com/"><img src="assets/logos/hermes.png" width="48" height="48" alt="">Hermes Agent</a></li>
+</ul></li>
+</ol>
+</div></section>
+
+<section class="demo" id="how-it-works" aria-labelledby="demo-title"><div class="wrap"><div class="demo-intro"><div><p class="eyebrow">KNOW BEFORE YOU LOAD</p><h2 id="demo-title">Which model can I run?</h2></div><p>See what fits your hardware, what it needs, and how it actually performed.</p></div><div class="demo-stage" id="demo" data-guided="models"><div class="viewer"><div class="screen" data-view="overview" style="--ar:1440/1483"><a class="full" href="assets/models-demo.png" target="_blank" rel="noopener"><img src="assets/models-demo.png" width="1440" height="1483" alt="Captured Vesta Models interface showing a model list, resource verdicts and recipe performance evidence using demo data."></a></div></div><div class="guide"><h3>Explore the screen.</h3><div class="steps" aria-label="Screenshot guide"><button class="step" type="button" data-view="find" data-title="Find a model" data-caption="The model list brings candidates together, including a model marked “Does not fit”." aria-pressed="false"><span class="num">01</span> Find a model <span class="arrow" aria-hidden="true">↗</span></button><button class="step" type="button" data-view="fit" data-title="Check the fit" data-caption="Recipe rows show resource needs and launch options. One example is marked “Needs 2 cards”." aria-pressed="false"><span class="num">02</span> Check the fit <span class="arrow" aria-hidden="true">↗</span></button><button class="step" type="button" data-view="evidence" data-title="See the evidence" data-caption="Blue marks identify measurements by Vesta; outlined marks indicate lab proof. Different prompts mean they are not strictly comparable." aria-pressed="false"><span class="num">03</span> See the evidence <span class="arrow" aria-hidden="true">↗</span></button></div><div class="caption" aria-live="polite"><strong>Start with the whole picture</strong><p>Browse the model list, then inspect the resources and evidence shown for a selected model.</p></div></div></div></div></section>
 <section class="demo tools on-ink" id="tools" aria-labelledby="tools-title"><div class="wrap">
 <div class="demo-intro"><div><p class="eyebrow">ONE SETUP, EVERY TOOL</p><h2 id="tools-title">Your coding tools already know where to look.</h2></div><p>Vesta writes a vesta section into each tool's config, lists every model your machines can serve, and keeps it current. The rest of the file stays yours.</p></div>
 <div class="tools-grid">
