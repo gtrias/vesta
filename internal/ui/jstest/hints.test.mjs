@@ -1,0 +1,125 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ApiError } from "../assets/api.js";
+import { plainError, reportStartFailure, runWords, startFailure } from "../assets/hints.js";
+
+test("plainError drops the start prefix and the repeated name, and keeps any other message", () => {
+  assert.equal(plainError("start a.b: a.b: out of memory"), "out of memory");
+  assert.equal(plainError("start a.b: this Host lacks 24 GiB of RAM"), "this Host lacks 24 GiB of RAM");
+  assert.equal(plainError("stop a.b: refused"), "refused");
+  assert.equal(plainError("pairing code is unknown"), "pairing code is unknown");
+});
+
+const failure = (message, hint) => new ApiError(409, message, "", hint);
+
+test("a start refused for room offers Start anyway, forced, and keeps the CLI's command out of the words", () => {
+  const err = failure(
+    "start big: needs 55 GiB RAM; gpu-a has 31 GiB; pick a smaller recipe (vesta models --here), or vesta up --force big to try anyway",
+    { kind: "no-room", model: "big", reason: "needs 55 GiB RAM; gpu-a has 31 GiB" },
+  );
+  const f = startFailure(err, "big-alias");
+  assert.equal(f.message, "Needs 55 GiB RAM; gpu-a has 31 GiB.");
+  assert.deepEqual(f.action, { label: "Start anyway", path: "/up", body: { model: "big-alias", force: true } });
+});
+
+test("an image outside images.allow offers Start anyway with allow_image, not force", () => {
+  const f = startFailure(failure("x", { kind: "image", model: "big", reason: "the Registry recipe runs image a/b, which images.allow does not list", allow_image: true }), "big");
+  assert.deepEqual(f.action, { label: "Start anyway", path: "/up", body: { model: "big", allow_image: true } });
+});
+
+test("a contested card and an oom refusal offer Start anyway too", () => {
+  for (const kind of ["card-contested", "oom"]) {
+    const f = startFailure(failure("x", { kind, model: "big", reason: "something" }), "big");
+    assert.equal(f.action?.label, "Start anyway", kind);
+    assert.equal(f.action.body.force, true, kind);
+  }
+});
+
+test("the hint's force decides Start anyway, and a hint without it falls back to the kinds an older daemon forced", () => {
+  const forced = startFailure(failure("x", { kind: "retry", model: "big", reason: "something", force: true }), "big");
+  assert.equal(forced.action?.label, "Start anyway");
+  const refused = startFailure(failure("x", { kind: "oom", model: "big", reason: "something", force: false }), "big");
+  assert.equal(refused.action, null);
+});
+
+test("held cards offer Release the cards, which releases and does not start", () => {
+  const f = startFailure(failure("cards are held", { kind: "held", reason: "the cards are held by Free the GPU" }), "big");
+  assert.equal(f.message, "The cards are held by Free the GPU.");
+  assert.deepEqual(f.action, { label: "Release the cards", path: "/free", body: { release: true } });
+});
+
+test("a failed Deployment says which button tries again", () => {
+  const retry = startFailure(failure("x", { kind: "retry", reason: "exit:3: bad flag" }), "big");
+  assert.equal(retry.message, "exit:3: bad flag. Press Start to try again.");
+  assert.equal(retry.action, null);
+  const stuck = startFailure(failure("x", { kind: "stuck", reason: "the engine would not stop" }), "big");
+  assert.equal(stuck.message, "the engine would not stop. Press Stop to try again.");
+});
+
+test("an error without a hint, or with a kind the UI has no step for, keeps the server's text", () => {
+  assert.deepEqual(startFailure(new ApiError(500, "start a.b: a.b: out of memory"), "a.b"), { message: "out of memory", action: null });
+  const f = startFailure(failure("start big: not installed on vicuna: run vesta install big", { kind: "not-installed", reason: "not installed on vicuna" }), "big");
+  assert.deepEqual(f, { message: "not installed on vicuna: run vesta install big", action: null });
+});
+
+test("reportStartFailure names the model and the peer, and passes the button to the toast", () => {
+  const toasts = [];
+  const toast = { notify: (message, action) => toasts.push({ kind: "notify", message, action }), fail: (message, action) => toasts.push({ kind: "fail", message, action }) };
+  reportStartFailure(toast, failure("x", { kind: "no-room", reason: "needs 55 GiB RAM" }), "big", "vicuna");
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0].kind, "fail");
+  assert.equal(toasts[0].message, "big on vicuna: Needs 55 GiB RAM.");
+  assert.equal(toasts[0].action.label, "Start anyway");
+  assert.equal(typeof toasts[0].action.run, "function");
+  reportStartFailure(toast, new ApiError(0, "Cannot reach vesta"), "big", "");
+  assert.deepEqual(toasts[1], { kind: "fail", message: "big: Cannot reach vesta", action: undefined });
+});
+
+test("the Start anyway button posts the forced start to the Host that failed, then reports a second failure the same way", async () => {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ error: "again", hint: { kind: "oom", reason: "ran out" } }), { status: 409 });
+  };
+  try {
+    const toasts = [];
+    const record = (kind) => (message, action) => toasts.push({ kind, message, action });
+    reportStartFailure({ notify: record("notify"), fail: record("fail") }, failure("x", { kind: "no-room", reason: "r" }), "big", "vicuna");
+    await toasts[0].action.run();
+    assert.deepEqual(calls, [{ url: "/ui/api/hosts/vicuna/up", body: { model: "big", force: true } }]);
+    assert.deepEqual([toasts[1].kind, toasts[1].message], ["notify", "Starting big on vicuna anyway…"]);
+    assert.equal(toasts.at(-1).kind, "fail");
+    assert.equal(toasts.at(-1).message, "big on vicuna: Ran out.");
+    assert.equal(toasts.at(-1).action.label, "Start anyway");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a forced start that frees the cards says so as news, and its release is news too", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", { status: 200 });
+  try {
+    const toasts = [];
+    const record = (kind) => (message, action) => toasts.push({ kind, message, action });
+    reportStartFailure({ notify: record("notify"), fail: record("fail") }, failure("x", { kind: "held", model: "big" }), "big", "");
+    assert.equal(toasts[0].kind, "fail");
+    await toasts[0].action.run();
+    assert.deepEqual(toasts.slice(1).map((t) => [t.kind, t.message]), [["notify", "Releasing the cards…"], ["notify", "GPU released"]]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a start refused by a Keep offers Unpin, which releases the unit and does not start", () => {
+  const f = startFailure(failure("x", { kind: "kept", unit: "idol-demo.service", reason: "the card is kept for idol-demo.service until 19:04 CEST (assets)" }), "big");
+  assert.equal(f.message, "The card is kept for idol-demo.service until 19:04 CEST (assets).");
+  assert.deepEqual(f.action, { label: "Unpin idol-demo", path: "/keep", body: { unit: "idol-demo.service", release: true } });
+});
+
+test("runWords words each retry's toast: the Keep release, the free, and a forced start", () => {
+  assert.deepEqual(runWords({ path: "/keep", body: { unit: "idol-demo.service", release: true } }, "big", ""), { busy: "Unpinning idol-demo…", done: "idol-demo unpinned" });
+  assert.deepEqual(runWords({ path: "/free", body: { release: true } }, "big", " on vicuna"), { busy: "Releasing the cards on vicuna…", done: "GPU released on vicuna" });
+  assert.deepEqual(runWords({ path: "/up", body: { model: "big", force: true } }, "big", ""), { busy: "Starting big anyway…", done: "" });
+});

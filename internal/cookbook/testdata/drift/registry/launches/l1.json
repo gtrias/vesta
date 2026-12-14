@@ -1,0 +1,1 @@
+{"id":"l1","engine":"e","image":"r@sha256:00","entrypoint":"/x","args":[],"env":{},"port":1,"weights":[],"ctx":1,"seqs":1,"vision":false,"backend":"nvidia","surprise":true}

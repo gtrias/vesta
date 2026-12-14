@@ -1,0 +1,115 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { clientShares, memberUse, nextAnswer, nowLabel, poolHTML, keptText, poolSummary, reasonCounts, recentMember, signalsText, totalRequests } from "../assets/pools.js";
+
+const local = (alias, host, now, extra = {}) => ({ alias, plan: "", host, recipe: `r/${alias}`, now, requests: {}, checks: [], ...extra });
+const provider = (alias, plan, now, extra = {}) => ({ alias, plan, host: "", recipe: "", now, requests: {}, calls: 0, tokens: 0, checks: [], ...extra });
+
+test("the next request goes to the member that holds the card, else the one loading, else the first that fits", () => {
+  const dropped = local("atlas", "a", "dropped");
+  const idle = local("inkling", "a", "idle");
+  const ready = local("glimmer", "b", "ready");
+  const loading = local("coder", "a", "loading");
+  assert.equal(nextAnswer({ members: [dropped, idle, ready] }).member, ready);
+  assert.equal(nextAnswer({ members: [idle, loading] }).member, loading);
+  const first = nextAnswer({ members: [dropped, idle, local("qwen", "b", "idle")] });
+  assert.equal(first.member, idle);
+  assert.match(first.how, /first member that fits/);
+  assert.equal(nextAnswer({ members: [provider("max:opus", "max", "kept"), dropped] }).member, null, "a Provider member is never the answer");
+  assert.equal(nextAnswer({ members: [local("ghost", "", "dropped")] }).member, null);
+});
+
+test("a member's use reads as reasons and counts for a Local one and calls and tokens for a Provider one", () => {
+  assert.equal(reasonCounts({ ready: 12, first: 3, context: 0 }), "12 already loaded · 3 first that fits");
+  assert.equal(reasonCounts({}), "");
+  assert.equal(memberUse(local("a", "h", "idle", { requests: { first: 1 } })), "1 first that fits");
+  assert.equal(memberUse(local("a", "h", "idle")), "no requests through the Pool");
+  assert.equal(memberUse(local("a", "", "dropped", { recipe: "" })), "");
+  assert.equal(memberUse(provider("max:opus", "max", "kept", { calls: 1, tokens: 1800000 })), "1 call · 1.8M tokens");
+  assert.equal(memberUse(provider("max:opus", "max", "kept")), "no calls reported");
+});
+
+test("a Pool's requests add its Local members' counts and its Provider members' calls", () => {
+  const pool = { members: [local("a", "h", "ready", { requests: { ready: 4, first: 1 } }), provider("max:opus", "max", "kept", { calls: 7 })] };
+  assert.equal(totalRequests(pool), 12);
+  assert.equal(poolSummary(pool), "2 members · 12 requests in 7 days");
+  assert.equal(poolSummary({ members: [local("a", "h", "idle")] }), "1 member · no requests in 7 days");
+});
+
+test("a member stands as a word and a tone, and an unknown state is shown as it came", () => {
+  assert.deepEqual(nowLabel("ready"), ["Loaded", "ok"]);
+  assert.deepEqual(nowLabel("dropped"), ["Dropped", "bad"]);
+  assert.deepEqual(nowLabel("odd"), ["odd", "muted"]);
+});
+
+test("a request resolved to a Provider member or a Harness's own call shows the model and what it went through", () => {
+  assert.deepEqual(recentMember({ member: "max:claude-sonnet-5-5", api: "provider" }), { model: "claude-sonnet-5-5", via: "max", plan: true, provider: true });
+  assert.deepEqual(recentMember({ member: "inkling", api: "chat" }), { model: "inkling", via: "", plan: false, provider: false });
+  assert.equal(recentMember({ member: "gone:model", api: "chat" }).provider, true, "a recipe that is plan:model is a Provider member even after it left the Pool");
+});
+
+test("clients carry their share of the busiest one and who forwarded them", () => {
+  const got = clientShares([{ client: "omp", requests: 8 }, { client: "peer-vicuna/omp", requests: 2 }]);
+  assert.deepEqual(got.map((c) => [c.name, c.via, c.share]), [["omp", "", 1], ["omp", "vicuna", 0.25]]);
+  assert.deepEqual(clientShares([]), []);
+});
+
+test("a Pool's section names its members in order with each Strategy's verdict, escaped, and the Roles and Clients that send to it", () => {
+  const html = poolHTML({
+    name: "au<to>", reserve: true, advice: ["a <b> advice"],
+    members: [
+      local("inkling", "alpaca", "ready", { requests: { ready: 5 }, checks: [{ strategy: "Fits", keep: true, why: "fits on alpaca" }] }),
+      provider("max:claude-opus-5-5", "max", "dropped", { calls: 2, checks: [{ strategy: "Pace", keep: false, why: "plan max: ahead of Pace by 14 points" }] }),
+    ],
+    roles: [{ harness: "omp", role: "plan", model: "vesta/inkling", change: true, current: "anthropic/claude-opus-5-5", why: "a Fleet model", skipped: [{ member: "max:claude-opus-5-5", why: "give-way" }] }],
+    clients: [{ client: "omp", requests: 7 }],
+    recent: [{ at: "2026-12-01T10:00:00Z", client: "omp", member: "inkling", reason: "ready", why: "", outcome: "ok", status: 200, api: "chat", host: "alpaca" }],
+  }, "au<to>");
+  assert.match(html, /<h2 id="pool-h-au&lt;to&gt;" tabindex="-1" class="mono">au&lt;to&gt;<\/h2>/);
+  assert.match(html, /reserve/);
+  assert.match(html, /Next request goes to <b>inkling on alpaca<\/b>: it holds the card/);
+  assert.ok(html.indexOf("inkling") < html.indexOf("claude-opus-5-5"), "members stay in the Pool's order");
+  assert.match(html, /<li class="drop"><span class="cglyph" aria-hidden="true">✕<\/span><span class="sr">Drops it:<\/span><b class="cstrat">Pace<\/b><span class="cwhy">plan max: ahead of Pace by 14 points<\/span><\/li>/);
+  assert.match(html, /omp · plan<\/span> → <b class="mono">vesta\/inkling<\/b> <span class="tag need">change<\/span>/);
+  assert.match(html, /Skipped claude-opus-5-5: ahead of Pace, so it goes last/);
+  assert.match(html, /already loaded/);
+  assert.match(html, /a &lt;b&gt; advice/);
+  assert.doesNotMatch(html, /<to>/);
+  assert.match(html, /class="card panel pool focus"/);
+});
+
+test("a Pool nobody sends to and nothing keeps says so", () => {
+  const html = poolHTML({ name: "idle", members: [local("ghost", "", "dropped", { recipe: "" })], roles: [], clients: [], recent: [], advice: [] });
+  assert.match(html, /No Local member can answer now/);
+  assert.match(html, /No Role points at this Pool/);
+  assert.match(html, /Nobody asked for this Pool's name in 7 days/);
+  assert.match(html, /No request named this Pool in 7 days/);
+  assert.match(html, /no Host reached serves it/);
+});
+
+test("a member's signals name its steps and only the signals that happened", () => {
+  assert.equal(signalsText({ steps: 40, overrides: 6, cancels: 1, retries: 0, errors: 2 }), "40 steps · 6 overrides · 1 cancel · 2 errors");
+  assert.equal(signalsText({ steps: 1, overrides: 1, cancels: 0, retries: 1, errors: 0 }), "1 step · 1 override · 1 retry");
+  assert.equal(signalsText({ steps: 0, overrides: 3, cancels: 0, retries: 0, errors: 0 }), "3 overrides", "a member that was always replaced has overrides and no steps");
+  assert.equal(signalsText({ steps: 0, overrides: 0 }), "");
+  assert.equal(signalsText(undefined), "");
+});
+
+test("a Role's headline is the share Vesta chose and the owner kept, and no share without steps", () => {
+  assert.deepEqual(keptText({ steps: 60, kept: 50, share: 50 / 60 }), ["83%", "50 of 60 steps chosen by Vesta and kept in 7 days"]);
+  assert.equal(keptText({ steps: 0, kept: 0, share: 0 }), null);
+  assert.equal(keptText(undefined), null);
+});
+
+test("a Pool's section shows each member's signals and each Role's kept share", () => {
+  const html = poolHTML({
+    name: "default", advice: [], clients: [], recent: [],
+    members: [local("inkling", "alpaca", "ready", { signals: { steps: 9, overrides: 2, cancels: 1, retries: 0, errors: 0 } }), local("atlas", "alpaca", "idle")],
+    roles: [{ harness: "omp", role: "default", model: "vesta/inkling", skipped: [] }, { harness: "omp", role: "plan", model: "", skipped: [] }],
+    kept: [{ harness: "omp", role: "default", steps: 12, kept: 9, share: 0.75 }, { harness: "omp", role: "plan", steps: 0, kept: 0, share: 0 }],
+  });
+  assert.match(html, /<div class="msig fsub"[^>]*>9 steps · 2 overrides · 1 cancel<\/div>/);
+  assert.equal(html.match(/class="msig/g).length, 1, "a member with no steps has no line");
+  assert.match(html, /<b class="num">75%<\/b> kept/);
+  assert.match(html, /no steps/);
+});

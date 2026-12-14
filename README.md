@@ -1,0 +1,962 @@
+# Vesta
+
+A control plane for local AI models on your own GPU machines (formerly llamOS): it installs and starts models on the
+cards each machine has, serves them behind one OpenAI- and Anthropic-compatible endpoint, joins machines into a Fleet,
+and writes the configs of coding agents (omp, Claude Code, OpenCode, Pi, Codex, Hermes) so they call it. CLI: `vesta`.
+Website and documentation: https://getvesta.app/ (docs at https://getvesta.app/docs).
+
+It is a personal project, built for and run on its author's machines; it runs on Linux with NVIDIA cards and
+[Berth](#set-up-a-host). Quick start: build it (`go build -o ~/.local/bin/vesta ./cmd/vesta`, Go per `go.mod`), then
+follow [Set up a Host](#set-up-a-host) and [Connect a Harness](#connect-a-harness). Vocabulary:
+[CONTEXT.md](CONTEXT.md). Decisions: [docs/adr](docs/adr); the rename is
+[ADR 0014](docs/adr/0014-the-project-is-called-vesta.md).
+
+Licence: [MIT](LICENSE).
+
+The examples below use three Hosts: alpaca (RTX 5090), vicuna (RTX 3090) and guanaco (RTX 4060 laptop, 8 GB). Each runs its own
+`vesta serve` over Berth; `vesta host add` joins them into a Fleet. Not built yet: image and speech Deployments.
+
+## Contents
+
+- [How it fits together](#how-it-fits-together)
+- [Set up a Host](#set-up-a-host)
+- [Connect a Harness](#connect-a-harness)
+- [Web UI](#web-ui)
+- [Run models](#run-models): [install](#install-a-recipe), [start](#start-and-stop), [choose](#choose-a-model-the-models-view), [Drafts](#drafts)
+- [Join a Fleet](#join-a-fleet)
+- [Pools](#pools)
+- [Plans, Roles and Auditions](#plans-roles-and-auditions)
+- [Operate](#operate): [metrics](#metrics), [a failing Cookbook commit](#a-cookbook-commit-that-fails), [update a Host](#update-a-host), [move a Host from llamOS](#move-a-host-from-llamos)
+- [Landing page](#landing-page)
+- [Documentation site](#documentation-site)
+- [Reference](#reference): [Commands](#commands), [Settings](#settings), [Cookbook files](#cookbook-files), [Engine profiles](#engine-profiles)
+
+## How it fits together
+
+`vesta serve` runs on each Host as a systemd user unit and does three things:
+
+- It serves the endpoint on port 7700: an OpenAI- and Anthropic-compatible API that Clients call with their own keys,
+  with Dialect translation of reasoning effort per engine. It starts the model a request names and forwards the request
+  to the engine (or to the Host that runs it, see [Join a Fleet](#join-a-fleet)).
+- It owns a control socket (`~/.local/state/vesta/control.sock`) that most `vesta` commands call.
+- It serves the [web UI](#web-ui) at `/ui/`.
+
+A Host knows its models from two git repos: the **Cookbook** (ours: cards, engine profiles, recipes, Drafts, aliases,
+Pools, Plans) and the **Registry** (the public local-ai-registry). It starts them as Deployments through Berth, which
+arbitrates the cards. Harnesses (omp, Claude Code, OpenCode, Pi, Codex, Hermes) call the endpoint; Vesta writes their
+config.
+
+## Set up a Host
+
+On the new Host, in order:
+
+1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
+   `go build -o ~/.local/bin/vesta ./cmd/vesta` from a clone of this repo. Use the same `vesta` on every Host.
+2. `vesta berth install` downloads the pinned Berth release to `~/.local/bin/berth` (checking its sha256), writes
+   `~/.config/berth/berth.toml` when missing, creates `~/.config/systemd/user/` and runs `berth service install` to
+   start `berthd`. `--bin PATH` puts the binary elsewhere; then set `berth.bin` in `host.json`.
+3. Create your Cookbook, your own git repo (see [ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)):
+   `vesta cookbook init ~/src/vesta-cookbook` writes the layout (`cards/`, `engines/`, `launches/`, `recipes/`,
+   `vesta/aliases.json`) and a README that says what goes where, and makes the first commit. It refuses a directory that
+   is not empty and needs no network. It sets `cookbook` in `host.json` when that file exists without one; otherwise it
+   prints the line for step 5.
+4. Clone the Registry, `https://github.com/sybil-solutions/local-ai-registry`. `registry` in `host.json` must be its
+   `registry/` subdirectory (the one holding `cards/`, `engines/`, `launches/`, `recipes/` and `models.json`), not the
+   clone's root. Left out, it defaults to `~/.local/share/vesta/registry`, so a clone elsewhere can be linked there.
+   A missing directory counts as empty: no Registry recipes load.
+5. Write `~/.config/vesta/host.json`; a missing file makes `vesta` print this example (every key: [host.json](#hostjson)):
+
+   ```json
+   {
+     "name": "myhost",
+     "cards": ["rtx-4060-laptop-8gb"],
+     "cookbook": "/home/me/src/vesta-cookbook",
+     "listen": ["127.0.0.1:7700"]
+   }
+   ```
+
+   To join a Fleet later, `listen` must also hold the Host's tailnet address (`"100.x.y.z:7700"`).
+6. `vesta cookbook check` loads the Cookbook and Registry and says what is wrong with them; `vesta host check` checks
+   the Host itself (see [Commands](#commands)).
+7. Install the unit and start it:
+   `mkdir -p ~/.config/systemd/user && cp deploy/vesta.service ~/.config/systemd/user/ && systemctl --user daemon-reload &&
+   systemctl --user enable --now vesta`. It runs `~/.local/bin/vesta serve` after `berthd.service`. `loginctl
+   enable-linger` keeps it running without a login session.
+
+Then [connect a Harness](#connect-a-harness) and, for a second Host, [join the Fleet](#join-a-fleet).
+
+### Moving existing services in
+
+One at a time: a service (`basalt.service`, `llama-server-docker`, HyperQwen, llama-swap…) is turned off only once its
+recipe or launch runs under Vesta; until then the Executor sees it as a stray holder of card memory. `basalt.service`
+goes first. Every Host's `vesta` endpoint listens on port 7700, never on the old 11434 or 8090, so old
+and new never collide while they coexist.
+
+## Connect a Harness
+
+`vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other` registers each tool that will call the
+Host and makes its key (`other` gets a key only). `vesta clients sync` writes the Harness configs and `vesta clients
+check` verifies them: it reports where they differ and whether the default alias and each Harness's Vesta model is
+served.
+
+Each Harness's `vesta` section lists the Fleet's models. `vesta serve` rewrites it when the Cookbook moves (a `git pull`
+on that Host) or the Fleet changes. The Harnesses written are:
+
+- omp, and Claude Code (see below);
+- OpenCode (`opencode.jsonc` if it exists, else `opencode.json`, edited in place; it keeps its comments and trailing commas.
+  OpenCode merges `config.json`, `opencode.json` and `opencode.jsonc`, the last one winning; `vesta clients check` warns about
+  a `vesta` provider in another of them);
+- Pi (`~/.pi/agent/models.json`);
+- Codex (profiles `vesta` and `vesta-<alias>` in `~/.codex`: `codex --profile vesta-qwen`);
+- Hermes Agent (`providers.vesta` in `~/.hermes/config.yaml`: `/model custom:vesta:auto`).
+
+A file Vesta replaces is first copied to `<file>.<stamp>.bak` (the newest 5 are kept) and, the first time, to
+`<file>.orig`, which is kept for good; so are the Codex profiles Vesta deletes (`.bak` only) and Claude Code's settings
+file. A file that is a symlink stays one: Vesta rewrites its target, and the backups sit beside the link, not in the
+target's folder (omp's `models.yml` may be a link into a Syncthing folder). Removing a Client rewrites none of these
+files: `vesta clients rm` lists those that still name its key and `vesta clients check` warns about a Harness that has such
+files and no Client.
+
+**Default alias.** The Cookbook's `vesta/default.json` (`{"alias": "inkling"}`) names the model Claude Code asks for
+(`ANTHROPIC_MODEL`), Codex's `vesta` profile runs and Hermes's `vesta` provider defaults to; without it, or when the
+Fleet does not serve that alias, they take the first alias. omp, OpenCode, Pi and Hermes keep their own default models;
+Vesta only lists models for them.
+
+**Claude Code.** Its settings file (`claude-code.settings.json`, for `claude --settings`) also:
+
+- pins `sonnet`, `opus` and `haiku` (`ANTHROPIC_DEFAULT_SONNET_MODEL`, `_OPUS_`, `_HAIKU_`) to the Pool `roles.json`
+  gives that Role when the endpoint serves it (a Pool with a Fleet member), else to the default model, so `/model
+  sonnet` and agents with `model: sonnet` do not ask for a `claude-*` id;
+- sets `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1` (effort is sent for models Claude Code does not know);
+- lists every alias and Pool the endpoint serves in `/model` through `modelPicker` (one row per model, labelled with its
+  id, `replaceBuiltInOptions: true`; Claude Code 2.1.242 or later reads it from `--settings`). Gateway model discovery
+  would not list them: it keeps only the ids of `/v1/models` that contain `claude` or `anthropic`, so Vesta does not
+  set `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY`;
+- sets `CLAUDE_CODE_MAX_CONTEXT_TOKENS` to the smallest context of the default model and the three aliases; a model
+  picked by hand from `/model` with a smaller context is not covered.
+
+**omp.** omp applies its claimed Roles by itself, through an extension; see [Roles](#roles).
+
+## Web UI
+
+`vesta serve` serves the web UI at `/ui/` on every listener, so any device that can reach the Host's port 7700 can open
+it. Pair a device once, from a shell on the Host:
+
+```
+vesta ui pair deck
+```
+
+The command prints a URL and a QR code. Open the URL on the device within 10 minutes; the code works once. The device
+then holds a `web` client cookie, valid for a year. Pairing the same name again replaces its cookie. Remove a device with
+`vesta clients rm deck`; it loses access within about 2 seconds.
+
+The page shows the Host's VRAM (with GPU power, temperature, load and host RAM), its Deployments with start and stop,
+the speed and first-token charts, and the recent requests. Under Fleet the same page reads every Host at once: a card per
+Host in the rail (its head shows it), a VRAM chart per Host, the speed charts and one requests table. Local answers get
+the speed tiles and the charts; the Provider calls the Harnesses reported sit in a table of their own (Vesta has no
+decode speed for them) and join the first-token chart only when you ask. A run of repeated failed starts is one marker
+with its count. The table filters by Local or Provider, Host and Pool, shows the newest 20 and 20 more on request, and
+opens a row to its detail (the request id, the Client and the Host that forwarded it, the Pool's decision, tokens and
+speeds); the Pool in a row links to the Pools view. "Free the GPU" stops every Deployment and holds the cards
+until you press "Release the GPU" (the same as `vesta free` and `vesta free --release`); the hold survives a restart of
+`vesta serve`. Under the models, "Outside vesta" lists the units of `yield` with a Pin button: a pinned unit is never
+stopped for a model and no model can start until you unpin it (the same as `vesta keep`, see
+[Start and stop](#start-and-stop)). The Models view is covered in [Run models](#choose-a-model-the-models-view), the
+Host switcher in
+[Join a Fleet](#join-a-fleet), the Pools view in [Pools](#pools) and the Roles view in
+[Plans, Roles and Auditions](#plans-roles-and-auditions).
+
+![The web UI's Telemetry view: the rail with the VRAM meter, the Deployments with Start and Stop, the unit outside vesta with its Pin and Free the GPU, beside the VRAM chart with its readouts, the speed and first-token charts and the recent requests](docs-site/public/shots/telemetry.png)
+
+When something else holds the cards, the rail says so above the models in an amber banner, and Start waits: "GPU held
+by vesta free" after Free the GPU, "Card kept for" a pinned unit, and "GPU held by" the name of a Berth claim, such as a
+game taking the GPU, while it lasts. Running models drain and new starts wait until the claim ends.
+
+![The rail while a game holds the GPU: the banner reads "GPU held by steam-game" and says running models drain and new starts wait until it ends](docs-site/public/shots/games.png)
+
+The page follows the OS's light or dark setting. The Theme control at the foot of the rail (Auto, Dark, Light) overrides
+it; the pick is kept in this browser's local storage, and Auto follows the OS again.
+
+There is no TLS. The page relies on the tailnet's WireGuard encryption, so do not expose port 7700 on a public
+interface. Aliases and Clients are managed from the CLI.
+
+## Run models
+
+### Install a recipe
+
+`vesta install MODEL` makes a recipe ready to start on this Host, and follows the install's log; Ctrl-C stops
+following, `vesta install --cancel MODEL` stops the install. Until it has run, the recipe does not start (`vesta up
+--force` included) and the Models view tags it "Not installed".
+
+![A recipe this Host never installed in the Models view: its row is tagged Not installed, has no Start, and its launch says to run vesta install there](docs-site/public/shots/not-installed.png)
+
+Weights first ([ADR 0010](docs/adr/0010-llos-fetches-pinned-weights-into-its-store.md)). Each weights entry of the
+launch that is not adopted is fetched from Hugging Face into the store, `<store>/<org>/<repo>@<revision>/`, each
+file at its path in the repo; `files` are fnmatch patterns (`["Q2_0/*"]`), none for the whole revision. A container
+engine profile names the files its recipes read with `weights_files`, Vesta's own (`["${gguf}"]`, a setting that
+expands to nothing is dropped); without it a recipe takes the whole revision. Every file
+is checked against the hashes Hugging Face lists for the pinned commit as it arrives, an interrupted download
+resumes, and a manifest, `.vesta-weights.json`, is written last. The install fails before downloading when the store
+lacks the disk: `needs.disk_gb` when the launch says it, else the size the hub lists for the files still to fetch. A gated repo needs a token: `HF_TOKEN`, or the file `huggingface-cli login` writes
+(`~/.cache/huggingface/token`). A file already in its place at the right size is hashed instead of downloaded, so
+weights already on disk move in with `mv` into their store path and `vesta install`. Adopted directories (`adopted` in
+`host.json`) are used as they are: never checked, fetched into or removed; adopt weights that are not files of a
+Hugging Face commit, such as a Basalt conversion.
+
+Other sources ([ADR 0015](docs/adr/0015-weights-come-from-more-than-the-hub.md)). The hub stays the default. `sources`
+in `host.json` orders where the files still missing come from: `hf`, `http`, `peers`, `torrent`; each file comes from the first source
+that sends bytes with the listed hash, and a source that fails (down, refused, other bytes) passes it to the next.
+`vesta install --source NAME MODEL` uses that one source alone. A source other than the hub needs the revision in the
+Cookbook's **weights lock**, `vesta/weights.lock.json`, because a commit pins a file's hash only as the hub lists it:
+`vesta cookbook lock MODEL` (or `--all`, the Cookbook's own recipes) writes, while the hub answers, every file of the
+pinned revision with its sha256 and the sources the lock may name, and looks the revision up in the public torrent
+catalogs ([Pirate Face](https://pirateface.co), [OpenFace](https://openface.co)): a torrent whose file hashes do not
+agree with the lock's is left out. Commit the lock with the Cookbook. With a revision in the lock, the install lists
+its files from the lock and does not ask the hub for the tree, so it also runs while the hub is down.
+
+- `hf`: the hub (`HF_ENDPOINT`, `HF_TOKEN`), as above.
+- `http`: `{"type": "http", "url": "https://mirror/{repo}/{revision}/{path}"}` entries of the lock, written by hand, tried
+  in order; no credentials are sent.
+- `peers`: the other Hosts of the Fleet. A Host that sets `serve_weights` answers its peers' keys (never a Client's) at
+  `/v1/vesta/weights/<org>/<repo>@<revision>/<path>` with the files its store verified; nothing else, adopted
+  directories included, is shared.
+- `torrent`: the `{"type": "torrent", "magnet": ...}` entries of the lock, downloaded with `aria2c`
+  (`torrent.aria2c`, else on PATH) as a subprocess of the daemon, only the files the recipe takes, into `.torrent-staging/` in
+  the weights directory; a file moves out of it once its sha256 is the lock's. Download only: `--seed-time=0`, upload
+  capped at `torrent.max_upload` (`"256K"`), the swarm and DHT and the magnet's trackers, never a web seed. Peers and
+  trackers see this Host's IP address, and aria2c listens on a port in its default range while it runs. It gives up after
+  five minutes with no metadata or no bytes. A torrent may lack files of the revision (Pirate Face's leave out dot files
+  such as `.gitattributes`): it supplies those it has, and the next source in `sources` the rest.
+
+Without a weights lock entry, `peers`, `http` and `torrent` are left out with that reason. `vesta host check` reports the
+sources set and whether aria2c is there; `vesta cookbook check` warns about the Cookbook's pins the lock lacks.
+
+Then the engine. A container launch's image is pulled (`docker pull` of the pinned reference, the one `docker run` is
+given) with docker's progress in `install.log` in the launch's run directory, so the first start does not spend its
+Ready timeout on a download; the recipe counts as installed while docker has the image or the install said it pulled
+it, and `--force` pulls again. `vesta host check` asks docker's daemon (`docker info`), not only the PATH.
+
+For a launch built from a Nix package in the Cookbook's flake, `nix/flake.nix` ([ADR
+0009](docs/adr/0009-llos-installs-native-engines-from-nix.md)), the launch names the package and pins its store path:
+
+```json
+"install": "nix:/nix/store/5n89s7534bd7c8zarvrjyxxdah72cmiw-strata-0.1.40.3",
+"nix": {"package": "strata-0_1_40_3-sm86", "prepare": ["${nix}/bin/strata-instance", "--family", "qwen", "..."]},
+"command": [".venv/bin/python", "serve/server.py", "--port", "8080"]
+```
+
+`vesta install` builds the package on this Host, refuses it when the store path differs from the pin, links the
+launch's weights into its run directory (`~/.local/state/vesta/run/<launch id>`), and runs `prepare` there once
+(`${nix}` is the store path, in `command` too). What the engine derives from its weights stays in that directory.
+`--force` builds and prepares again; a changed `prepare` needs a new install, and changes the launch's pin. After a
+change to the package, `vesta cookbook pin ID` writes the new store path into the launch (then re-pin the recipes
+that name it), and `vesta cookbook check` reports launches whose package no longer evaluates to their pin.
+
+The install checks the disk where each part lands, and adds the parts that share a filesystem: the weights to fetch in
+the store, the preparation in the run directory (`needs.disk_gb` of a launch with `prepare` is what the preparation
+writes there, weights not included), and a Nix build in `/nix/store` (8 GiB, or `needs.nix_gb`, when the pinned path
+is not in the Nix store yet).
+
+Once per Host, as root: install Nix with its daemon (`systemctl enable --now nix-daemon`), add `trusted-users = root
+<user>` to `/etc/nix/nix.conf` to copy store paths in from another Host (`nix copy --to ssh-ng://<host>`), and for
+CUDA engines link the driver's libraries where Nix-built programs look for them, with a `tmpfiles.d` file such as
+`/etc/tmpfiles.d/nix-cuda-driver.conf`:
+
+```
+d  /run/opengl-driver/lib 0755 root root -
+L+ /run/opengl-driver/lib/libcuda.so.1 - - - - /usr/lib/libcuda.so.1
+L+ /run/opengl-driver/lib/libcuda.so - - - - /usr/lib/libcuda.so
+L+ /run/opengl-driver/lib/libnvidia-ptxjitcompiler.so.1 - - - - /usr/lib/libnvidia-ptxjitcompiler.so.1
+L+ /run/opengl-driver/lib/libnvidia-nvvm.so.4 - - - - /usr/lib/libnvidia-nvvm.so.4
+L+ /run/opengl-driver/lib/libnvidia-ml.so.1 - - - - /usr/lib/libnvidia-ml.so.1
+```
+
+then `systemd-tmpfiles --create`. vesta passes `--extra-experimental-features "nix-command flakes"` itself.
+
+### Start and stop
+
+`vesta up MODEL` starts a recipe or alias and waits until it is ready; `vesta down` stops it. `vesta fit MODEL` says
+whether MODEL fits this Host, from measured data.
+
+Every start (`vesta up`, the web UI's Start, or a client's request that loads the model) checks the recipe's RAM and
+disk needs first, and is refused before anything running is stopped, unless the recipe has reached Ready on that Host
+before. A client gets a 409 with `x-should-retry: false`, so the OpenAI and Anthropic SDKs do not retry it. `vesta up
+--force MODEL` starts it anyway, for a `needs` you know is too cautious (swap, a smaller context); once it has reached
+Ready, later starts of that recipe on that Host are not checked.
+
+A start whose card is contested (other processes hold memory the recipe needs) first stops the systemd user units that
+`yield` in `host.json` lists and that are active, then judges the card again on a fresh sample: a demo that keeps a
+model in GPU memory gives the card up instead of refusing the start with a 409. Vesta never starts a unit again; `vesta
+ps` says which it stopped, for which Deployment and when, and the start's refusal, if the card is still short, names
+them. List only units that hold the card and that you can run again by hand. `vesta.service` cannot be listed, and
+nothing outside the list is stopped. The same stop happens before an OOM refusal of a Deployment whose engine ran out of
+memory, since the unit may be what held the card then.
+
+A unit you are using must not be stopped: **keep** the card for it. `vesta keep idol-demo.service` (or the pin on its
+card, under "Outside vesta" in the web UI, which lists every unit `yield` names with whether it runs) stops Vesta from
+ever stopping that unit and refuses every start of a Deployment, forced or not, with a 409 that names the unit and says
+how to release it (`x-should-retry: false`; a Pool moves on to its next member, on this Host or a peer's). A Deployment
+already serving keeps serving: a Keep refuses starts, it stops nothing, so stop it first if it holds the card. The Keep
+lasts until you release it (`vesta keep --release UNIT`, or the pin again), or until `--for 4h` ends; `--note` says why,
+to whoever is refused. It survives a restart of `vesta serve` (`~/.local/state/vesta/keeps.json`). Only units listed
+under `yield` can be kept; `vesta keep` lists them with their state, and `vesta ps` shows the Keeps in force.
+
+![The rail with idol-demo pinned: the banner reads "Card kept for idol-demo", every Start is disabled, and the unit says vesta will not start models or stop it](docs-site/public/shots/keep.png)
+
+Two Clients asking for different Deployments on one card take turns: a switch waits until the requests using the
+current Deployment, including one still waiting for it to load, have finished (at most 10 minutes), and requests for another Deployment that
+arrive meanwhile queue behind the switch; requests for the current Deployment go ahead of it.
+
+### Choose a model: the Models view
+
+The Models view lists the models your Fleet can run and ranks them: Smartest (the Artificial Analysis index from
+`models.json`), Fastest (the best decode speed a Host of yours can run) or Most used (cards the Registry has proven the
+model on). A model's page shows its recipes on every Host, each with its decode and prefill speed: measured by Vesta
+from the requests that Host served in the last 30 days (a filled dot), else the newest lab proof from the Registry
+(a ring; "Reported" when only the recipe's author ran it).
+
+![The Models view: models ranked Smartest with their best speeds, and Inkling-2-Mini's page with its index, best speed and adoption above its recipes on each Host of the Fleet, measured and lab speeds marked](docs-site/public/shots/models.png)
+
+A recipe gets no Start, and models no Host can run sort last, when it:
+
+- needs more cards than the Host has;
+- needs more host RAM than the Host has (`needs.host_ram_gb`, for models that keep part of their weights in RAM) or
+  more free disk for weights it does not have yet (`needs.disk_gb`);
+- is not in the Host's own Cookbook and Registry.
+
+Each Host judges its own, and a recipe that answered there in the last 30 days counts as fitting. `vesta fit` applies the
+same checks as every start.
+
+Each recipe names its quantization when its weights' names say (Q2_0, 3.05 bpw, NVFP4, …). The Artificial Analysis
+index rates the full model, so under it the model page says what your Fleet runs at best, and the list marks models it
+runs under 4 bits ("2-bit"). "Show on <host>" puts that Host on screen; its speeds come from the peer.
+
+### Drafts
+
+On this Host's recipes on an engine profile, Edit opens the Draft editor (context, slots, KV type, extra arguments,
+…); the launch they render shows as you type. "Save Draft" writes a Draft into the Cookbook, commits that one file and
+pushes it; "Save and Start" also starts it. A Draft without an alias answers on the endpoint to its recipe id
+(`rtx-5090-32gb/inkling-2-mini.basalt.256k.kv-int8`). Delete removes a Draft no alias points at, the same way. The
+other Host sees a Draft after `git pull` in its Cookbook.
+
+![The Draft editor on the inkling template: the context changed from its default, the launch preview highlighting the new argument, the Cookbook file the Draft will be, and Save Draft and Save and Start](docs-site/public/shots/drafts.png)
+
+A value must have the type of its default. On a native engine profile (kind `host`) a value that becomes command
+words may not carry `--host`, `--port`, `--image-*`, `--cors-origin`, `--allowed-host*`, `--api-key*`, `--listen` or
+`--bind`, nor a flag the profile's command already fixes. The name before `=` counts, and so does an abbreviation of
+such a flag (a long flag of 4 characters or more with the dashes, such as `--hos` or `--image-d`), because argparse
+accepts unambiguous prefixes. The editor shows the refusal and `vesta cookbook check` reports it for a Draft already
+in the Cookbook.
+
+On an engine profile that takes one, the editor also sets a LoRA adapter: its weights pinned to a commit
+(`harness-hub/Inkling-2-Mini-pi-adapted-GGUF@610e917…`) and the file or directory in them to load. Vesta mounts the
+adapter next to the recipe's weights and appends the profile's adapter arguments (`--lora` on llama.cpp);
+`vesta install` fetches both. An adapter changes the model, so the Draft needs a variant to differ from its base
+(`inkling-2-mini.llama.cpp.128k.pi`); the Models view tags it LoRA.
+
+## Join a Fleet
+
+alpaca, vicuna and guanaco form a Fleet once `vesta host add` has run for each of them. Any Host's endpoint then
+serves every Host's models and forwards a request to the Host that runs it.
+
+From an existing Host, `vesta host add SSH-TARGET` registers the new one with both sides over SSH (key login, no
+prompt; `--remote-vesta PATH` if its `vesta` is not `~/.local/bin/vesta`). Both Hosts need `vesta serve` running and a
+tailnet address in `listen`: with loopback only, `host add` refuses. Nothing is kept unless the whole exchange
+finishes: if ssh fails (it gives up on a Host that is off after 10 s, and the add after 60 s), both Hosts put back
+the entry, tokens and keys they had, and the error says what state each side is in. Adding a Host again repairs
+its keys; adding one under another name at an address a peer already has is refused (`vesta host rm` the old name first).
+
+`vesta host ls` probes the other Hosts at once (a peer that does not answer within 1 s is down) and shows each one's vesta
+version (marked when it differs from this Host's), whether it answers, and why not: timeout, refused, a refused key, or
+an older vesta. It also refreshes the cards a peer reports (an older vesta reports none) and marks a peer that answers
+under another name (it was renamed). The Fleet-wide reports (`vesta plans`, `vesta pools`, Roles) skip a Host that failed
+for 30 s instead of waiting on it again. Every Host must run the same `vesta`.
+
+`--host NAME` runs a command on a Fleet Host without ssh (see [Commands](#commands)). In the web UI, with peers the top
+bar has a Host switcher: pick vicuna on alpaca's page and the rail, Telemetry and Models show vicuna, and Start,
+Stop, Free and Drafts act on it ("Stop qwen on vicuna"). The page's Host forwards these calls to the peer's endpoint
+with the peer key from `vesta host add`; the browser only ever talks to the Host it opened. The URL keeps the choice
+(`/ui/#host=vicuna`). A peer that does not answer, or runs an older vesta, says so instead.
+
+![The Host switcher open: Fleet with 2 of 4 Hosts answering, then this Host, a peer online, a peer on an older vesta and a peer that does not answer](docs-site/public/shots/host-switch.png)
+
+The switcher's first entry, Fleet (`/ui/#host=fleet`), shows every Host's telemetry together: a card per Host with its
+VRAM and what runs, a VRAM chart per Host sharing one crosshair, the speed charts with every Host's answers (colour is
+the model's alias, the same on every Host and in every view; shape is the Host), and the newest requests across the
+Fleet with their Host. Starting, stopping and freeing stay per Host: Show opens one. `fleet` cannot be a Host's name.
+
+![The Fleet view: a card per Host in the rail, with VRAM and state, and a VRAM chart per Host with its readouts](docs-site/public/shots/fleet.png)
+
+## Pools
+
+A Pool is a model name that stands for an ordered list of Aliases (`vesta/pools.json` in the Cookbook, e.g.
+`{"auto": ["inkling", "caveling", "qwen"]}`); ADRs [0011](docs/adr/0011-pools-prefer-the-deployment-that-holds-the-card.md)
+and [0012](docs/adr/0012-pools-resolve-across-the-fleet.md) have the why. A request to a Pool goes to one of its
+members, on whichever Host of the Fleet serves it:
+
+- Members that cannot take the request drop out: a request with an image needs vision, and its prompt and reply budget,
+  estimated high from the body, must fit the member's context.
+- If the Deployment that holds this Host's card, Ready or still loading, is one of the members left, it answers.
+- Otherwise, if one of them is Ready on a peer, the request goes there; one still loading on a peer does not count,
+  since vLLM may take minutes where a load here takes seconds. The Host asks the peer's `GET /ps` at that moment (1 s
+  at most), and the peer serves it only if the member still holds its card, else answers 409 and loads nothing. A peer
+  that does not answer is not asked again for 30 s.
+- Otherwise the first member left in list order loads on this Host, or on a peer when no member here takes the
+  request. A member a Host cannot start (not installed, no room) is skipped for the next.
+- An image with no member that has vision is a 400. A prompt no member's context seems to fit goes to the members with
+  the most context, chosen among them by the rules above, and the engine decides.
+
+A Pool is offered on every Host where some member runs on some Host of the Fleet, and Harness sections list it with
+vision if any member has it, the largest context and every effort level of its members. `vesta cookbook check` refuses a
+Pool named like an Alias or recipe, a string member that is not an Alias, and chat models mixed with others. An older
+`vesta` on a peer would ignore the "only if it holds the card" header and load the member.
+
+A member may also be a Provider's model through a Plan (see [Plans](#plans)), written as an object; such members are for
+the Roles of the Harnesses that hold the Plan, never served by the endpoint, so a Pool of only those is not offered:
+
+```json
+{
+  "default": [{"plan": "max", "model": "claude-opus-5-5", "surplus": true}, {"plan": "max", "model": "claude-sonnet-5-5"}],
+  "plan": {"members": [{"plan": "max", "model": "claude-opus-5-5"}], "reserve": true}
+}
+```
+
+`surplus` keeps a member only while its Plan has a Surplus, and `reserve` lets the Pool spend the last 10 % of a Plan's
+week, which every other Pool leaves to it until the last day. A Provider member whose Plan has a key is refused for
+now: Vesta serves no keyed Plan yet. A Cookbook with Provider members needs this `vesta` on every Host, since an older
+one cannot read them.
+
+The Pools view (`#view=pools`, and `&pool=NAME` for one Pool, which the Pool tag of a request in Recent requests links
+to) shows what each Pool decides, over the last 7 days and across the Fleet. Per Pool: where the next request goes
+(the member holding a card, else the first that fits); its members in order, each with where it runs (the Host, or the
+Plan), whether it holds the card, and what every Strategy says of it now, kept or dropped with the reason: *Served* (some
+Host of the Fleet serves the Alias), *Fits* (the Fit verdict on that Host), and for a Provider member *Plan held* (which
+Harnesses hold the Plan), *Ceiling*, *Quota*, *Pace*, *Surplus* and *Reserve*; how many requests each answered and why
+(`ready`, `first`, `context`); who sends to the Pool (each claimed Role that points at it, with the member the
+Strategies keep for that Harness, with the share of its steps over 7 days that Vesta chose and the owner kept, and the
+Clients that asked, with the Host that forwarded them); what the Harnesses' steps said of each member (below); and its
+newest requests with the reason recorded. All of it is what Vesta already records or computes from the Cookbook, the Plans'
+readings and the Fit; `GET /pools` carries it.
+
+![The Pools view: the auto Pool says where its next request goes, lists its members in order with where each runs and what every Strategy says of it, then who sends to it and its newest requests](docs-site/public/shots/pools.png)
+
+`vesta pools` shows each Pool across the Fleet over the last 30 days (`--since 7d` or `--since 12h` for another
+window), asking each peer: its members in order with the Host that serves each, their speed, how many of the Pool's
+requests each answered and why (`ready` without a switch, `first` or `context` with a load), how many times each
+loaded on its Host whoever asked, the switches the Pool would have avoided per client (requests that named a member's
+Alias and switched a card away from another member that takes what they needed), advice such as a later member on the
+same Host that is faster and takes everything the first does, and the peers it could not reach.
+
+### Was Vesta's choice right?
+
+Vesta's purpose is that the owner stops choosing models by hand, so it measures how often its choice stood. omp's
+extension reports every call as a **Step** (never its content): the Role it was made for, the Pool member Vesta chose for
+it and what happened. `vesta pools` (and `GET /pools`, with `--json`) show, per Pool member over the window:
+
+- `STEPS`: the calls the member answered;
+- `OVERRIDES`: steps where the owner put another model in its place (omp's `/model`, `--model`, or `/vesta off`; the call
+  is then no use of the member, and counts only here);
+- `CANCELS` and `ERRORS`: of its steps, those that ended cancelled or failed;
+- `RETRIES`: of its steps, those cancelled or failed that the same Client tried again, for the same Role, within a
+  minute (a step that began before the first ended, a parallel subagent's, is not a retry).
+
+Per Role that points at the Pool, `kept` is the headline: of the Role's steps over the last 7 days (whatever the
+window), the share that Vesta chose and the owner kept, that is not overridden, cancelled or retried. Steps Vesta made no
+choice for (it did not answer) count in the total and not as kept. The Pools view shows the same beside each Role and
+under each member. Only calls an omp session reports are steps, so a Client that just sends to a Pool (Claude Code,
+OpenWebUI) has none; the Fleet's numbers are the Hosts' summed.
+
+## Plans, Roles and Auditions
+
+### Plans
+
+A Plan is how a cloud Provider is paid for ([ADR 0013](docs/adr/0013-pools-choose-subscription-models-harnesses-call-them.md)). The Cookbook declares them in
+`vesta/plans.json`, keys never included:
+
+```json
+{
+  "max": {"provider": "anthropic", "kind": "subscription", "models": ["claude-opus-5-5", "claude-sonnet-5-5"],
+          "quota": {"limit": "anthropic:7d", "days": 7}, "ceiling": {"limit": "anthropic:5h"}}
+}
+```
+
+`kind` is `subscription`, `coding-plan` or `pay-per-token` (which takes no windows); `provider` and each `limit` are
+omp's names for them. Vesta never asks a Provider: it reads the newest readings omp keeps in
+`~/.omp/agent/agent.db` (table `usage_history`, opened read-only), so a Host without omp has none, and takes for
+each window the freshest reading of any Host of the Fleet.
+
+`vesta plans` shows each Plan's quota window (used, share of the window passed, Pace in points, the reset, which Host
+read it and when) and its ceiling, and what that does to its models, read-only for now. The thresholds are the
+[Pace settings](#pace-pacejson), at their defaults here:
+
+- the ceiling is at 95 % or omp says it is exhausted: its models are out until it resets;
+- the quota window is used up (used 1, or omp says it is exhausted): its models are out until it resets, however
+  close the reset is and whatever the Pace says;
+- ahead of Pace by more than 10 points: its models give way;
+- behind by more than 10 points and with a Surplus: its models go first and Roles may move up to stronger ones, since
+  the Surplus, what would be left at the reset at the rate used so far minus a 10 % reserve for the main session
+  (released in the last 24 h), is lost; behind with no Surplus (only with a `margin` under the reserve) moves nothing;
+- otherwise, or when the reading is older than 10 minutes or from before the window renewed, nothing moves.
+
+`--json` prints the reply of `GET /plans?fleet=1`, which also lists the readings, the Hosts whose omp database could
+not be read and the peers that did not answer. `vesta cookbook check` validates `plans.json`.
+
+### Roles
+
+`vesta/roles.json` names the Roles the Cookbook claims, per Harness, and the Pool each points at:
+`{"omp": {"default": "default", "plan": "plan"}, "claude-code": {"opus": "plan", "sonnet": "default"}}`. Vesta reads
+the Roles of omp (`modelRoles` in its `config.yml`), Claude Code (`ANTHROPIC_DEFAULT_OPUS_MODEL`, `_SONNET_`,
+`_HAIKU_` in `settings.json`) and Codex (`model` in `config.toml`); each Plan lists the Harnesses that hold it
+(`"harnesses": ["omp", "claude-code"]`).
+
+`vesta roles` shows, per Harness on this Host, each claimed Role's model now and the one its Pool recommends: the first
+member, in order, that is a Fleet model or that the Harness holds the Plan of, whose Plan's ceiling is not full and is
+not ahead of Pace, with a Surplus if the member asks for one, and outside the reserve unless the Pool may spend it. A
+Pool that may spend the reserve (`"reserve": true`) keeps a Plan's members while all but the reserve is used, ahead of
+Pace or not, until a window is full or exhausted. A Plan with no fresh reading keeps its members, so nothing moves. It shows the members dropped on the way and why, and
+changes no Harness config: apply a recommendation by hand.
+
+On a Host with omp, `vesta roles` and `vesta cookbook check` also print warnings (`vesta roles --json` has `warnings`; `vesta cookbook check` has them as `warn` findings of check `omp`), never errors:
+a Plan omp holds whose Provider or model is not in omp's model cache (`~/.omp/agent/models.db`), so omp's extension
+cannot resolve it; a quota or ceiling limit with no reading in omp's `usage_history`, so `vesta plans` shows none, or whose newest
+reading is older than its window (the quota's days; for a ceiling the hours or days its limit id ends in, as in
+`anthropic:5h`), so omp has stopped polling it; and a
+member of the `default` or `task` Role's Pool with no saved Audition for that Role in the Cookbook, or one that has gone
+stale (membership is approval). The Pool's first member and the model the Role uses now are the references and need
+none. Both files are read-only, and a Host without omp gets no warnings.
+
+omp applies its claimed Roles by itself. `vesta clients sync` writes `extensions/vesta.ts` in omp's agent directory
+(`vesta clients check` says when it differs from this `vesta`); omp loads it in every session:
+
+- The main session asks for its `default` Role when it starts and after a compaction, and before each prompt while its
+  context is under 64k tokens; a long session keeps its model, since a switch re-writes its whole context into the
+  new model's cache. A subagent spawned for a claimed Role (`task`) is spawned on the chosen model, with omp's own
+  models behind it as its fallbacks, and the task list shows why.
+- A model you picked (`--model`, `/model`, even `/model` back to the config's model) stays for the rest of the session.
+  Vesta records its choice in the session, so a resumed session on that model is still managed.
+- `/vesta off` turns the selection off for the omp process: no choice for the main session or subagents, the model stays
+  as it is and the status line says `Vesta: off`; calls are still reported. `/vesta on` turns it on and applies the
+  Choice at once, even over a model you picked; `/vesta` alone toggles and `/vesta status` says which. It is not
+  remembered: a new omp process starts with the selection on.
+- omp sets the model for that session only, with its own logins; its `config.yml` is never changed, and it is what omp
+  uses when Vesta does not answer within 300 ms (then Vesta is not asked again for 30 s, though calls are still
+  reported). The status line names the model while Vesta acts, and omp says once, with the reason, when the model
+  changes. A key Vesta refuses (after a rotation) is read from the file again.
+- Each call omp makes to a cloud Provider is reported, never its content, and recorded as a Request record with API
+  `provider`, under the Pool member it came from; `vesta pools` shows the calls, tokens and time of each Provider
+  member, summed over the Fleet. Every call (a Vesta model's too) is also reported as a Step for its Role, and one on a
+  model you picked or with Vesta off names the Choice it displaced as an override (see
+  [Was Vesta's choice right?](#was-vestas-choice-right)).
+
+The extension uses two endpoint routes with omp's Client key: `POST /v1/vesta/choose` (`{"role": "default"}`, answers
+the Role's Choice as `vesta roles` shows it, 404 for a Role the Cookbook does not claim for that Harness) and `POST
+/v1/vesta/report`.
+
+The web UI's Roles view starts with the Plans card (what `vesta plans` shows: per Plan its quota used against Pace, what
+that does to its models in words, when the window resets and its ceiling, a stale reading marked), then shows, per
+Harness, each Role the Cookbook claims with the model it uses now and the one its Pool recommends, and each Audition's
+tally with the blind pair page where the judge picks a side.
+
+![The Roles view: the Plans card with each Plan's quota against Pace, what that does to its models, the reset and the ceiling, then each Harness's Roles with the model now and the one recommended](docs-site/public/shots/roles.png)
+
+### Auditions
+
+An Audition is the quality floor under a Pool: before a model sits in a Role's Pool, a judge compares what it would
+have done with what the Role's model did, on real steps. `vesta audition` runs the pipeline on this Host; the
+Audition Samples and answers are files under `~/.local/share/vesta/auditions/` (`samples/<id>.json`,
+`answers/<id>__<provider>_<model>.json`), the judge's Audition verdicts are in the telemetry database (table `verdicts`).
+
+- `vesta audition sample --role default|task [--n 15] [--days 14] [--seed 1] [--reference provider/model]` picks steps
+  the reference model took in omp's sessions (the default Role from main sessions, `task` from subagents'
+  transcripts), spread over five groups (tool or reply step, short or long context, the first steps after a manual
+  switch to the reference), at most two per session per group, and skips steps it sampled before. The reference is
+  the model omp's config gives the Role unless `--reference` says otherwise. It runs locally, not through the daemon.
+- `vesta audition run --role ROLE --candidate provider/model` has the candidate answer each Sample it has not answered,
+  through `omp -p` with omp's own logins (no tools, no session: the transcript so far, and "write your next turn"). It
+  first prints the estimated cost, the reference's recorded API-equivalent $ over those Samples, and refuses when the
+  candidate's Plan (the Plan whose Provider and Models hold it; none for `vesta/...`) is ahead of Pace (`give-way`)
+  or its ceiling is full (`out`), unless `--force`. A failed or timed-out call is reported and left unanswered, so
+  running again retries it. It refuses a Role with no Samples, and a candidate that is neither a model of a Plan in
+  `plans.json` (as `provider/model`) nor `vesta/<alias or Pool>` for an Alias or Pool the Cookbook knows, naming up to
+  eight that are valid. `sample`, `run` and `ls` end with a `next:` line: the command to run next, or "open the Roles
+  view on this Host's web UI" to judge the pairs left.
+- The Roles view shows each Audition's tally and the blind pair page: the judge sees the two answers
+  as A and B without knowing which is the candidate (`1` picks A, `2` a tie, `3` B). Which side the candidate takes is
+  fixed by a hash of the Audition Sample and the model, and the pairs come in a hashed order, so an Audition verdict
+  keeps its meaning. The last Audition verdict on a pair counts.
+- `vesta audition ls` (`GET /auditions`) prints, per Role and candidate, the wins, ties and losses against the
+  reference, in total and the worst group (lowest tie-or-win share among groups with 3 or more judged pairs, as
+  `worst reply-short 0/0/6 (W/T/L)`), the median seconds per step, the API-equivalent $ of each side (see below),
+  how many answered pairs wait for an Audition verdict, whether the Audition is `stale` (its reference is neither a member of the
+  Role's Pool nor the model omp's config gives the Role now) and whether the Cookbook holds it. A fully judged, fresh,
+  unsaved Audition ends with `next: vesta audition save ROLE CANDIDATE` only when the candidate tied or won at least 70 %
+  of the pairs (`audition.SaveMinPct`); below that it says so. The web UI's Save button asks to confirm below 70 % too.
+- `vesta audition save ROLE CANDIDATE` writes the summary to the Cookbook as `vesta/auditions/<role>/<provider>_<model>.json`
+  and commits (and pushes) that one file, as a saved Draft is. Nothing approves a candidate: the Pools stay edited by hand.
+- `vesta audition import DIR` brings in the throwaway prototype's data (`samples/`, `results/`, `verdicts.jsonl`): its
+  groups `task-X` become Role `task` and `default-X` or `X` Role `default`, and its Audition verdicts keep their meaning.
+
+The API-equivalent $ of the two sides are comparable. Replaying a step makes the candidate write the whole context
+into its prompt cache, while the reference read it from cache in the real session, so omp's recorded cost of the
+replay says little about what the candidate would cost in the Role. The reference's $ is what omp recorded. The
+candidate's, per judged step, is the reference's input, cache-read and cache-write tokens at the candidate's own
+per-token prices, plus the candidate's own output tokens at its output price. A candidate with no learned cache-write price but an
+input price is a Provider that records no cache writes and bills those tokens as input, so the reference's cache-write
+tokens are priced at its input price. A Local model (provider `vesta`, or `vesta-<host>` for a peer's) costs no
+quota: its $ is 0 whatever omp recorded, as candidate and as reference, and its steps are never unpriced. Every answer keeps omp's token split
+and per-category cost (`usage`), and the prices are learned from omp's records: the cost over the tokens of each
+category, per provider/model, summed over the assistant messages `vesta audition sample` scans in omp's sessions
+(main and subagent files within `--days`) and over every Sample's reference and answer in the store. They are kept in
+`prices.json` beside `samples/` (USD per million tokens; a category with no tokens stays unknown) and updated by
+`sample`, `run` and `import`; omp's model database is not read. When the candidate has no learned price for any other
+category a step needs, or the step has no usage, that step's candidate $ is omp's real one and the summary's
+`unpriced` counts such steps; the UI shows it when it is not zero.
+
+The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /auditions/verdicts`, `POST
+/auditions/save`, `POST /auditions/import`) are control routes the web UI may call.
+
+## Operate
+
+### Metrics
+
+`vesta metrics` prints the Host's current state in one document: the Deployment running on the card, the latest
+hardware sample (VRAM, util, power, temperature, RAM), the cards that fell off the bus, the claims and free-hold, the
+aliases the Cookbook serves, what each Plan's quota does to its models (see [Plans](#plans)) and the measured speed of
+every recipe it ran (last 24 h by default; `--since 7d` or `--since 12h` for another window). `--json` prints the same
+document as JSON, with times to the whole second and without a time that is zero (a quota reading with no reset has no
+`resets_at`). Use it for "how is the Host doing" questions instead of scraping several routes; `vesta plans --json` has
+the quota of the cloud Plans in detail.
+
+The document comes from `GET /metrics` on the control socket, which every Host serves — `vesta metrics` calls it locally,
+or on a peer through `--host NAME` — and which the endpoint forwards to peers as `/v1/vesta/control/metrics` (the Host
+switcher). Peers read it with the peer key the same way they read `/v1/vesta/control/status`. `GET /ps?warnings=1`
+answers `{deployments, gpu_lost, catalog_error, yielded}` where plain `GET /ps` answers the bare list peers read; `vesta ps` uses
+it so one call shows both.
+
+### Measuring speed
+
+`scripts/bench-speed.py MODEL` measures a running model through this Host's endpoint (Python 3, standard library only; `vesta
+up MODEL` first, it never loads anything): decode tokens/s of one ~1K-token answer with thinking off, seconds to its first
+token, prompt tokens/s reading a fresh ~16K-token prompt, and total tokens/s with four answers at once. It prints one row
+per run (`--runs N`, default 2: the first read of a Basalt model's n-gram table comes cold from the disk, so a first run can
+read prompts slower). `--endpoint URL` (default `http://127.0.0.1:7700/v1`, or a peer's) and `--key-file FILE` (default
+`~/.config/vesta/keys/bench.key`) say where to ask and with which Client's key: make one with `vesta clients add bench
+--harness other`, so the requests stay apart from a Harness's in the telemetry.
+
+The method is [p4u's `bench-speed.sh`](https://github.com/p4u/rtx5090-vllm) (MIT), unchanged, so a number can be compared with
+his table (Qwen4-35B-A3B on Basalt: 444 / 0.05 s / 34,353 / 970 on a headless RTX 5090). It measures the engine as the
+endpoint serves it, so the Dialect and the forwarding are in it; it says nothing about quality.
+
+### A Cookbook commit that fails
+
+A Cookbook or Registry commit that fails to load or to pass `vesta cookbook check` does not stop `vesta serve`, at start or
+later. A running serve keeps the Catalog it has; a start loads the last good Catalog (the commits of the last good
+load, kept in `catalog-good.json` in the state directory and read back from git) or, when none is recorded or it no
+longer loads, an empty one with no recipes. The endpoint, the socket and the web UI come up either way, the watcher
+keeps looking for the next commit, and the refusal stays in `catalog_error` (null when there is none) of `GET /metrics`
+and `GET /status` (the commits, the first problems, when, and what is served instead), in the output of `vesta metrics`
+and `vesta ps`, in `GET /roles`' warnings and in a notice in the web UI's rail, until a good commit is swapped in.
+
+### Update a Host
+
+`scripts/deploy.sh [--dry-run] [HOST...]` builds `vesta` once with `-X main.Version=<12 hex of HEAD>`, rolls it to every
+peer in `vesta host ls` over ssh (the target `vesta host add` recorded; a peer reported down is skipped with a warning),
+then to this Host last, and ends with the `vesta host ls` table, failing if a Host runs another version. Per Host it
+swaps the binary atomically, restarts `vesta.service` with `--no-block` and waits up to 5 minutes for a new process to be
+active (alpaca drains for up to ~2 minutes). It refuses a dirty tree. `HOST` limits the run to those peers (`local`
+or this machine's hostname for this Host). `--dry-run` prints the steps and changes nothing.
+
+Each Host keeps the binary a deploy replaced as `~/.local/bin/vesta.prev` (copied before the swap, so one level deep: the
+next deploy of another version overwrites it; a rerun of the same version keeps it). `scripts/deploy.sh --rollback
+[--dry-run] [HOST...]` puts it back the same way (peers first, this Host last, same restart and wait), checks first that
+every Host has a `vesta.prev` so it restarts none otherwise, builds nothing and needs no clean tree. `vesta.prev` stays
+after a rollback.
+
+### Move a Host from llamOS
+
+Once per Host, the first time it gets a `vesta` build (kata pm3z). The new build reads only the new names: the
+`vesta/` directory of the Cookbook, `/v1/vesta/*` from peers, `~/.config/vesta`. A Host still on `llos` shows as
+outdated in `vesta host ls` until it moves; alpaca and vicuna move in one sitting, because they share omp's
+`config.yml` through Syncthing.
+
+1. Make sure nothing that should keep running is up: stopping the service drains every Deployment.
+2. `systemctl --user disable --now llos.service`.
+3. Put the new binary at `~/.local/bin/vesta`, then `vesta migrate --dry-run` and `vesta migrate`.
+4. `cp deploy/vesta.service ~/.config/systemd/user/`, `systemctl --user daemon-reload`, `systemctl --user enable --now
+   vesta.service`.
+5. The Cookbook: on the first Host to move, commit `git mv llamos vesta` and push; on each later one, `git pull` its
+   clone as it moves. Until a Host's clone has that commit, its `vesta serve` finds no aliases, dialects or Pools there;
+   a Host still on `llos` finds none in the new commit and keeps its last good Catalog.
+6. `vesta clients sync`, then `vesta clients check`. On the second of alpaca and vicuna, `vesta clients
+   rename-roles` rewrites the shared `config.yml`.
+7. Anything that starts a Harness by the old names needs the new ones: `claude --settings
+   ~/.config/vesta/claude-code.settings.json`, `codex --profile vesta` (`vesta-<alias>`).
+
+Back: `systemctl --user disable --now vesta.service`, `vesta migrate --reverse`, `systemctl --user enable --now
+llos.service` (the `llos` binary stays in `~/.local/bin`), `llos clients sync`, and revert the Cookbook commit once no
+Host runs `vesta`.
+
+### Reload and retention
+
+A running `vesta serve` reads `host.json` at start only, so a change there needs a restart; the Cookbook is reloaded on
+its own (and `pace.json` with it).
+
+Telemetry (`telemetry.db`) keeps a Host's hardware samples at one second for 24 hours, then folds them into one-minute
+rows, and deletes one-minute rows older than 90 days, except for each Deployment's highest RAM and highest VRAM row,
+which `vesta fit` reads as measured peaks. Events and requests stay for good: they are small and feed the measured
+speeds. No window of the web UI (1 h, 24 h, 7 d) or of `vesta metrics --since` reaches past 90 days of samples:
+`--since` reads requests only, so any window works. These values are fixed, not settings.
+
+## Landing page
+
+`site/index.html` is the public landing page, served at https://getvesta.app/ (Cloudflare Pages, project `getvesta`; the
+old https://llamos.pages.dev/, project `llamos`, redirects there),
+with its images in `site/assets/`: the hero art and real screenshots of the web UI, captured from the isolated dev
+server (`internal/ui/devserver`) with fixture data, which the page says next to each one. It never names the real
+Hosts: they appear as `alpaca` and `vicuna`. It has no link to this repo yet, no
+`go install` line and no install button. Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
+figures of the games schematic are real `vesta` output, rewritten by a script; its text and layout are changed through
+OpenDesign on vicuna. From the repo root:
+
+```
+node scripts/landing/landing.mjs refresh          # rewrite the vesta blocks from alpaca, only when presentable
+node scripts/landing/landing.mjs od --brief FILE  # one OpenDesign iteration over the page with this brief
+node scripts/landing/landing.mjs check            # no private names, data consistent, links alive, no overflow
+node scripts/landing/landing.mjs deploy           # check, then publish the committed site/
+```
+
+`refresh` keeps the previous capture of a block when the live state would look broken (no Deployment ready, `fits:
+no`, a failed client check) and says so. The blocks and the publishing target live in
+`scripts/landing/config.json`; the real Host names, their addresses and aliases and the OpenDesign Host and project
+live in the gitignored `scripts/landing/config.local.json`, which only the owner's clone has; `scripts/landing/od-constraints.md` is appended to every brief. `deploy` needs a
+logged-in `wrangler` (`npx wrangler login`). `check` also fails when the page names a local file that is not under
+`site/`, except under `docs/`, which is the documentation site.
+
+The pipeline runs from a clone at `~/src/vesta` on either Host (`gtrias/vesta`): on vicuna,
+`refresh` reads `vesta` on alpaca over SSH and `od` talks to OpenDesign directly; on alpaca it is the other way
+round. Each Host needs Node 22 or later, Chrome or Chromium, and its own `wrangler login` to deploy.
+
+## Documentation site
+
+`docs-site/` is the documentation, a [Starlight](https://starlight.astro.build) (Astro) site built to static files and served
+at https://getvesta.app/docs next to the landing page. Most of it is generated at build time from files kept here: the
+guides and settings from this README, the glossary from `CONTEXT.md`, the decisions from `docs/adr`, and the agent skill
+page from `skills/vesta/SKILL.md`. Written by hand are `docs-site/src/content/docs/index.mdx`, `reference/cli.md` (every
+command, checked by `cmd/vesta/docs_test.go`), `reference/control-api.md` and `agents/skill.md`. The generator applies the
+landing page's privacy rules (`scripts/landing/config.json`): Host names become the landing's aliases, and no page links
+the private repository.
+
+The site wears the landing page's design: its fonts, colours and terminal come from the tokens of `site/index.html`,
+read at build time (`src/styles/landing.css` is generated from them, `src/styles/vesta.css` builds on it), and the
+header links back to the landing, which links to `/docs` from its own. The screenshots in this README
+(`docs-site/public/shots/`) are the web UI in demo data, captured from the isolated dev server
+(`internal/ui/devserver`) by `docs-site/scripts/shots.mjs`, light, at twice the pixel density. A README image that is
+missing, or not under `docs-site/public/shots/`, fails the build, and so does a built page showing an image the site
+lacks. From the repo root:
+
+```
+scripts/docscheck.sh                           # install, test the generator, build, link, image and privacy checks
+cd docs-site && npm run dev                    # live preview at http://localhost:4321/docs/
+node docs-site/scripts/assemble.mjs OUT        # the landing page and /docs together, as deployed
+node docs-site/scripts/shots.mjs [NAME...]     # recapture the web UI screenshots (Go, playwright-core, Chromium)
+```
+
+`landing.mjs deploy` publishes the assembled directory, the landing page and `/docs` in one Pages deployment, so a
+landing deploy never drops `/docs`. Nothing deploys without that command; `docscheck.sh` only builds.
+
+## Reference
+
+### Commands
+
+`vesta help [command]`, `-h` and `--help` print usage on stdout and exit 0, and for a command with flags each flag with its
+unit and default; a mistake prints the reason, then only the usage and flags of its command, on stderr and exits 2. `--json` can stand anywhere on the line; `serve`, `berth`, `migrate`, `peer` and `audition run` refuse it.
+`--host NAME` can stand anywhere too; `up`, `down`, `ps`, `fit`, `free`, `keep`, `install` and `metrics` then run on that
+Fleet Host: this Host's daemon sends the call to NAME's endpoint with its key for NAME (the route the web UI's Host switcher uses), so
+`vesta ps --host vicuna` needs no ssh. A Host that does not answer, runs an older vesta or refuses the key is named in
+the error. `up` and `install` keep waiting and following through it; Ctrl-C ends the call as it does locally. Other
+commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicuna` lists one Host's rows.
+
+- `serve`: run the daemon: the endpoint on port 7700, the control socket, the web UI at `/ui/`.
+- `up [--force] [--allow-image] MODEL`: start a recipe or alias on this Host and wait until ready; `--force` skips the RAM and disk check; `--allow-image` starts a Registry recipe whose image is not in `images.allow`, this once. On a terminal it redraws one line every ~2 s (the state, the time waited, the Deployment it stops to make room, the claim holding the cards); Ctrl-C stops waiting, not the load, and says so. A failed start prints the engine's own line, its log path and the next step for that cause.
+- `down [MODEL]`: stop MODEL, or every Deployment without one, and say which were stopped (and that MODEL was not running).
+- `ps`: list the Deployments; the line under a failed one gives the reason and the engine log.
+- `free [--release]`: stop everything and hold the cards (it says what it stopped, and that clients get 409 until `--release`); `--release` gives them back, or says nothing was held.
+- `keep [--for DURATION] [--note TEXT] UNIT`, `keep --release UNIT...`, `keep`: keep the card for a unit `yield` lists, so vesta neither stops it nor starts a model (a start gets a 409 naming the unit); `--for` ends the Keep by itself, `--note` goes into the refusal; `--release` ends it; with no argument it lists the units, whether they run and their Keeps.
+- `fit MODEL`: whether MODEL fits this Host's card, from measured data.
+- `install [--force|--cancel] [--source hf|http|peers|torrent] MODEL`: make a recipe ready to start (engine, weights) and follow the log; `--source` fetches the weights from that source alone.
+- `prove [--keep-running] MODEL`: prove a recipe on this Host with the Registry's lab: the lab checks it, the Deployment starts as `up` starts it, the lab's gates (load, chat, reasoning, tools, context, speed) run against it, and it stops again unless `--keep-running`. The peak card memory the run reached becomes a `measured` event `fit` reads; a passing proof goes first in the Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. Prints the verdict, the decode and prefill speed and the peak; exits 1 when a gate fails. Needs `python3` and the whole Registry clone (its `lab/`); the lab runs in a scratch worktree of it.
+- `publish [--dry-run] MODEL`: send a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](docs/adr/0001-registry-format-personal-tool.md)): in a scratch worktree of the Registry clone, its launch becomes a frozen launch of the Registry's format, the recipe names it with no settings and its newest proof, the card goes along when the Registry lacks it, and `lab.py check` must accept them; then they are pushed to your fork (`gh repo fork`, reused when it exists) and a pull request opens on the Registry. A launch that runs only here is refused with the reason: an engine installed from a file or Nix, an image in this Host's own registry, a path in your home, a LoRA adapter. `--dry-run` stops after the check. Runs without the daemon and needs `gh` signed in.
+- `models [--here] [PATTERN]`: the recipes of the Fleet, one row per Host, with whether each is installed and running.
+- `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
+- `plans`: each Plan's quota and what its Pace does to its models.
+- `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
+- `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
+- `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
+- `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
+- `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
+- `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
+- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths. Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
+- `peer join`, `peer leave --name NAME`: the other half of `host add` and `host rm`, run over SSH; not by hand.
+- `cookbook init [DIR]`: create your own Cookbook ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). `cookbook` in `host.json` is set when the file exists without one; with no file, or one that names a Cookbook, the line to put there is printed. Works offline and without the daemon; `--json` prints `{dir, files, committed, host, line, note}`.
+- `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
+- `cookbook check`, `cookbook render NAME`, `cookbook pin ID`: validate the Cookbook (it ends with the same `N ok, N warn, N error` line, problems count as errors; every finding is a row `ok|warn|error CHECK: message`; `--json` prints `{ok, recipes, findings}` with findings `[{level, check, message}]` like `host check`), print a recipe's launch, print an engine's pin.
+- `audition sample`, `run`, `ls`, `save`, `import`: the Audition pipeline (see [Auditions](#auditions)).
+- `berth install [--bin PATH] [--config PATH]`: install Berth and its user service.
+- `migrate [--dry-run] [--reverse]`: move this Host from llamOS's names once (see [Move a Host from llamOS](#move-a-host-from-llamos)). With the daemon stopped, it moves `~/.config/llamos`, `~/.local/share/llamos` and `~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites the old paths in their top-level JSON files (each kept as `NAME.pre-vesta`) and in symlinks, renames the `.llamos-install.json` and `.llamos-weights.json` markers, and renames the provider in saved Audition answers and verdicts. Each step goes to `~/.local/state/vesta/migrated.json` as it is done; `--reverse` undoes them from it; `--dry-run` prints them and changes nothing.
+- `ui pair NAME`: print a pairing URL and QR code for a browser.
+- `version`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes).
+
+Most commands call `vesta serve` on its control socket; `serve`, `berth`, `cookbook`, `host check`, `migrate`, `publish`,
+`clients rename-roles`, `version` and `audition sample` do not. The ALIASES and RECIPE columns of `vesta models` are the
+names `up`, `fit` and `install` take; a name those do not know gets "did you mean" with at most three of this Host's
+aliases and recipe names, and a recipe on a card this Host lacks names the Hosts that have it (`add --host NAME`). With
+`--host`, the commands an error tells you to run carry it too (`vesta install --host vicuna X`), as does the NOTE of a
+peer's row in `vesta models`.
+
+### Settings
+
+Everything here is optional unless marked required; unset keeps the default, so a file that does not mention a knob
+changes nothing. Durations are Go duration strings (`"90s"`, `"15m"`, `"24h"`).
+
+#### host.json
+
+`~/.config/vesta/host.json`. `vesta` refuses to start on a value outside its range, naming the key, and on a key it does
+not know.
+
+| Key | Default | Range | What it sets |
+| --- | --- | --- | --- |
+| `name` | required | | the Host's name in the Fleet (`fleet` is taken) |
+| `cards` | required | | card ids (`cards/nvidia/*.json` in the Registry) |
+| `cookbook` | required | | path of the Cookbook clone |
+| `listen` | required | | addresses the endpoint listens on; add the tailnet address (`"100.x.y.z:7700"`) to join a Fleet |
+| `registry` | `~/.local/share/vesta/registry` | | the `registry/` subdirectory of the Registry clone |
+| `store` | `~/.local/share/vesta/store` | | where fetched weights go |
+| `adopted` | none | | `org/repo@<40 hex>` to a directory of weights already on disk |
+| `berth.bin` | `berth` on PATH | | the Berth binary (`~/.local/bin/berth` after `vesta berth install`) |
+| `berth.socket` | `$BERTH_SOCKET`, else `$XDG_RUNTIME_DIR/berth.sock` | | Berth's socket |
+| `timings.ready_timeout` | `"15m"` | over 0 | how long a Deployment may take to report a loaded model |
+| `timings.switch_wait` | `"10m"` | over 0 | how long a switch waits for the requests using the Deployment it stops |
+| `timings.body_timeout` | `"60s"` | over 0 | how long the endpoint waits for a request's body |
+| `container_port` | `18200` | 1 to 65535 | the host port container launches publish on 127.0.0.1 |
+| `sources` | `["hf"]` | `hf`, `http`, `peers`, `torrent`, each once | the order weights are fetched from (see [Install a recipe](#install-a-recipe)) |
+| `torrent.aria2c` | `aria2c` on PATH | | the aria2c the `torrent` source runs |
+| `torrent.max_upload` | `"256K"` | bytes per second, optionally with `K` or `M` | aria2c's upload limit during a torrent download |
+| `serve_weights` | `false` | | let the Fleet's peers fetch this Host's verified weights (their `peers` source) |
+| `images.allow` | `ghcr.io/sybil-solutions`, `ghcr.io/0xsero`, `vllm/vllm-openai`, `lmsysorg/sglang`, `ghcr.io/ggml-org` | repository prefixes (an empty list allows none) | the container images a Registry recipe may start; another one is refused at `up`, the Models view and `host check` until its repository is listed or `up --allow-image` allows it once. The Cookbook's own recipes are trusted ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) |
+| `yield` | none | service unit names, not `vesta.service` | systemd user units (`"idol-demo.service"`) a start with a contested card stops first |
+
+```json
+{"timings": {"ready_timeout": "30m"}, "container_port": 18250}
+```
+
+How long the endpoint skips a peer that did not answer (30 s) is not a setting.
+
+#### Pace (`pace.json`)
+
+In the Cookbook's `vesta/pace.json`; every Host of the Fleet should read the same file. `vesta cookbook check` rejects
+a value outside its range, and a running vesta ignores a file with one, keeping the defaults, and logs why.
+
+| Key | Default | Range | What it sets |
+| --- | --- | --- | --- |
+| `margin` | `10` | 0 to 50 | points either side of the share of the window passed that count as on Pace |
+| `stale_after` | `"10m"` | over 0 | a reading older than this moves nothing |
+| `ceiling` | `0.95` | 0.5 to 1 | used share at which a ceiling window takes the Plan's models out |
+| `reserve` | `0.1` | 0 to 0.5 | share of the quota kept for the main session, outside the Surplus |
+| `reserve_release` | `"24h"` | over 0 | the reserve counts as Surplus this close to the reset |
+
+```json
+{"margin": 15, "reserve": 0.05}
+```
+
+### Cookbook files
+
+The Cookbook (a git repo in the Registry's layout) holds `cards/`, `engines/` (engine profiles and frozen launches),
+`launches/`, `recipes/`, `drafts/`, `models.json` and `nix/flake.nix`; Vesta's own files are in `vesta/`. Every file
+is optional (a missing one is empty) and `vesta cookbook check` validates what it loads. Shapes below are what
+`internal/cookbook` reads:
+
+| File | Shape | What it sets |
+| --- | --- | --- |
+| `aliases.json` | `{"<alias>": "<recipe id>"}` | each Alias and the recipe it means, `<card>/<stem>`; the recipe must exist |
+| `weights.lock.json` | `{"<org/repo@rev>": {"files": [{"path", "size", "sha256"}], "sources": [{"type": "torrent", "magnet", "infohash_v1", "infohash_v2", "via"} or {"type": "http", "url"}]}}` | the hashes of every file of a pinned revision and the places other than the hub it can be had from; written by `vesta cookbook lock`, see [Install a recipe](#install-a-recipe) |
+| `dialects.json` | `{"<launch or engine profile id>": "<dialect>"}` | the Dialect each engine is spoken to in, keyed by the recipe's `engine` before the `@` |
+| `default.json` | `{"alias": "<alias>"}` | the Default alias; must be an Alias |
+| `pools.json` | `{"<pool>": [<member>, ...]}` or `{"<pool>": {"members": [...], "reserve": true}}` | each Pool's members in order: an Alias as a string, a Provider's model as `{"plan", "model", "surplus"}` (see [Pools](#pools)) |
+| `plans.json` | `{"<plan>": {"provider", "kind", "models", "harnesses", "quota": {"limit", "days"}, "ceiling": {"limit"}}}` | each Plan (see [Plans](#plans)); no keys |
+| `roles.json` | `{"<harness>": {"<role>": "<pool>"}}` | the Roles claimed per Harness (omp, claude-code, codex), each pointing at a Pool (see [Roles](#roles)) |
+| `pace.json` | `{"margin", "stale_after", "ceiling", "reserve", "reserve_release"}`, all optional | the Pace thresholds (see [Pace](#pace-pacejson)) |
+| `auditions/<role>/<provider>_<model>.json` | `{"role", "candidate", "reference", "n", "win", "tie", "loss", "groups", "median_s", "cost_usd", "unpriced", "stale"}` | written by `vesta audition save`; the saved summary of one Audition (see [Auditions](#auditions)) |
+
+`aliases.json` maps each name to a recipe id (`<card>/<stem>`: the recipe's file under `recipes/` or `drafts/`, or a
+Registry recipe), so an Alias means the same on every Host; a Host serves only the Aliases whose recipe targets one of
+its cards:
+
+```json
+{
+  "inkling": "rtx-5090-32gb/inkling-2-mini.basalt.256k",
+  "qwen": "rtx-3090-24gb/qwen3.8-27b.vllm.150k"
+}
+```
+
+`dialects.json` names, for each engine profile or frozen launch (the `engine` of a recipe up to its `@<pin>`), how that
+engine takes reasoning effort and token limits. A recipe whose launch has no entry fails `vesta cookbook check`, as does
+a dialect Vesta does not have: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi`, `vllm-qwen3`, or `none`
+(the engine takes no effort setting):
+
+```json
+{
+  "basalt-inkling-2-mini-nvfp4-q8-rtx-5090-32gb": "basalt",
+  "llama.cpp-b12977-qwen4": "llamacpp-qwen4",
+  "oculus-0.1.0-oculus-v2.0-multilingual-rtx-3090-24gb": "none"
+}
+```
+
+A container launch may name a `cache` path; Vesta mounts `~/.local/state/vesta/cache/<launch id>` there read-write and
+keeps it across starts. The vLLM launch of `qwen` needs it: a cold start compiles for about 11 minutes, a warm one
+takes about a minute.
+
+### Registry format drift
+
+Vesta renders and pins the Registry's launches in Go, so a change upstream can silently diverge
+([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)). `scripts/registrydrift.sh` clones the Registry's
+HEAD (`REGISTRY=DIR` uses a checkout), loads it, regenerates the `lab.py render` golden for every recipe and fails on a
+load error, a render mismatch, or a top-level key of a launch, recipe or card that Vesta neither reads nor lists in
+`internal/cookbook/testdata/registry-ignored-keys.json`. The `registry-drift` GitHub Actions workflow runs it daily.
+A launch with `resources`, `prepare` or `companion` is refused (`vesta cookbook check` says so, and it does not start):
+Vesta applies none of them.
+
+### Engine profiles
+
+The Cookbook's engine profiles are in `engines/`: the Registry's format, with `defaults` that a recipe's `set`
+overrides. Basalt runs natively, so its profiles are native engine profiles (`kind: host` with `${setting}` in
+`command`), Vesta's own extension; their Drafts cannot be published until the Registry's `lab.py` renders native
+engine profiles. `vesta cookbook render NAME` prints the launch a recipe runs, and `vesta cookbook pin ID` the pin a
+recipe's `engine` names. A profile's cache directory is `~/.local/state/vesta/cache/<profile id>`. A container engine
+profile takes a LoRA adapter when it names `adapter_at`, where the adapter's weights are mounted, and `adapter_args`,
+appended when a recipe has an `adapter` (`{"weights": "org/repo@<revision>", "path": "<file>"}`), with `${adapter}` the
+adapter's path in the container. Both are Vesta's own extensions, as is the recipe's `adapter`; native engine profiles
+and frozen launches take no adapter.
+
+A profile or frozen launch that names an `api_key` makes Vesta start its engine with a key of its own. Without one the
+engine listens on loopback with no key, so any local process, or a web page in the Host's browser, can talk to it
+directly and skip the Clients' keys and the telemetry. Vesta makes a new random key (256 bits, hex) at every start, tells
+the engine to require it the way the profile says, and sends it as `Authorization: Bearer` in the readiness probe and in
+every request the endpoint forwards; the key lives in the process and in 0600 files, never in the control API or on a
+command line. The field is Vesta's own and is not part of a launch's pin:
+
+- `args` are appended to the engine's arguments (a container's `args`, a native profile's `command`); `${key_file}` in
+  them is the path of the key file, a line holding the key: in the run directory for a native engine, and for a
+  container `file_at`, where Vesta mounts the file read-only (an absolute path, required with `${key_file}`).
+- `env` lists the environment variables that get the key: a native engine inherits them, a container gets them from a
+  0600 env file (`docker run --env-file`).
+
+What each engine takes, as the profiles in the Cookbook would name it:
+
+| Engine | Profile `api_key` | Notes |
+|---|---|---|
+| Basalt (native) | `{"args": ["--api-key-file", "${key_file}"]}` | Requires the key on `/v1/*` (first line of the file). Since Basalt 0.5.5. |
+| llama.cpp (container) | `{"args": ["--api-key-file", "${key_file}"], "file_at": "/run/vesta/api.key"}`, or `{"env": ["LLAMA_API_KEY"]}` | The inference routes need the key (`/health` stays open). The image runs as root, so it reads the 0600 file; `env` is the alternative. |
+| vLLM (container) | `{"env": ["VLLM_API_KEY"]}` | `--api-key` takes the key itself, so use the variable. vLLM gates only `/v1`, `/v2`, `/inference` and `/cohere`: `/invocations`, `/score`, `/pooling`, `/classify`, `/tokenize` and `/metrics` stay open. |
+| Strata (native) | `{"env": ["STRATA_API_KEY"]}` | Requires the key on `/v1/*`, on the status endpoints and on every POST. |
+| SGLang | none | `--api-key` takes the key as an argument, which would put it on the command line, so Vesta does not support it yet. |
+| Oculus | none | Unknown: its image has no documentation to read. |

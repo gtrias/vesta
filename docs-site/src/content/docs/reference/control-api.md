@@ -1,0 +1,269 @@
+---
+title: "Control API"
+description: "The JSON API on vesta serve's unix socket that the CLI, the web UI and peer Hosts call, and the inference endpoint's own routes."
+sidebar:
+  order: 2
+---
+
+`vesta serve` exposes three HTTP surfaces on a Host:
+
+| Surface | Where | Who calls it | Auth |
+| --- | --- | --- | --- |
+| **Control API** | unix socket `~/.local/state/vesta/control.sock` | the `vesta` CLI, an agent running as the same user | the socket: mode `0600`, in a `0700` directory; the owner only |
+| **Endpoint** | TCP, port 7700 on every `listen` address | Clients (Harnesses, scripts), peer Hosts | a Client's key |
+| **Web UI** | `/ui/` on the same port | a paired browser | a `web` Client's cookie |
+
+The CLI is a thin client of the control API: [`vesta` commands](/docs/reference/cli/) map one-to-one onto the routes
+below. Prefer the CLI; use the socket for a field no command prints. Everything on this page is the JSON the daemon sends;
+the Go types behind each reply are in `internal/control`.
+
+```sh
+curl -s --unix-socket ~/.local/state/vesta/control.sock 'http://vesta/ps?warnings=1'
+curl -s --unix-socket ~/.local/state/vesta/control.sock -X POST http://vesta/keep \
+  -d '{"unit":"idol-demo.service","for":"4h","note":"demo at 15:00"}'
+```
+
+The host in the URL is ignored; use `http://vesta/`.
+
+## Conventions
+
+- Bodies are one JSON object (an empty body is accepted). A body with a field the route does not know is **refused**
+  with 400, so a typo cannot turn into a route's default (`{"modle": "x"}` to `/down` would stop everything). More than
+  1 MiB is 413.
+- Query parameters are plain strings; a route that takes a window reads days as `7d` or a Go duration such as `12h`.
+- Errors are `{"error": "text"}` with an HTTP status. A refused start adds `"hint"` (see
+  [below](#the-hint-on-a-refused-start)); the text of `error` is the same with or without it.
+- Statuses: `400` a bad request or an ambiguous name, `404` an unknown model, `409` the Host's state conflicts with the
+  request (cards held or kept, no room, not installed), `413` body too large, `500` anything unmapped, `503` the Host
+  lacks the part (no drafts store, no installer) or a card was lost.
+- `POST /up` and `POST /prove` hold the connection for minutes; the server has no write timeout, and cancelling the
+  request cancels the work behind it (a Deployment already loading may carry on).
+- Times are RFC 3339. Lists are always arrays, never `null`.
+
+## Deployments
+
+### `POST /up`
+
+```json
+{"model": "inkling", "force": false, "allow_image": false}
+```
+
+Starts the recipe or alias `model` and replies once it is ready with the Deployment:
+`{name, recipe, alias, state, url, served, pid, since, cause, detail, log}`. `force` skips the RAM and disk check
+(`vesta up --force`); `allow_image` starts a Registry recipe whose image is not in `images.allow` (`vesta up --allow-image`). Refusals are 409 with a hint; an unknown model 404.
+
+### `POST /down`
+
+```json
+{"model": ""}
+```
+
+Stops `model`, or every Deployment when it is empty. Replies `{"ok": true, "stopped": [{name, alias, state}]}`; `stopped`
+is empty when the model was not running.
+
+### `GET /ps`
+
+`GET /ps` replies with the bare **list** of Deployments (what peers and old clients read). `GET /ps?warnings=1` replies
+with what `vesta ps` prints:
+
+```json
+{
+  "deployments": [],
+  "gpu_lost": [],
+  "catalog_error": null,
+  "yielded": [{"unit": "idol-demo.service", "for": "inkling", "at": "…"}],
+  "kept": [{"unit": "idol-demo.service", "at": "…", "until": null, "note": "demo"}]
+}
+```
+
+`gpu_lost` holds the PCI bus ids of cards that fell off the bus. `catalog_error` is
+`{heads, error, at, serving}` when a Cookbook or Registry commit was refused, else `null`.
+
+### `POST /free`
+
+```json
+{"release": false}
+```
+
+Stops everything and holds the cards, or with `release` gives them back. Replies
+`{"held", "stopped": [{name, alias, state}], "already_held", "released"}`.
+
+### `GET /keep` and `POST /keep`
+
+`GET /keep` replies `{"units": [{unit, active, kept}], "released": false}`: the units of `host.json`'s `yield`, whether
+each runs, and its Keep (`{unit, at, until, note}` or `null`).
+
+`POST /keep` takes `{"unit", "for", "note", "release"}`. `unit` is required; `for` is a positive duration (`"4h"`);
+`release: true` ends the Keep. A unit not listed in `yield` is 404, a bad duration 400. The reply is the same document
+as `GET /keep`, with `released` saying whether a Keep ended.
+
+### `GET /fit?model=NAME`
+
+Replies `{recipe, card, fits, vram, ram, disk, source, detail}`: `fits` is `yes`, `no` or `unknown`; `source` is
+`measured`, `registry` or `estimate`; sizes are bytes and `0` is unknown. An unknown model is 404.
+
+## Install and prove
+
+### `POST /install`, `GET /install`, `DELETE /install`
+
+`POST /install` takes `{"model", "force"}` and starts an install; `GET /install?model=NAME` replies with its status;
+`DELETE /install?model=NAME` cancels it. The status is `{recipe, launch, out, phase, error, already, started}`; `phase`
+is `none`, `fetching`, `pulling`, `building`, `preparing`, `done` or `failed`. `GET /install?model=NAME&log=1&offset=N`
+adds `log` (the text from byte `offset`) and `offset` (where to ask next), which is how `vesta install` follows. `409`
+means another install is running, Docker or Nix is missing, the pin does not match or the disk is short.
+
+### `POST /prove`
+
+```json
+{"model": "inkling", "keep_running": false}
+```
+
+Runs the Registry lab's gates against the model on this Host and replies, after minutes, with
+`{recipe, deployment, passed, gates, failed, tps, prefill, served, peak_vram, evidence, path, commit, push_error, note,
+running}`. A failed gate is a 200 with `passed: false`; the CLI turns that into exit 1.
+
+## Reports
+
+### `GET /metrics`
+
+`?since=WINDOW` (default `24h`). One document for "how is this Host doing":
+
+```json
+{
+  "host": "alpaca", "now": "…", "window": "24h",
+  "deployment": null, "sample": null, "claims": [], "held": false, "gpu_lost": [],
+  "aliases": ["inkling"], "speeds": {"<recipe id>": {}}, "plans": [], "catalog_error": null
+}
+```
+
+`deployment` is the Deployment on the card, or `null`; `sample` the latest hardware reading (null when none in the last
+two minutes); `speeds` is keyed by recipe id; `plans` is `GET /plans?fleet=1`'s.
+
+### `GET /plans`
+
+`?fleet=1` computes each Plan from the freshest reading in the Fleet, asking each peer's `GET /plans`. Replies
+`{plans, readings, errors, unreachable}`. A Plan is `{name, provider, kind, quota, ceiling, effect, why}`, where `quota` and
+`ceiling` carry the window's reading, `stale`, `elapsed`, `pace`, `surplus`, `reserved` (quota) or `full` (ceiling).
+
+### `GET /pools`
+
+`?since=WINDOW` (default `30d`), `?fleet=1` for the Fleet. Replies `{window, pools, unreachable}`; each Pool is
+`{name, members, avoidable, advice, reserve, roles, kept, clients, recent}` and each member `{alias, plan, host, recipe,
+cannot_start, vision, ctx, decode_tps, requests, loads, calls, tokens, duration_ms, signals, now, checks, holders}`.
+
+`signals` is what the Harnesses' steps over the window say of the member: `{steps, overrides, cancels, retries,
+errors}`. `kept` has, for each Role in `roles` and in its order, `{harness, role, steps, kept, share}`: of the Role's
+steps over the last 7 days (whatever `since` is), how many Vesta chose and the owner kept (not overridden, cancelled or
+retried), and that over `steps`. Both are summed over the Hosts with `?fleet=1`.
+
+`now` is where a member stands: `ready` (holds its Host's card), `loading`, `idle` (would load when asked), `kept` or
+`dropped` (a Provider member, or one a Strategy drops). `checks` are what each Strategy says of it now, in the order they
+apply: `{strategy, keep, why}` for `Served`, `Fits`, `Plan held`, `Ceiling`, `Quota`, `Pace`, `Surplus` and `Reserve`. A
+member is dropped when one does not keep it. `holders` are the Harnesses that hold a Provider member's Plan. A Provider
+member's checks and a Pool's `roles` are computed from the Plans' states, across the Fleet with `?fleet=1`.
+
+`roles` are the Roles (as `GET /roles` shows them) of the Harnesses that point at the Pool; `clients` are
+`{client, requests, last}` for who asked it over the window, the most active first; `recent` are its newest requests
+(ten at most, newest first, from every Host the report reached), each `{at, host, client, member, recipe, reason,
+why, outcome, status, api}` where `member` is the Pool member it resolved to (the recorded recipe when that left the
+Pool) and `reason` is `ready`, `first` or `context`.
+
+### `GET /roles`
+
+Replies `{roles, warnings, errors, unreachable}`. A Role is `{harness, role, pool, current, member, model, why, change,
+skipped}`. Read-only: it changes no Harness config.
+
+### `GET /models`
+
+`?sort=smartest|fastest|used` (default `smartest`). The Models view: `{sort, hosts, models}`, this Host first, then each
+peer, with speeds, room and install state.
+
+### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
+
+The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, aliases,
+catalog_error}`. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
+lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
+(1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. `GET /stream` is a server-sent-events
+stream (`text/event-stream`, one `id:`/`event:`/`data:` frame per change) that carries the same state in pieces.
+
+## Clients, Hosts and the web UI
+
+| Route | Body or query | Reply |
+| --- | --- | --- |
+| `POST /clients` | `{"name", "harness"}` | `{name, key_path}`; the token is in that file, never in the reply |
+| `DELETE /clients/{name}` | | `{removed, named_in}`: the files still naming its key |
+| `POST /clients/sync` | | the list of findings after writing the Harness configs |
+| `GET /clients/check` | | the list of findings, `{level, harness, message, client, host}` each (the CLI wraps them as `{ok, findings}`) |
+| `POST /ui/pair` | `{"name"}` | `{name, urls, expires}`; not available to the web UI |
+| `GET /hosts` | | `{self, hosts, version}`: this Host and its peers |
+| `POST /hosts` and `/hosts/{name}/…` | the join protocol | used by `vesta host add` and `peer join` over SSH: not for hand use |
+| `DELETE /hosts/{name}` | | removes a peer |
+
+## Drafts and Auditions (web UI routes)
+
+The Models and Roles views use these; the shapes follow the UI and are not a stable contract.
+`GET /profiles` lists the engine profiles a Draft can use; `POST /drafts/preview` renders a Draft without saving;
+`POST /drafts` saves one into the Cookbook (committed and pushed; `201` for a new Draft) and `DELETE /drafts?id=ID` removes
+one. `GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /auditions/verdicts`, `POST /auditions/save` and
+`POST /auditions/import` are the Audition pipeline behind [`vesta audition`](/docs/reference/cli/#vesta-audition).
+
+## Forwarding to another Host
+
+`GET|POST|DELETE /forward/{host}/{route…}` runs a control route on Fleet Host `{host}`: this Host's daemon sends the call
+to that peer's endpoint with its key for it, so the CLI never reads keys. This is `--host NAME`. Only routes a peer may run
+go through (the web UI's routes plus `POST|DELETE /install` and `POST /auditions/import`); anything else is 404, and a
+peer's endpoint does not serve `/forward`, so a call is never forwarded twice. A name that is this Host runs locally.
+
+## The hint on a refused start
+
+A start that is refused carries `hint` next to `error`, so a client can offer the step that fits:
+
+```json
+{
+  "error": "start big: …",
+  "hint": {"kind": "no-room", "model": "big", "reason": "needs 55 GiB RAM, has 31", "next": "…", "force": true}
+}
+```
+
+| `kind` | Cause | The way out |
+| --- | --- | --- |
+| `no-room` | the Host lacks RAM or disk | free some, or force |
+| `card-contested` | the card's free memory is short | stop the holder, or force |
+| `oom` | the engine ran out of GPU memory | stop what shares the card, or force |
+| `image` | a Registry recipe's image is not in `images.allow` | add its repository to `images.allow`, or `allow_image` |
+| `held` | `vesta free` holds the cards | `vesta free --release` |
+| `kept` | the card is kept for `unit` | `vesta keep --release UNIT` |
+| `not-installed` | weights, engine or image missing (`host`, `recipe` say where and what) | `vesta install RECIPE` |
+| `gpu-lost` | a card fell off the bus | reboot the Host |
+| `timeout` | the engine did not report a loaded model in time | read the log; raise `timings.ready_timeout` |
+| `stuck` | the engine would not stop | stop again |
+| `retry` | the Deployment ended (claim, switch, exit, stop) | start again |
+
+`force: true` says a forced start gets past it, `allow_image: true` that a start allowing the image does. `next` writes each command with a `{host}` marker that a client replaces
+with ` --host NAME` for a peer.
+
+## The endpoint
+
+The endpoint on port 7700 speaks the OpenAI and Anthropic wire formats. A Client's key goes in `Authorization: Bearer KEY`
+or `x-api-key: KEY`.
+
+| Route | What |
+| --- | --- |
+| `GET /v1/models`, `GET /v1/models/{id}` | the models this Host serves: its aliases that resolve on its cards, and its Pools |
+| `POST /v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/classify` | OpenAI-style inference |
+| `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style inference |
+| `POST /v1/responses` | the OpenAI Responses API |
+
+A request names a model: an alias, a Pool or a full recipe id. The endpoint starts that model if it is not running,
+forwards the request to the Host that runs it, and translates reasoning effort into the engine's
+[Dialect](/docs/concepts/glossary/#dialect). Every reply carries the request's id in `X-Request-Id` and `Request-Id`; an
+engine's own id is kept as `X-Engine-Request-Id`. A refused start is a 409 with `x-should-retry: false`, so the OpenAI and
+Anthropic SDKs do not retry it.
+
+Peer Hosts use `/v1/vesta/*` with the key `vesta host add` made: `GET /v1/vesta/hello` (who the Host is, its version and
+cards), `GET /v1/vesta/measured` (its measured speeds), `GET /v1/vesta/weights/<org>/<repo>@<revision>/<path>` (the
+verified files of its weights store, served only when `host.json` sets `serve_weights`, to peers' keys, never a Client's;
+the `peers` weights source reads it), `POST /v1/vesta/choose` and `POST /v1/vesta/report` (omp's
+extension; a report names the call's `model`, `outcome` and tokens, the `role` it was made for, the `pool` and `member`
+Vesta chose and, when the owner put another model in their place, `override` as `picked` or `off`) and `/v1/vesta/control/{route}`, which serves the web UI's control routes to another Host. Every control
+route there answers with `X-Vesta-Control` so a 404 from the route is told from an older `vesta` that has none.

@@ -1,0 +1,144 @@
+// Package wire assembles the control plane's HTTP surface — the control API, the web UI and the endpoint mux — from
+// the adapters a Host's serve and the dev server each bring. Deps construction lives here so a dependency is wired
+// once and a builder cannot silently omit one: this Host's room and the Models source are derived from the required
+// adapters, and Build refuses the adapters the routes cannot do without.
+package wire
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/gtrias/vesta/internal/audition"
+	"github.com/gtrias/vesta/internal/clients"
+	"github.com/gtrias/vesta/internal/config"
+	"github.com/gtrias/vesta/internal/control"
+	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/gtrias/vesta/internal/cookbook/draft"
+	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/gtrias/vesta/internal/endpoint"
+	"github.com/gtrias/vesta/internal/fit"
+	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/gtrias/vesta/internal/install"
+	"github.com/gtrias/vesta/internal/pairing"
+	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/gtrias/vesta/internal/prove"
+	"github.com/gtrias/vesta/internal/quota"
+	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/gtrias/vesta/internal/ui"
+)
+
+// Adapters are what serve (real) and the dev server (fake) each bring to Build. The required ones back routes that
+// cannot answer without them; the optional ones follow control.Deps' documented nil behaviour (503, none, no-op).
+type Adapters struct {
+	Host     config.Host
+	Catalog  *cookbook.Live
+	Manager  *deploy.Manager
+	Store    *telemetry.Store
+	Keys     *clients.Keys
+	Fleet    *fleet.Fleet    // peers to forward to; nil means none
+	Pairing  *pairing.Codes  // issues browser pairing codes; nil answers 503
+	Stopping <-chan struct{} // closed on daemon shutdown; nil never closes
+	Version  string
+
+	Drafts       *draft.Store       // nil answers 503
+	Reload       func() error       // loads and swaps the Catalog now; required with Drafts
+	Installer    *install.Installer // nil answers 503
+	Harnesses    *clients.Syncer    // nil answers 503
+	FleetChanged func()             // nil means nothing
+	Sampler      *telemetry.Sampler // per-card GPU lost state in GET /status and the stream; nil means none
+	// Usage reads this Host's quota readings (omp's, quota.ReadOmp); nil means none.
+	Usage func(ctx context.Context) ([]quota.Reading, error)
+	// HarnessRoles reads the models the Roles of this Host's Harnesses use now (roles.Current); nil means none known.
+	HarnessRoles func() (map[string]map[string]string, []error)
+	// Warnings cross-checks the Catalog against omp's data (roles.Warn), for GET /roles; nil means no warnings.
+	Warnings  func(ctx context.Context, cat *cookbook.Catalog, current map[string]map[string]string) []string
+	Auditions *audition.Store // the Auditions routes; nil answers 503
+	Prover    *prove.Prover   // POST /prove; nil answers 503
+}
+
+// Handlers is what Build assembles: the control socket's Deps (control.Serve opens it with them), the public mux, and
+// the Models source a Catalog swap reloads.
+type Handlers struct {
+	Control control.Deps
+	Mux     *http.ServeMux
+	Models  *control.ModelsSource
+}
+
+// Build derives this Host's room and the Models source from the required adapters, wires the control API, the web UI
+// and the endpoint on one mux, and returns the control Deps for the control socket.
+func Build(a Adapters) (Handlers, error) {
+	switch {
+	case a.Catalog == nil:
+		return Handlers{}, fmt.Errorf("wire: a Catalog is required")
+	case a.Manager == nil:
+		return Handlers{}, fmt.Errorf("wire: a Deployment Manager is required")
+	case a.Store == nil:
+		return Handlers{}, fmt.Errorf("wire: a telemetry Store is required")
+	case a.Keys == nil:
+		return Handlers{}, fmt.Errorf("wire: client Keys are required")
+	}
+	room := func() fit.Report { return fit.Rooms(a.Host, fit.Real, a.Catalog.Current(), a.Store) }
+	models := control.NewModelsSource(a.Host.Registry, room)
+	peers := peerapi.New() // one transport and one memory of down peers for the control routes and the endpoint
+	cdeps := control.Deps{
+		Host:     a.Host,
+		Catalog:  a.Catalog,
+		Manager:  a.Manager,
+		Store:    a.Store,
+		Keys:     a.Keys,
+		Fleet:    a.Fleet,
+		Peers:    peers,
+		Version:  a.Version,
+		Pairing:  a.Pairing,
+		Stopping: a.Stopping,
+
+		Harnesses:    a.Harnesses,
+		FleetChanged: a.FleetChanged,
+		Drafts:       a.Drafts,
+		Reload:       a.Reload,
+		Models:       models,
+		Installer:    a.Installer,
+		Sampler:      a.Sampler,
+		Usage:        a.Usage,
+		HarnessRoles: a.HarnessRoles,
+		Warnings:     a.Warnings,
+		Auditions:    a.Auditions,
+		Prover:       a.Prover,
+	}
+	ctl := control.Handler(cdeps)
+	mux := http.NewServeMux()
+	mux.Handle("/ui/", ui.Handler(ui.Deps{
+		Control:  ctl,
+		Keys:     a.Keys,
+		Pairing:  a.Pairing,
+		Stopping: a.Stopping,
+		Host:     a.Host,
+		Fleet:    a.Fleet,
+		Version:  a.Version,
+	}))
+	mux.Handle("/", endpoint.New(endpoint.Deps{
+		Host:    a.Host,
+		Catalog: a.Catalog,
+		Manager: a.Manager,
+		Keys:    a.Keys,
+		Store:   a.Store,
+		Fleet:   a.Fleet,
+		Peers:   peers,
+		Speeds:  a.Store,
+		Room:    room,
+		// localFits reports whether a recipe on this Host's card can start now: Fit's card check, so a Pool never
+		// loads a recipe whose card is contested. Fit errors (not installed, no launch) leave the member in — the
+		// start path refuses with its own named cause.
+		RecipeFit: func(r cookbook.Recipe) bool {
+			v, err := fit.Of(a.Host, fit.Real, a.Catalog.Current(), a.Store, r)
+			return err == nil && v.Card == ""
+		},
+		Control:      ctl,
+		Version:      a.Version,
+		Stopping:     a.Stopping,
+		PlanStates:   control.NewPlanCache(cdeps).States,
+		HarnessRoles: a.HarnessRoles,
+	}).Handler())
+	return Handlers{Control: cdeps, Mux: mux, Models: models}, nil
+}

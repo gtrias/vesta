@@ -1,0 +1,348 @@
+// Package preflight checks what a Host needs before its first Deployment: the cards host.json names, the Registry and
+// store directories, the berth binary and socket, docker and Nix when the recipes of its cards use them, the paths it
+// adopts, and the Registry's lab vesta prove runs. vesta host check prints the findings and vesta serve logs them at start.
+package preflight
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/gtrias/vesta/internal/clients"
+	"github.com/gtrias/vesta/internal/config"
+	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/gtrias/vesta/internal/executor/berth"
+	"github.com/gtrias/vesta/internal/install"
+	"github.com/gtrias/vesta/internal/units"
+	"github.com/gtrias/vesta/internal/weights"
+)
+
+// Levels of a Finding, the same ones the Harness checks of internal/clients report.
+const (
+	OK    = clients.LevelOK
+	Warn  = clients.LevelWarn
+	Error = clients.LevelError
+)
+
+// Finding is the result of one check. Fix says what to do and is empty for an ok.
+type Finding struct {
+	Level   string `json:"level"`
+	Check   string `json:"check"`
+	Message string `json:"message"`
+	Fix     string `json:"fix,omitempty"`
+}
+
+// String is the one line vesta host check prints: "level check: message; fix: ...".
+func (f Finding) String() string {
+	s := fmt.Sprintf("%-5s %s: %s", f.Level, f.Check, f.Message)
+	if f.Fix != "" {
+		s += "; fix: " + f.Fix
+	}
+	return s
+}
+
+// Env is what the checks ask of the machine beyond reading files; tests replace its parts.
+type Env struct {
+	LookPath     func(file string) (string, error)
+	DialSocket   func(path string) error         // nil when something accepts connections at path
+	NixAvailable func(ctx context.Context) error // nil when Nix and its daemon answer
+	DockerInfo   func(ctx context.Context) error // nil when docker reaches a daemon that answers docker info
+	StoreFree    func(h config.Host) uint64      // free bytes at the store, or at its nearest existing parent
+	Writable     func(dir string) error          // nil when dir can be written
+}
+
+// Real is the Env of this machine.
+func Real() Env {
+	return Env{
+		LookPath:     exec.LookPath,
+		DialSocket:   dialSocket,
+		NixAvailable: install.NixRunner{}.Available,
+		DockerInfo:   func(ctx context.Context) error { return install.DockerInfo(ctx, "docker") },
+		StoreFree:    weights.Free,
+		Writable:     writable,
+	}
+}
+
+func dialSocket(path string) error {
+	c, err := net.DialTimeout("unix", path, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	return c.Close()
+}
+
+func writable(dir string) error { return syscall.Access(dir, 2) }
+
+// lowSpace is the free space under which the store gets a warning: one 35B model at 4 bits is about 20 GB, a big one
+// over 100.
+const lowSpace = 50 * units.GiB
+
+// nixWait bounds the whole run: `nix store info` and `docker info` are the checks that can hang, on a daemon that does
+// not answer.
+const nixWait = 30 * time.Second
+
+// Run checks h against its merged Catalog and returns the Findings, ok ones included, in a fixed order: one per check, but one per unknown card and per missing adopted path. cat
+// may be nil when the Catalog did not load: the checks that need it are then left out and the caller reports why.
+func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []Finding {
+	ctx, cancel := context.WithTimeout(ctx, nixWait)
+	defer cancel()
+	var out []Finding
+	if cat != nil {
+		out = append(out, cards(h, cat)...)
+	}
+	out = append(out, registry(h), lab(h, env))
+	out = append(out, berthBin(h, env), berthSocket(h, env))
+	if cat != nil {
+		out = append(out, tools(ctx, h, cat, env)...)
+		out = append(out, images(h, cat))
+	}
+	out = append(out, store(h, env))
+	out = append(out, sources(h, env)...)
+	out = append(out, adopted(h)...)
+	return out
+}
+
+func cards(h config.Host, cat *cookbook.Catalog) []Finding {
+	var out []Finding
+	for _, id := range h.Cards {
+		if _, ok := cat.Cards[id]; !ok {
+			out = append(out, Finding{Error, "cards", fmt.Sprintf("card %q is not in the Catalog", id),
+				fmt.Sprintf("name a card of %s or %s in host.json (the id of a file under their cards/)", h.Registry, h.Cookbook)})
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, Finding{Level: OK, Check: "cards", Message: strings.Join(h.Cards, ", ") + " known to the Catalog"})
+	}
+	return out
+}
+
+func registry(h config.Host) Finding {
+	dir := filepath.Join(h.Registry, "cards")
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return Finding{Error, "registry", fmt.Sprintf("%s has no cards/ directory", h.Registry),
+			"set registry in host.json to the registry/ subdirectory of the local-ai-registry clone, the one holding cards/, engines/ and recipes/"}
+	}
+	return Finding{Level: OK, Check: "registry", Message: h.Registry}
+}
+
+// lab reports what vesta prove needs beyond the Registry's files: the whole local-ai-registry clone, whose lab/lab.py
+// sits beside the registry/ directory, and python3 on the PATH of the daemon, which runs it. Only a warning: a Host
+// serves without proving.
+func lab(h config.Host, env Env) Finding {
+	dir, err := filepath.EvalSymlinks(h.Registry)
+	if err != nil {
+		dir = h.Registry
+	}
+	labPy := filepath.Join(filepath.Dir(dir), "lab", "lab.py")
+	if _, err := os.Stat(labPy); err != nil {
+		return Finding{Warn, "lab", fmt.Sprintf("%s has no lab/lab.py beside it, so vesta prove cannot run", filepath.Dir(dir)),
+			"clone the whole local-ai-registry repository and set registry in host.json to its registry/ subdirectory"}
+	}
+	if _, err := env.LookPath("python3"); err != nil {
+		return Finding{Warn, "lab", "python3 is not on PATH, so vesta prove cannot run " + labPy,
+			"install Python 3, or put its directory on the PATH vesta serve runs with"}
+	}
+	return Finding{Level: OK, Check: "lab", Message: labPy}
+}
+
+func berthBin(h config.Host, env Env) Finding {
+	bin := berth.BinPath(h.Berth)
+	path, err := env.LookPath(bin)
+	if err != nil {
+		return Finding{Error, "berth binary", fmt.Sprintf("cannot run %q: %v", bin, err), berth.BinFix}
+	}
+	return Finding{Level: OK, Check: "berth binary", Message: path}
+}
+
+func berthSocket(h config.Host, env Env) Finding {
+	sock := berth.SocketPath(h.Berth)
+	if err := env.DialSocket(sock); err != nil {
+		fix := "start the Berth service with `systemctl --user start berthd`, or `vesta berth install` if it is not installed"
+		if errors.Is(err, fs.ErrNotExist) && h.Berth.Socket == "" && os.Getenv("BERTH_SOCKET") == "" && os.Getenv("XDG_RUNTIME_DIR") == "" {
+			fix = "set berth.socket in host.json: $XDG_RUNTIME_DIR is empty here, so the default path is " + sock
+		}
+		return Finding{Error, "berth socket", fmt.Sprintf("nothing answers at %s: %v", sock, err), fix}
+	}
+	return Finding{Level: OK, Check: "berth socket", Message: sock + " answers"}
+}
+
+// need counts the recipes that need a tool, split by where the recipe comes from.
+type need struct{ own, registry int }
+
+// level is how bad a missing tool is: an error when one of the Cookbook's own recipes needs it, else a warning.
+func (n need) level() string {
+	if n.own > 0 {
+		return Error
+	}
+	return Warn
+}
+
+// tools reports docker and Nix, which a Host needs when the recipes of its cards run in a container or from a Nix
+// package. One of the Cookbook's own recipes is an error; recipes the Registry brings alone only a warning, as a Host
+// need not serve them.
+func tools(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []Finding {
+	var docker, nix need
+	for _, r := range cat.Recipes {
+		if !slices.Contains(h.Cards, r.Card) {
+			continue
+		}
+		id := r.LaunchID()
+		container, isNix := false, false
+		if p, ok := cat.Profiles[id]; ok {
+			container = p.Kind != "host"
+		} else if l, ok := cat.Launches[id]; ok {
+			container, isNix = l.Kind != "host", l.Nix != nil
+		}
+		for _, c := range []struct {
+			on bool
+			n  *need
+		}{{container, &docker}, {isNix, &nix}} {
+			switch {
+			case !c.on:
+			case r.Source == "registry":
+				c.n.registry++
+			default:
+				c.n.own++
+			}
+		}
+	}
+	var out []Finding
+
+	switch n := docker; {
+	case n.own+n.registry == 0:
+		out = append(out, Finding{Level: OK, Check: "docker", Message: "no container recipes for this Host's cards"})
+	default:
+		if path, err := env.LookPath("docker"); err != nil {
+			out = append(out, Finding{n.level(), "docker", fmt.Sprintf("%d recipes run in a container and docker is not on PATH", n.own+n.registry),
+				"install Docker, or put its directory on the PATH vesta serve runs with"})
+		} else if err := env.DockerInfo(ctx); err != nil {
+			out = append(out, Finding{n.level(), "docker", fmt.Sprintf("%d recipes run in a container and docker is at %s but does not answer: %v",
+				n.own+n.registry, path, err), install.DockerFix})
+		} else {
+			out = append(out, Finding{Level: OK, Check: "docker", Message: path + " answers"})
+		}
+	}
+
+	switch n := nix; {
+	case n.own+n.registry == 0:
+		out = append(out, Finding{Level: OK, Check: "nix", Message: "no Nix launches for this Host's cards"})
+	default:
+		if err := env.NixAvailable(ctx); err != nil {
+			out = append(out, Finding{n.level(), "nix", fmt.Sprintf("%d recipes run Nix launches and Nix does not answer: %v", n.own+n.registry, err), install.NixFix})
+		} else {
+			out = append(out, Finding{Level: OK, Check: "nix", Message: fmt.Sprintf("answers (%d recipes run Nix launches)", n.own+n.registry)})
+		}
+	}
+	return out
+}
+
+// images lists host.json's image allowlist (the default one when it sets none) and warns of the Registry recipes of this
+// Host's cards whose container image it refuses: a start of one is refused until the image is allowed.
+func images(h config.Host, cat *cookbook.Catalog) Finding {
+	allow := h.ImageAllow()
+	msg := "Registry recipes may run images from " + strings.Join(allow, ", ")
+	if len(allow) == 0 {
+		msg = "no image is allowed for Registry recipes"
+	}
+	if h.Images.Allow == nil {
+		msg += " (the default list)"
+	}
+	refused := map[string]bool{}
+	for _, r := range cat.Recipes {
+		if r.Source != "registry" || !slices.Contains(h.Cards, r.Card) {
+			continue
+		}
+		if l, err := cat.Launch(r); err == nil && l.Kind != "host" && l.Image != "" && !config.ImageAllowed(l.Image, allow) {
+			repo, _, _ := strings.Cut(l.ImageRef(), "@")
+			refused[repo] = true
+		}
+	}
+	if len(refused) == 0 {
+		return Finding{Level: OK, Check: "images", Message: msg}
+	}
+	repos := make([]string, 0, len(refused))
+	for r := range refused {
+		repos = append(repos, r)
+	}
+	sort.Strings(repos)
+	return Finding{Warn, "images", fmt.Sprintf("%s; Registry recipes of this Host's cards run images it does not list: %s", msg, strings.Join(repos, ", ")),
+		"add the repositories you trust to images.allow in host.json, or start one recipe with vesta up --allow-image"}
+}
+
+// sources reports the weights sources host.json lists beyond the default: the torrent source needs aria2c, a peers source
+// is of no use without peers sharing. Nothing for a Host that fetches from Hugging Face alone.
+func sources(h config.Host, env Env) []Finding {
+	var out []Finding
+	for _, name := range h.Sources {
+		switch name {
+		case config.SourceTorrent:
+			if path, err := env.LookPath(h.Torrent.Aria2()); err != nil {
+				out = append(out, Finding{Warn, "weights source torrent", h.Torrent.Aria2() + " is not installed, so the torrent source cannot download",
+					"install aria2, or set torrent.aria2c in host.json"})
+			} else {
+				out = append(out, Finding{Level: OK, Check: "weights source torrent", Message: path + ", download only, upload limited to " + h.Torrent.Upload() + "/s"})
+			}
+		case config.SourcePeers:
+			msg := "asks the peers of hosts.json that set serve_weights"
+			if h.ServeWeights {
+				msg += "; this Host serves its own weights to them"
+			}
+			out = append(out, Finding{Level: OK, Check: "weights source peers", Message: msg})
+		}
+	}
+	return out
+}
+
+func store(h config.Host, env Env) Finding {
+	dir := h.Store
+	// vesta creates the store, so a missing one counts through its nearest existing parent.
+	for {
+		_, err := os.Stat(dir)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrNotExist) || dir == filepath.Dir(dir) {
+			return Finding{Error, "store", fmt.Sprintf("%s: %v", h.Store, err), "set store in host.json to a directory vesta can write"}
+		}
+		dir = filepath.Dir(dir)
+	}
+	if err := env.Writable(dir); err != nil {
+		return Finding{Error, "store", fmt.Sprintf("%s is not writable: %v", dir, err),
+			fmt.Sprintf("make %s writable for this user, or set store in host.json to another directory", dir)}
+	}
+	free := env.StoreFree(h)
+	if free < lowSpace {
+		return Finding{Warn, "store", fmt.Sprintf("%s has %s free", h.Store, units.Bytes(free)),
+			"free disk space or set store in host.json to a bigger disk: models take 20 to 140 GiB each"}
+	}
+	return Finding{Level: OK, Check: "store", Message: fmt.Sprintf("%s writable, %s free", h.Store, units.Bytes(free))}
+}
+
+func adopted(h config.Host) []Finding {
+	var out []Finding
+	keys := make([]string, 0, len(h.Adopted))
+	for k := range h.Adopted {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if fi, err := os.Stat(h.Adopted[k]); err != nil || !fi.IsDir() {
+			out = append(out, Finding{Error, "adopted", fmt.Sprintf("%s: %s is not a directory", k, h.Adopted[k]),
+				"mount or restore the directory, or remove the entry from adopted in host.json"})
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, Finding{Level: OK, Check: "adopted", Message: fmt.Sprintf("%d adopted paths exist", len(h.Adopted))})
+	}
+	return out
+}

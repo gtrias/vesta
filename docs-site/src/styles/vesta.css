@@ -1,0 +1,552 @@
+/*
+ * The docs in the landing page's design (site/index.html): Zilla Slab titles, Big Shoulders Display labels, DM Sans
+ * text; ink, persimmon and ivory; ruled sections and the landing's terminal for code. Every colour and font is a token
+ * of the landing (src/styles/landing.css, generated from site/index.html) or a mix of two of them, never a copy.
+ *
+ * Light is the landing's ivory page. Dark is the landing's ink sections (.on-ink): ivory text, persimmon links, the
+ * terminal's ink for code. The header is the landing's persimmon band in both, with ink type.
+ */
+
+:root {
+  --sl-font: var(--body);
+  --sl-font-mono: var(--mono);
+  --sl-text-body: 1.0625rem;
+  --sl-text-body-sm: 0.9375rem;
+  --sl-text-code: 0.875rem;
+  --sl-text-code-sm: 0.875em;
+  --sl-text-h1: clamp(2.5rem, 2rem + 2vw, 3.5rem);
+  --sl-text-h2: 2rem;
+  --sl-text-h3: 1.5rem;
+  --sl-text-h4: 1.25rem;
+  --sl-text-h5: 1.0625rem;
+  --sl-line-height: 1.65;
+  --sl-line-height-headings: 1.1;
+  --sl-nav-height: 4.5rem;
+  --sl-content-width: 47rem;
+  --sl-menu-button-size: 2.75rem;
+}
+@media (min-width: 50em) {
+  :root {
+    --sl-nav-height: 5rem;
+    --sl-text-h1: clamp(2.75rem, 2rem + 2vw, 3.75rem);
+    --sl-text-h2: 2.25rem;
+    --sl-text-h3: 1.625rem;
+    --sl-text-h4: 1.25rem;
+  }
+}
+
+/* Dark: the landing's ink sections. Starlight's dark theme is its default, so :root carries it. */
+:root,
+:root[data-theme="dark"],
+[data-theme="dark"] ::backdrop {
+  --sl-color-white: var(--ivory);
+  --sl-color-gray-1: var(--ivory);
+  --sl-color-gray-2: color-mix(in oklab, var(--ivory) 88%, var(--ink));
+  --sl-color-gray-3: var(--terminal-dim);
+  --sl-color-gray-4: color-mix(in oklab, var(--ivory) 60%, var(--ink));
+  --sl-color-gray-5: var(--ink-line);
+  --sl-color-gray-6: color-mix(in oklab, var(--ink-line) 45%, var(--ink));
+  --sl-color-black: var(--ink);
+  --sl-color-accent-low: color-mix(in oklab, var(--orange) 22%, var(--ink));
+  --sl-color-accent: var(--orange);
+  --sl-color-accent-high: var(--orange);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--orange);
+  --sl-color-text-invert: var(--ink);
+  --sl-color-bg: var(--ink);
+  --sl-color-bg-nav: var(--orange);
+  --sl-color-bg-sidebar: var(--ink);
+  --sl-color-bg-inline-code: var(--terminal);
+  --sl-color-bg-accent: var(--orange);
+  --sl-color-hairline-light: var(--ink-line);
+  --sl-color-hairline: var(--ink-line);
+  --sl-color-hairline-shade: var(--ink-line);
+  --sl-color-backdrop-overlay: color-mix(in oklab, var(--terminal) 75%, transparent);
+  --rule: var(--ivory);
+  --shot-frame: var(--ink-line);
+  --tint: color-mix(in oklab, var(--ink-line) 35%, var(--ink));
+}
+
+/* Light: the landing's ivory page. */
+:root[data-theme="light"],
+[data-theme="light"] ::backdrop {
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: color-mix(in oklab, var(--ink) 90%, var(--ivory));
+  --sl-color-gray-3: color-mix(in oklab, var(--ink) 78%, var(--ivory));
+  --sl-color-gray-4: color-mix(in oklab, var(--ink) 58%, var(--ivory));
+  --sl-color-gray-5: var(--line);
+  --sl-color-gray-6: color-mix(in oklab, var(--line) 45%, var(--ivory));
+  --sl-color-gray-7: var(--white);
+  --sl-color-black: var(--ivory);
+  --sl-color-accent-low: color-mix(in oklab, var(--orange) 16%, var(--ivory));
+  --sl-color-accent: var(--orange);
+  --sl-color-accent-high: var(--ink);
+  --sl-color-text: var(--ink);
+  --sl-color-text-accent: var(--ink);
+  --sl-color-text-invert: var(--ivory);
+  --sl-color-bg: var(--ivory);
+  --sl-color-bg-nav: var(--orange);
+  --sl-color-bg-sidebar: var(--ivory);
+  --sl-color-bg-inline-code: var(--white);
+  --sl-color-bg-accent: var(--ink);
+  --sl-color-hairline-light: var(--line);
+  --sl-color-hairline: var(--line);
+  --sl-color-hairline-shade: var(--line);
+  --sl-color-backdrop-overlay: color-mix(in oklab, var(--ink) 55%, transparent);
+  --rule: var(--ink);
+  --shot-frame: var(--ink);
+  --tint: color-mix(in oklab, var(--line) 45%, var(--ivory));
+}
+
+body {
+  font-weight: 450;
+}
+::selection {
+  background: color-mix(in oklab, var(--orange) 35%, transparent);
+}
+:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+
+/* ── header: the landing's persimmon band ─────────────────── */
+
+.page > .header {
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: var(--ink);
+  --sl-color-gray-3: var(--ink);
+  --sl-color-gray-4: var(--ink);
+  --sl-color-gray-5: var(--ink);
+  --sl-color-text-accent: var(--ink);
+  color: var(--ink);
+  border-bottom: 2px solid var(--ink) !important;
+}
+.page > .header :focus-visible {
+  outline-color: var(--ink);
+}
+site-search button[data-open-modal] {
+  min-height: 44px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+}
+site-search button[data-open-modal]:hover {
+  background: var(--ivory);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+site-search button[data-open-modal] kbd,
+site-search button[data-open-modal] kbd kbd {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 700 0.8125rem/1 var(--body);
+}
+site-search dialog {
+  border-radius: 8px;
+}
+.page > .header starlight-theme-select select,
+.page > .header starlight-theme-select label {
+  color: var(--ink);
+  font-weight: 700;
+}
+.sl-menu-button,
+:root[data-theme="light"] .sl-menu-button {
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--ivory);
+  box-shadow: none;
+}
+.sl-menu-button:has(~ :popover-open) {
+  background: var(--ivory);
+  color: var(--ink);
+}
+/* The mobile "On this page" bar sits on the page, not on the persimmon band. */
+mobile-starlight-toc nav {
+  background-color: var(--sl-color-bg);
+  border-bottom-color: var(--sl-color-hairline);
+}
+mobile-starlight-toc .toggle {
+  border-color: var(--sl-color-hairline);
+  border-radius: 8px;
+}
+
+/* ── sidebar: labels as the landing's eyebrows, the current page as its pressed step ─ */
+
+.sidebar-pane {
+  border-inline-end-width: 1px;
+}
+.sidebar-content .large {
+  font: 800 1.125rem/1.2 var(--label);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sl-color-white);
+}
+.sidebar-content a {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--sl-color-gray-2);
+  border-radius: 4px;
+  padding-block: 0.4em;
+}
+.sidebar-content a:hover {
+  background: var(--tint);
+  color: var(--sl-color-white);
+}
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  font-weight: 700;
+  background: var(--sl-color-text-accent);
+  color: var(--sl-color-text-invert);
+}
+.sidebar-content ul ul li {
+  border-inline-start-color: var(--sl-color-hairline);
+}
+
+/* ── page title and headings: Zilla Slab, sections ruled like the landing's ─ */
+
+h1#_top,
+.sl-markdown-content :is(h1, h2, h3, h4) {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--sl-color-white);
+}
+h1#_top {
+  line-height: 1.05;
+  letter-spacing: -0.012em;
+}
+.sl-markdown-content :is(h5, h6) {
+  font-family: var(--label);
+  font-weight: 800;
+  font-size: 1.125rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid var(--rule);
+}
+.sl-markdown-content > .sl-heading-wrapper.level-h2:first-child {
+  margin-top: 0;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h3 {
+  margin-top: 2.25rem;
+}
+.sl-markdown-content .sl-anchor-link {
+  color: var(--sl-color-accent);
+}
+
+/* ── text ───────────────────────────────────────────────── */
+
+.sl-markdown-content {
+  color: var(--sl-color-text);
+}
+.sl-markdown-content :is(p, li) {
+  max-width: 72ch;
+}
+.sl-markdown-content strong {
+  font-weight: 700;
+  color: var(--sl-color-white);
+}
+/* Links: ink with a persimmon underline on ivory (persimmon text is too faint there), persimmon on ink. */
+.sl-markdown-content a:not(:where(.not-content *)),
+.content-panel a.link {
+  color: var(--sl-color-text-accent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  color: var(--sl-color-text-accent);
+  text-decoration-color: currentColor;
+}
+.sl-markdown-content code:not(:where(.not-content *)) {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 4px;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content a code {
+  border-color: transparent;
+}
+.sl-markdown-content hr {
+  border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content blockquote {
+  border-inline-start: 0;
+  padding: 1rem 1.25rem;
+  background: var(--tint);
+  border-radius: 8px;
+}
+
+/* Tables: a ruled list as on the landing, labels in Big Shoulders. */
+.sl-markdown-content table {
+  font-variant-numeric: tabular-nums;
+  border-top: 2px solid var(--rule);
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.sl-markdown-content :is(th, td) {
+  border-bottom: 1px solid var(--sl-color-hairline);
+  padding: 0.7rem 1rem 0.7rem 0;
+  background: transparent !important;
+}
+.sl-markdown-content th {
+  font: 800 1rem/1.2 var(--label);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sl-color-white);
+  border-bottom-color: var(--rule);
+}
+
+/* Asides: a full outline, no side stripe. */
+.starlight-aside {
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--sl-color-text);
+}
+.starlight-aside__title {
+  font: 800 1.125rem/1.2 var(--label);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sl-color-white);
+}
+.starlight-aside__icon {
+  color: var(--orange);
+}
+
+/* Code: the landing's terminal (the colours are in astro.config.mjs); the label in its weight. */
+.expressive-code .frame {
+  border-radius: 8px;
+}
+.expressive-code .frame .header .title,
+.expressive-code .frame.is-terminal .header {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.expressive-code .frame.is-terminal .header::before {
+  /* The landing's live dot, in place of window buttons. */
+  content: "";
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--orange);
+  opacity: 1;
+  mask: none;
+  -webkit-mask: none;
+}
+
+/* Screenshots: framed like the landing's, each a link to its full-size image. Their width is the one the page gives (half
+   their pixels), never wider than the column. */
+.sl-markdown-content figure img,
+.vesta-shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 2px solid var(--shot-frame);
+  border-radius: 8px;
+  background: var(--white);
+}
+.vesta-shot a {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* ── around the content ─────────────────────────────────── */
+
+starlight-toc h2,
+mobile-starlight-toc .toggle,
+.right-sidebar-panel h2 {
+  font: 800 1.125rem/1.2 var(--label);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sl-color-white);
+}
+starlight-toc a {
+  color: var(--sl-color-gray-3);
+  font-size: 0.875rem;
+}
+starlight-toc a:hover {
+  color: var(--sl-color-white);
+}
+starlight-toc a[aria-current="true"],
+starlight-toc a[aria-current="true"]:hover {
+  color: var(--sl-color-white);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.pagination-links a {
+  border: 2px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--sl-color-white);
+}
+.pagination-links a:hover {
+  background: var(--tint);
+  border-color: var(--rule);
+}
+.pagination-links .link-title {
+  font: 700 1.25rem/1.2 var(--display);
+  color: var(--sl-color-white);
+}
+
+/* Buttons: the landing's call to action, ink on ivory and on persimmon, ivory on ink. */
+.sl-link-button {
+  min-height: 52px;
+  align-items: center;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.sl-link-button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--white);
+}
+.sl-link-button.primary:hover {
+  background: color-mix(in oklab, var(--ink) 85%, var(--ivory));
+  color: var(--white);
+}
+.sl-link-button.secondary,
+.sl-link-button.minimal {
+  border: 1.5px solid currentColor;
+  color: var(--sl-color-white);
+}
+.sl-link-button.minimal {
+  border-color: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* ── the home page (index.mdx): the landing's hero, then the map of the docs ─ */
+
+.hero {
+  --sl-color-white: var(--ink);
+  --sl-color-gray-2: var(--ink);
+  position: relative;
+  color: var(--ink);
+  background: var(--orange);
+  /* Full width under the header, without making the page scroll sideways. */
+  box-shadow: 0 0 0 100vmax var(--orange);
+  clip-path: inset(-100vmax -100vmax 0);
+  padding-bottom: 3rem;
+}
+.hero h1 {
+  font: 700 clamp(2.75rem, 1.5rem + 4.5vw, 5.5rem) / 1.03 var(--display);
+  letter-spacing: -0.012em;
+  color: var(--ink);
+}
+.hero h1 em {
+  font-style: italic;
+}
+.hero .tagline {
+  font-size: clamp(1.1875rem, 1rem + 0.8vw, 1.5rem);
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ink);
+}
+.hero > img {
+  mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 7%, black 93%, transparent 100%);
+  mask-composite: intersect;
+}
+.hero .sl-link-button.minimal {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+}
+.hero .sl-link-button:focus-visible {
+  outline-color: var(--ink);
+}
+
+.kicker,
+.eyebrow {
+  font: 800 1.25rem/1.2 var(--label);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kicker::before {
+  content: "";
+  width: 30px;
+  height: 2px;
+  background: currentColor;
+}
+.sl-markdown-content .eyebrow {
+  color: var(--sl-color-accent);
+  margin-top: 3rem;
+}
+
+.doc-map {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  border-top: 2px solid var(--rule);
+}
+.sl-markdown-content .doc-map > li {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 0.5rem 2rem;
+  max-width: none;
+  margin: 0;
+  padding: 1.75rem 0;
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+.doc-map .num {
+  font: 800 clamp(2.5rem, 2rem + 1.5vw, 3.5rem) / 1 var(--label);
+  letter-spacing: 0.02em;
+  color: var(--sl-color-accent);
+}
+.sl-markdown-content .doc-map h2 {
+  margin: 0;
+  font: 700 clamp(1.5rem, 1.25rem + 1vw, 2rem) / 1.1 var(--display);
+  border: 0;
+  padding: 0;
+}
+.sl-markdown-content .doc-map p {
+  margin-top: 0.5rem;
+  font-size: 1.0625rem;
+}
+.vesta-shot {
+  margin-top: 3rem;
+}
+@media (max-width: 37.5rem) {
+  .sl-markdown-content .doc-map > li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.5rem 0;
+  }
+  .doc-map .num {
+    font-size: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}

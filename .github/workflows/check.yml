@@ -1,0 +1,77 @@
+name: check
+
+# The gate (scripts/check.sh: gofmt, vet, staticcheck, tests, race runs, node suites) and the browser gate
+# (scripts/uicheck.sh: the dev server over fake engines, driven in Chromium). Nothing here touches a GPU or a real Host.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: scripts/check.sh
+
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # uicheck.sh looks for playwright-core under ~/.cache/vesta-uicheck and Chromium under ~/.cache/ms-playwright.
+      - name: Install playwright-core and Chromium
+        run: |
+          mkdir -p ~/.cache/vesta-uicheck
+          cd ~/.cache/vesta-uicheck
+          npm init -y >/dev/null
+          npm install --silent playwright-core
+          npx playwright-core install --with-deps chromium
+      # The UI uses system fonts, and check.mjs measures layout (the requests table must fit at 1280 px). Ubuntu's
+      # default sans and monospace (DejaVu) are about 10 % wider than the FreeSans and FreeMono the check was written
+      # against, which makes the table scroll; pin those two so the measurement does not depend on the runner image.
+      - name: Use FreeSans and FreeMono as the default fonts
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-freefont-ttf
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="same"><family>sans-serif</family><prefer><family>FreeSans</family></prefer></alias>
+            <alias binding="same"><family>system-ui</family><prefer><family>FreeSans</family></prefer></alias>
+            <alias binding="same"><family>monospace</family><prefer><family>FreeMono</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-match sans-serif; fc-match system-ui; fc-match monospace
+      - run: scripts/uicheck.sh
+      - name: Keep the screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesta-ui
+          path: /tmp/vesta-ui
+          if-no-files-found: ignore

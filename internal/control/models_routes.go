@@ -1,0 +1,117 @@
+package control
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/gtrias/vesta/internal/discover"
+	"github.com/gtrias/vesta/internal/fit"
+	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/gtrias/vesta/internal/telemetry"
+)
+
+// ModelsSource holds what GET /models reads besides the Catalog, the Store and the Manager: the peers' measured
+// speeds and room, the Registry clone's download counts, and this Host's room.
+type ModelsSource struct {
+	peers       *discover.PeerSpeeds
+	registryDir string
+	room        func() fit.Report
+
+	mu        sync.Mutex
+	downloads map[string]int // nil until first read, and after ReloadDownloads
+}
+
+// NewModelsSource reads download counts from the clone holding registryDir ("" means none), and this Host's room
+// verdicts from room (see fit.Rooms; nil judges none).
+func NewModelsSource(registryDir string, room func() fit.Report) *ModelsSource {
+	return &ModelsSource{peers: discover.NewPeerSpeeds(), registryDir: registryDir, room: room}
+}
+
+// ReloadDownloads drops the download counts, so the next GET /models reads them again. Call it when the Catalog is
+// swapped.
+func (m *ModelsSource) ReloadDownloads() {
+	m.mu.Lock()
+	m.downloads = nil
+	m.mu.Unlock()
+}
+
+func (m *ModelsSource) downloadCounts() map[string]int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.downloads == nil {
+		m.downloads = map[string]int{}
+		if m.registryDir != "" {
+			m.downloads = discover.LoadDownloads(m.registryDir)
+		}
+	}
+	return m.downloads
+}
+
+// ModelsReply is the GET /models body.
+type ModelsReply struct {
+	Sort   string           `json:"sort"`
+	Hosts  []discover.Host  `json:"hosts"`
+	Models []discover.Model `json:"models"`
+}
+
+// modelsRoutes registers GET /models?sort=smartest|fastest|used: the Fleet's runnable models for the Models view.
+func modelsRoutes(mux *http.ServeMux, d Deps) {
+	mux.HandleFunc("GET /models", func(w http.ResponseWriter, r *http.Request) {
+		if d.Models == nil {
+			writeError(w, http.StatusServiceUnavailable, errors.New("this Host does not serve the Models view"))
+			return
+		}
+		reply, err := Models(r.Context(), d, r.URL.Query().Get("sort"))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		httpjson.Write(w, http.StatusOK, reply)
+	})
+}
+
+// Models builds the Models view: this Host first, then each peer; this Host's speeds from its Store, the peers' from
+// their /v1/vesta/measured.
+func Models(ctx context.Context, d Deps, sort string) (ModelsReply, error) {
+	switch sort {
+	case "smartest", "fastest", "used":
+	default:
+		sort = "smartest"
+	}
+	in := discover.Inputs{
+		Catalog:   d.Catalog.Current(),
+		Hosts:     []discover.Host{{Name: d.Host.Name, Cards: d.Host.Cards, Local: true, Status: "ok"}},
+		Speeds:    map[string]map[string]telemetry.Speed{},
+		States:    map[string]string{},
+		Downloads: d.Models.downloadCounts(),
+		Room:      map[string]map[string]string{},
+		Installed: map[string]map[string]bool{},
+	}
+	if d.Models.room != nil {
+		rep := d.Models.room()
+		in.Room[d.Host.Name], in.Installed[d.Host.Name] = rep.Why, rep.Installed
+	}
+	if d.Store != nil {
+		local, err := d.Store.RecipeSpeeds(d.Host.Name, time.Now().Add(-peerapi.MeasuredWindow))
+		if err != nil {
+			return ModelsReply{}, err
+		}
+		in.Speeds[d.Host.Name] = local
+	}
+	for recipe, st := range latestRuns(d.Manager.List()) {
+		in.States[recipe] = string(st.State)
+	}
+	if d.Fleet != nil {
+		peers := d.Fleet.Peers()
+		speeds, room, installed, status := d.Models.peers.Get(ctx, peers, d.Fleet.Token)
+		for _, p := range peers {
+			in.Hosts = append(in.Hosts, discover.Host{Name: p.Name, Cards: p.Cards, UI: p.URL + "/ui/", Status: status[p.Name]})
+			in.Speeds[p.Name], in.Room[p.Name], in.Installed[p.Name] = speeds[p.Name], room[p.Name], installed[p.Name]
+		}
+	}
+	return ModelsReply{Sort: sort, Hosts: in.Hosts, Models: discover.Models(in, sort)}, nil
+}

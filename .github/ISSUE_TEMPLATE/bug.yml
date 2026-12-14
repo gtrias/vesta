@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as the README or `vesta --help` says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems do not go here: use the Security tab ("Report a vulnerability"), see SECURITY.md.
+        Do not paste API keys, Fleet tokens or a `host.json` that holds them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, or what you clicked in the web UI.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The failing command's output, plus `vesta host check` and `vesta ps`. Logs of `vesta.service` if the daemon is involved.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: vesta version
+      description: Output of `vesta version`, or the commit you built.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Distro and kernel, NVIDIA driver, cards, Berth and Docker versions, the engine and recipe involved, and whether it runs as a Fleet.

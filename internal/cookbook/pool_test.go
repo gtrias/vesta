@@ -1,0 +1,89 @@
+package cookbook
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// poolCatalog has chat aliases a (card x) and b (card y), a classifier c (card x), a subscription Plan max paying
+// for opus, a Coding Plan zai paying for glm, and the Pools of pools.json.
+func poolCatalog(t *testing.T, pools string) *Catalog {
+	t.Helper()
+	c := &Catalog{
+		Recipes: []Recipe{
+			{ID: "x/a.chat", Card: "x", Engine: "chat@0123456789ab"},
+			{ID: "y/b.chat", Card: "y", Engine: "chat@0123456789ab"},
+			{ID: "x/c.cls", Card: "x", Engine: "cls@0123456789ab"},
+		},
+		Launches: map[string]Launch{"chat": {ID: "chat"}, "cls": {ID: "cls"}},
+		Dialects: map[string]string{"chat": "basalt", "cls": "none"},
+		Aliases:  map[string]string{"a": "x/a.chat", "b": "y/b.chat", "c": "x/c.cls"},
+		Plans: map[string]Plan{
+			"max": {Provider: "anthropic", Kind: PlanSubscription, Models: []string{"opus"}},
+			"zai": {Provider: "zai", Kind: PlanCodingPlan, Models: []string{"glm"}},
+		},
+	}
+	if err := json.Unmarshal([]byte(pools), &c.Pools); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestCheckPools(t *testing.T) {
+	for name, c := range map[string]struct {
+		pools string // pools.json
+		want  string // "" for no error
+	}{
+		"fine":            {`{"auto": ["a", "b"]}`, ""},
+		"alias name":      {`{"a": ["b"]}`, `pool "a" (vesta/pools.json) is also an alias`},
+		"recipe name":     {`{"a.chat": ["b"]}`, "is also the name of recipe x/a.chat"},
+		"empty":           {`{"auto": []}`, "has no members"},
+		"twice":           {`{"auto": ["a", "a"]}`, `lists "a" twice`},
+		"not an alias":    {`{"auto": ["a", "zz"]}`, `member "zz" is not an alias`},
+		"mixed":           {`{"auto": ["a", "c"]}`, "mixes chat models (a) with others (c)"},
+		"classifiers too": {`{"cls": ["c"]}`, ""},
+		"provider member": {`{"plan": [{"plan": "max", "model": "opus", "surplus": true}, "a"]}`, ""},
+		"reserve":         {`{"plan": {"members": [{"plan": "max", "model": "opus"}], "reserve": true}}`, ""},
+		"no model":        {`{"plan": [{"plan": "max"}]}`, `member "max:" needs a plan and a model`},
+		"unknown plan": {`{"plan": [{"plan": "pro", "model": "opus"}]}`,
+			`names plan "pro", which vesta/plans.json does not declare`},
+		"unpaid model": {`{"plan": [{"plan": "max", "model": "sonnet"}]}`, `names model "sonnet", which plan "max" does not pay for`},
+		"keyed plan":   {`{"plan": [{"plan": "zai", "model": "glm"}]}`, "a coding-plan: Vesta serves no keyed Plan yet"},
+		"provider twice": {`{"plan": [{"plan": "max", "model": "opus"}, {"plan": "max", "model": "opus", "surplus": true}]}`,
+			`lists "max:opus" twice`},
+	} {
+		errs := poolCatalog(t, c.pools).checkPools(map[string]Recipe{
+			"x/a.chat": {ID: "x/a.chat", Engine: "chat@0123456789ab"},
+			"y/b.chat": {ID: "y/b.chat", Engine: "chat@0123456789ab"},
+			"x/c.cls":  {ID: "x/c.cls", Engine: "cls@0123456789ab"},
+		})
+		switch {
+		case c.want == "" && len(errs) > 0:
+			t.Errorf("%s: %v", name, errs)
+		case c.want != "" && (len(errs) != 1 || !strings.Contains(errs[0].Error(), c.want)):
+			t.Errorf("%s: errors %v, want one with %q", name, errs, c.want)
+		}
+	}
+}
+
+func TestPoolJSON(t *testing.T) {
+	const in = `{"auto":["a","b"],"plan":{"members":[{"plan":"max","model":"opus","surplus":true},"a"],"reserve":true}}`
+	var pools map[string]Pool
+	if err := json.Unmarshal([]byte(in), &pools); err != nil {
+		t.Fatal(err)
+	}
+	if got := pools["plan"]; !got.Reserve || len(got.Members) != 2 || got.Members[0].Plan != "max" ||
+		!got.Members[0].Surplus || got.Members[1].Alias != "a" || len(got.Aliases()) != 1 {
+		t.Fatalf("plan = %+v", got)
+	}
+	if out, err := json.Marshal(pools); err != nil || string(out) != in {
+		t.Fatalf("marshal = %s, %v; want %s", out, err, in)
+	}
+	for _, bad := range []string{`{"p": [{"plan": "max", "model": "opus", "surpluss": true}]}`,
+		`{"p": {"members": ["a"], "reserved": true}}`} {
+		if err := json.Unmarshal([]byte(bad), &pools); err == nil {
+			t.Errorf("%s: no error for a misspelt key", bad)
+		}
+	}
+}

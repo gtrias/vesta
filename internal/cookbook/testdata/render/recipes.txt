@@ -1,0 +1,15 @@
+recipes/nvidia/dgx-spark-gb10-128gb/diffusiongemma-26b-a4b-it-awq-int4.vllm.256k.json
+recipes/nvidia/gtx-1650-super-4gb/lfm2.5-2.6b.vllm.8k.json
+recipes/nvidia/rtx-5070-ti-16gb/qwen3.5-9b.vllm.64k.json
+recipes/nvidia/rtx-pro-6000-blackwell-96gb/qwen3.6-35b-a3b.vllm.256k.json
+recipes/nvidia/rtx-2000-ada-16gb/gemma-4-26b-a4b.tabbyapi.32k.json
+recipes/nvidia/rtx-2000-ada-16gb/qwen3.5-9b.tabbyapi.128k.json
+recipes/nvidia/rtx-pro-6000-blackwell-96gb/qwen3.8-27b.tabbyapi.256k.json
+recipes/nvidia/rtx-5090-32gb/gemma-4-26b-a4b.tabbyapi.128k.json
+recipes/nvidia/rtx-3060-ti-8gb/qwen3.8-flash-next.sglang.64k.json
+recipes/nvidia/rtx-3090-24gb/qwen3.8-flash-next.sglang.256k.json
+recipes/nvidia/rtx-3090-ti-24gb/qwen3.5-9b.sglang.256k.json
+recipes/nvidia/rtx-4090-24gb/qwen3.8-27b.sglang.160k.json
+recipes/nvidia/rtx-4070-12gb/qwen3.8-flash-next.sglang.128k.json
+recipes/nvidia/rtx-5060-ti-8gb/qwen3.8-flash-next.sglang.128k.json
+recipes/nvidia/rtx-6000-ada-48gb/qwen3.8-27b.sglang.96k.json

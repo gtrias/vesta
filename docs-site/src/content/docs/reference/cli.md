@@ -1,0 +1,452 @@
+---
+title: "CLI reference"
+description: "Every vesta command, its flags, what it prints, its --json shape and its exit status."
+sidebar:
+  order: 1
+---
+
+`vesta` is one Go binary. `vesta serve` is the daemon; every other command is a client of it, except where a command
+says it runs without the daemon. `vesta help` lists the commands, `vesta help COMMAND` (or `COMMAND --help`) prints a
+command's usage and each flag with its unit and default.
+
+This page is checked against the commands the binary registers: a command or flag missing here fails
+`go test ./cmd/vesta`.
+
+## Global behaviour
+
+### `--json`
+
+`--json` can stand anywhere on the command line and prints one JSON document instead of text. Times are cut to the
+whole second. A command that does not honor it exits 2: `serve`, `berth`, `migrate`, `peer` and `audition run`.
+
+### `--host NAME`
+
+`--host NAME` (or `--host=NAME`) can stand anywhere and runs the command on that Fleet Host: this Host's daemon sends the
+call to NAME's endpoint with its key for NAME, so nothing needs ssh. It works for `up`, `down`, `ps`, `fit`, `free`,
+`keep`, `install` and `metrics`; every other command exits 2. A Host that does not answer, runs an older `vesta` or
+refuses the key is named in the error. `up` and `install` keep waiting and following through it. `models` is Fleet-wide
+already: `vesta models vicuna` lists one Host's rows.
+
+With `--host`, the commands an error tells you to run carry it too (`vesta install --host vicuna X`).
+
+### Exit status
+
+| Status | Meaning |
+| --- | --- |
+| `0` | success, including `vesta fit` answering `fits: no` |
+| `1` | the command ran and failed; a check command found errors (`host check`, `cookbook check`, `clients check`); `prove` failed a gate |
+| `2` | a mistake on the command line: the reason, then the usage and flags of that command only, on stderr |
+
+Errors go to stderr: the reason first, then the next step as a command to run. A command that needs the daemon and
+finds none says `vesta serve is not running (no …/control.sock)`. A daemon older than the CLI says which route it lacks:
+restart it.
+
+### Names a command takes
+
+`up`, `fit`, `install`, `prove`, `publish` and `cookbook render` take an **alias** (`inkling`) or a full **recipe id**
+(`rtx-5090-32gb/inkling-2-mini.basalt.256k`); the ALIASES and RECIPE columns of `vesta models` list them. A name nothing
+matches gets a "did you mean" with at most three of this Host's names, and a recipe on a card this Host lacks names the
+Hosts that have it.
+
+### Check commands
+
+`host check`, `cookbook check` and `clients check` print one line per finding, `ok|warn|error CHECK: message`, and end
+with `N ok, N warn, N error`. They exit 1 on any error. With `--json` they print `{ok, findings}` and every finding has
+`level` and `message`, plus `check` and, when set, `fix` (`host check`, `cookbook check`) or `harness`, `client` and `host`
+(`clients check`).
+
+## Run models
+
+These commands call the daemon on the local control socket.
+
+### `vesta up`
+
+```
+vesta up [--force] [--allow-image] MODEL
+```
+
+Starts a recipe or alias on this Host and waits until it is ready: the Host stops what holds the card to make room,
+loads the engine and answers once the model is loaded (up to `timings.ready_timeout`, 15 minutes by default).
+
+| Flag | What it does |
+| --- | --- |
+| `--force` | start even when this Host lacks the RAM or disk the launch needs (`needs` too cautious: swap, a smaller context) |
+| `--allow-image` | start a Registry recipe whose container image is not in `images.allow` of `host.json`, this once |
+
+On a terminal it redraws one line every two seconds: the state, the time waited, the Deployment it stops to make room, the
+claim holding the cards. Ctrl-C stops waiting, not the load, and says so. Success prints
+`ready NAME at URL (served as SERVED)`; `--json` prints the Deployment (see [`vesta ps`](#vesta-ps)). A failed start
+prints the engine's own line, its log path and the next step for the cause; the kinds are in the
+[control API](/docs/reference/control-api/#the-hint-on-a-refused-start).
+
+### `vesta down`
+
+```
+vesta down [MODEL]
+```
+
+Stops MODEL, or every Deployment with no argument, and says which it stopped and in what state, or that MODEL was not
+running. `--json` prints `{ok, stopped: [{name, alias, state}]}`.
+
+### `vesta ps`
+
+```
+vesta ps
+```
+
+Lists the Deployments: `NAME STATE ALIAS URL PID CAUSE SERVED`. Under a failed one, `detail:` gives the engine's line
+and its log file. After the table come the Host-level facts: a refused Cookbook commit, cards that fell off the bus
+(`gpu-lost`), units stopped for a model (`yielded`) and the Keeps in force.
+
+`--json` prints the **list of Deployments only** (`name`, `recipe`, `alias`, `state`, `url`, `served`, `pid`, `since`,
+`cause`, `detail`, `log`). `state` is `starting`, `ready`, `drained`, `stopped` or `failed`. The Host-level facts are not
+in it; `vesta metrics --json` carries most of them.
+
+### `vesta free`
+
+```
+vesta free [--release]
+```
+
+Stops every Deployment and holds the cards: until `--release`, every start (a client's request included) is refused with
+a 409. It says what it stopped, and that clients get 409 until released. The hold survives a restart of `vesta serve`.
+
+| Flag | What it does |
+| --- | --- |
+| `--release` | return the cards to Vesta; says so when nothing was held |
+
+`--json` prints `{held, stopped, already_held, released}`. The web UI's "Free the GPU" is the same call.
+
+### `vesta keep`
+
+```
+vesta keep [--for DURATION] [--note TEXT] UNIT
+vesta keep --release UNIT...
+vesta keep
+```
+
+Keeps the card for a systemd user unit that `host.json`'s `yield` lists: Vesta neither stops that unit nor starts a
+model, and a start is refused with a 409 naming the unit. A Deployment already serving keeps serving. With no argument it
+lists the `yield` units, whether each runs and its Keep. A Keep survives a restart of `vesta serve`.
+
+| Flag | What it does |
+| --- | --- |
+| `--for DURATION` | end the Keep by itself after this long (`4h`, `90m`); without it, until released |
+| `--note TEXT` | one line for whoever is refused, in the error and the web UI |
+| `--release` | end the Keep of each UNIT (several allowed); takes no `--for` or `--note` |
+
+Keeping takes exactly one UNIT. `--json` prints `{units: [{unit, active, kept: {unit, at, until, note}}], released}`; after
+`--release` with several units it prints the last unit's reply only.
+
+### `vesta fit`
+
+```
+vesta fit MODEL
+```
+
+Whether MODEL fits this Host, from measured data: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
+needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail.
+`--json` prints `{recipe, card, fits, vram, ram, disk, source, detail}` with sizes in bytes (0 is unknown). It applies the
+same checks as every start and exits 0 whatever it answers.
+
+### `vesta install`
+
+```
+vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
+```
+
+Makes a recipe ready to start on this Host and follows the install's log: weights fetched into the store, a container
+image pulled, a Nix engine built and prepared. Until it has run, the recipe does not start. A Host installs one launch at
+a time.
+
+| Flag | What it does |
+| --- | --- |
+| `--force` | install again what is installed |
+| `--cancel` | stop the install that is running (not with `--force`) |
+| `--source NAME` | fetch the weights from that source alone: `hf`, `http`, `peers` or `torrent` (default: the order in `host.json`'s `sources`, the hub first); a source other than the hub needs the revision in the Cookbook's weights lock, see [`vesta cookbook lock`](#vesta-cookbook) |
+
+Ctrl-C stops following, not the install. An installed recipe says so and tells you the `--force` command. With `--json`
+the log is not printed; the command prints the final status `{recipe, launch, out, phase, error, already, started}`
+(`phase` is `fetching`, `pulling`, `building`, `preparing`, `done`, `failed` or `none`). See
+[Install a recipe](/docs/guides/run-models/#install-a-recipe).
+
+### `vesta models`
+
+```
+vesta models [--here] [PATTERN]
+```
+
+The recipes of the Fleet, one row per Host: ALIASES, RECIPE, CARD, HOST, whether it is installed and whether it runs.
+
+| Flag | What it does |
+| --- | --- |
+| `--here` | list only the recipes of this Host |
+
+PATTERN keeps the rows whose alias, recipe, card or Host contains it. It takes no `--host`. `--json` prints rows
+`{aliases, recipe, card, host, installed, running, note}` with `installed` `yes`, `no` or `unknown`.
+
+## Observe
+
+### `vesta metrics`
+
+```
+vesta metrics [--since 24h]
+```
+
+The Host's state in one document: the Deployment running on the card, the latest hardware sample (VRAM, load, power,
+temperature, RAM), cards that fell off the bus, claims and the free-hold, the aliases the Cookbook serves, the measured
+speed of every recipe over the window and each Plan's state. Use it for "how is the Host doing" questions instead of
+scraping several routes.
+
+| Flag | What it does |
+| --- | --- |
+| `--since WINDOW` | speeds over the last WINDOW: days as `7d` or a duration as `12h` (default `24h`) |
+
+`--json` prints the document of [`GET /metrics`](/docs/reference/control-api/#get-metrics). It reads another Host's with
+`--host NAME`.
+
+### `vesta plans`
+
+```
+vesta plans
+```
+
+Each Plan's quota window (used, share of the window passed, Pace in points, the reset, which Host read it and when), its
+ceiling, and what that does to its models; then the Hosts whose readings could not be read and the peers that did not
+answer. Read-only. `--json` prints the reply of `GET /plans?fleet=1`. See
+[Plans](/docs/guides/plans-roles-auditions/#plans).
+
+### `vesta pools`
+
+```
+vesta pools [--since 30d]
+```
+
+Each Pool across the Fleet over the window: its members in order with the Host that serves each, their speed, how many of
+the Pool's requests each answered and why, loads, per member the steps Harnesses made on it with their overrides,
+cancels, retries and errors, per Role the share of its last 7 days' steps that Vesta chose and the owner kept, the
+switches the Pool would have avoided per client, advice, and the peers it could not reach.
+
+| Flag | What it does |
+| --- | --- |
+| `--since WINDOW` | report the last WINDOW: days as `7d` or a duration as `12h` (default `30d`) |
+
+`--json` prints the reply of `GET /pools?fleet=1`. See [Pools](/docs/guides/pools/).
+
+### `vesta roles`
+
+```
+vesta roles
+```
+
+Per Harness on this Host, each Role the Cookbook claims: the model it uses now, the one its Pool recommends, the members
+dropped on the way and why; then warnings (what omp on this Host cannot resolve or has no approval for). It changes no
+Harness config. `--json` prints `{roles, warnings, errors, unreachable}`.
+
+## Fleet, Clients and the web UI
+
+### `vesta host`
+
+```
+vesta host add SSH-TARGET [--remote-vesta PATH]
+vesta host rm NAME [--remote-vesta PATH]
+vesta host ls
+vesta host check
+```
+
+| Subcommand | What it does |
+| --- | --- |
+| `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
+| `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
+| `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta) |
+| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs, the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set and whether aria2c is there |
+
+`--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
+keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
+`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as}`. `vesta serve` runs the same checks as `host check` at
+start and logs the warnings and errors; it starts anyway. See [Join a Fleet](/docs/guides/join-a-fleet/).
+
+### `vesta clients`
+
+```
+vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other
+vesta clients rm NAME
+vesta clients sync
+vesta clients check
+vesta clients rename-roles
+```
+
+| Subcommand | What it does |
+| --- | --- |
+| `add NAME --harness H` | registers a Client and its key, written to `~/.config/vesta/keys/NAME.key`; prints the token once (and `--json` has it as `token`). `other` gets a key only. `web` Clients are made by `ui pair`, `peer` ones by `host add`; `add` refuses both |
+| `rm NAME` | removes the Client; its key stops working at once. Harness files that still name its key are listed (`named_in`); they are not rewritten |
+| `sync` | writes each Harness's config (omp, Claude Code, OpenCode, Pi, Codex, Hermes); removes what was written under the old name, llamOS |
+| `check` | reports where the configs differ and whether the default alias and each Harness's Vesta model is served; findings are grouped by Client |
+| `rename-roles` | rewrites the model references in this user's omp `config.yml` that name the old `llamos` provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy; runs without the daemon; `--json` prints `{renamed}` |
+
+`add` flags: `--harness HARNESS` (required). See [Connect a Harness](/docs/start/connect-a-harness/).
+
+### `vesta ui pair`
+
+```
+vesta ui pair NAME
+```
+
+Prints a pairing URL (one per reachable listen address) and a QR code for a browser. Open the URL within 10 minutes; the
+code works once. The device then holds a `web` Client cookie, valid for a year. Pairing the same name replaces its
+cookie; `vesta clients rm NAME` revokes it within about 2 seconds. `--json` prints `{name, urls, expires}`. See
+[Web UI](/docs/guides/web-ui/).
+
+### `vesta peer`
+
+```
+vesta peer join | peer leave --name NAME
+```
+
+The other half of `host add` and `host rm`, run on the peer over SSH. Not for use by hand; it refuses `--json`.
+
+## Cookbook, proofs and Auditions
+
+### `vesta cookbook`
+
+```
+vesta cookbook init [DIR]
+vesta cookbook check
+vesta cookbook render NAME
+vesta cookbook pin ID
+vesta cookbook lock [--all|MODEL]
+```
+
+These run without the daemon; all but `init` work on the Cookbook and Registry named in `host.json`.
+
+| Subcommand | What it does |
+| --- | --- |
+| `init [DIR]` | creates your own Cookbook in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). It sets `cookbook` in `host.json` when that file exists without one; with no file, or one that names a Cookbook, it prints the line to put there. It needs no network. `--json` prints `{dir, files, committed, host, line, note}`; `host` is `set` or `unchanged`. See [ADR 0016](/docs/adr/0016-registry-is-shared-cookbook-is-yours/) |
+| `check` | loads and merges the Cookbook and Registry and reports every problem with the Cookbook's own recipes, and every Nix launch whose package no longer builds the store path it pins; warnings for the Cookbook's pins the weights lock lacks and for what omp on this Host cannot resolve. `--json` prints `{ok, recipes, findings}` |
+| `render NAME` | prints, as JSON, the launch a recipe runs (its engine profile rendered with its settings, or its frozen launch). NAME resolves on any card in the Catalog, not only this Host's |
+| `lock [--all\|MODEL]` | writes the Cookbook's weights lock, `vesta/weights.lock.json`: for each pin of MODEL's recipe (an adapter's included), or of every recipe of the Cookbook with `--all`, every file of the pinned revision with its sha256 as the hub lists it (so the hub must answer), and the torrents that the public catalogs list for it whose file hashes agree. A locked pin keeps its files and has its torrents looked up again. It does not commit: commit the lock with the Cookbook. `--json` prints one result per pin `{pin, files, sources, notes, error, changed}`; exits 1 when a pin could not be locked. See [ADR 0015](/docs/adr/0015-weights-come-from-more-than-the-hub/) |
+| `pin ID` | prints the full pin of an engine profile or launch, the hex a recipe's `engine` names after `@`. For a Nix launch of the Cookbook it first evaluates the package and **writes** a changed store path into the launch's `install` |
+
+`render` always prints JSON. See [Cookbook files](/docs/reference/cookbook-files/).
+
+### `vesta prove`
+
+```
+vesta prove [--keep-running] MODEL
+```
+
+Proves a recipe on this Host with the Registry's lab: the Deployment starts as `up` starts it, the lab's gates (load,
+chat, reasoning, tools, context, speed) run against it, and it stops again.
+
+| Flag | What it does |
+| --- | --- |
+| `--keep-running` | leave the Deployment up after the gates |
+
+The peak card memory the run reached becomes a `measured` event that `fit` reads; a passing proof goes first in the
+Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. It
+prints the verdict, decode and prefill speed and the peak, and **exits 1 when a gate fails**. It runs for minutes and
+needs `python3` and the whole Registry clone. `--json` prints `{recipe, deployment, passed, gates, failed, tps, prefill,
+served, peak_vram, evidence, path, commit, push_error, note, running}`.
+
+### `vesta publish`
+
+```
+vesta publish [--dry-run] MODEL
+```
+
+Sends a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](/docs/adr/0001-registry-format-personal-tool/)):
+in a scratch worktree of the Registry clone its launch becomes a frozen launch of the Registry's format, `lab.py check`
+must accept it, then it is pushed to your fork (`gh repo fork`, reused when it exists) and a pull request opens on the
+Registry. A launch that runs only here is refused with the reason (an engine installed from a file or Nix, an image in
+this Host's own registry, a path in your home, a LoRA adapter). It runs here, not in the daemon, and needs your `gh`
+sign-in.
+
+| Flag | What it does |
+| --- | --- |
+| `--dry-run` | check with `lab.py check`, without forking, pushing or opening the pull request |
+
+### `vesta audition`
+
+```
+vesta audition sample --role default|task [--n 15] [--days 14] [--seed 1] [--short 100000]
+                      [--max-context 420000] [--reference provider/model]
+vesta audition run --role ROLE --candidate provider/model [--force] [--timeout 900]
+vesta audition ls
+vesta audition save ROLE CANDIDATE
+vesta audition import DIR
+```
+
+The pipeline that decides whether a model is good enough for a Role, by blind comparison on that Role's own past
+requests. Samples and answers are files under `~/.local/share/vesta/auditions/`; the judge's verdicts are in the
+telemetry database. `sample`, `run` and `ls` end with a `next:` line naming the command to run next. `audition run`
+refuses `--json`. See [Auditions](/docs/guides/plans-roles-auditions/#auditions).
+
+| Subcommand | What it does |
+| --- | --- |
+| `sample` | picks steps the reference model took in omp's sessions, spread over five groups, and skips steps it sampled before. Runs locally, not through the daemon |
+| `run` | has the candidate answer each Sample it has not answered, through `omp -p`; prints the estimated cost first and refuses when the candidate's Plan is ahead of Pace or its ceiling is full, unless `--force` |
+| `ls` | per Role and candidate: wins, ties and losses against the reference, the worst group, median seconds, API-equivalent $ of each side, whether it is stale and whether the Cookbook holds it |
+| `save ROLE CANDIDATE` | writes the summary to the Cookbook as `vesta/auditions/<role>/<provider>_<model>.json`, committed and pushed |
+| `import DIR` | brings in the throwaway prototype's data (`samples/`, `results/`, `verdicts.jsonl`) |
+
+`sample` flags: `--role` (required), `--n SAMPLES` (15), `--days DAYS` (14), `--seed SEED` (1), `--short TOKENS`
+(100000), `--max-context TOKENS` (420000), `--reference PROVIDER/MODEL` (the model omp's config gives the Role).
+`run` flags: `--role ROLE` and `--candidate PROVIDER/MODEL` (both required), `--force`, `--timeout SECONDS` (900).
+
+## Set up and maintain a Host
+
+### `vesta serve`
+
+```
+vesta serve
+```
+
+Runs the daemon: the endpoint on port 7700 (and every `listen` address), the control socket
+`~/.local/state/vesta/control.sock`, the web UI at `/ui/`. It takes no flags, refuses `--json`, and holds a lock so only
+one runs per user. It runs as the systemd user unit `vesta.service`; see [Set up a Host](/docs/start/set-up-a-host/).
+A Cookbook or Registry commit that fails to load does not stop it; the failure shows in `vesta ps` and `vesta metrics`.
+
+### `vesta berth`
+
+```
+vesta berth install [--bin PATH] [--config PATH]
+```
+
+Downloads the pinned Berth release to `~/.local/bin/berth` (checking its sha256), writes `~/.config/berth/berth.toml`
+when missing, and runs `berth service install` to start `berthd`. Runs without the daemon; refuses `--json`.
+
+| Flag | What it does |
+| --- | --- |
+| `--bin PATH` | put the berth binary at this PATH (default `~/.local/bin/berth`); then set `berth.bin` in `host.json` |
+| `--config PATH` | the `berth.toml` the berthd service reads; created when missing; other paths are refused |
+
+### `vesta migrate`
+
+```
+vesta migrate [--dry-run] [--reverse]
+```
+
+Moves this Host from llamOS's names once, with the daemon stopped: moves `~/.config/llamos`, `~/.local/share/llamos` and
+`~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites old paths in their top-level JSON
+files and symlinks, renames the install and weights markers, and renames the provider in saved Audition answers. Each step
+goes to `~/.local/state/vesta/migrated.json` as it is done. Refuses `--json`. See
+[Move a Host from llamOS](/docs/guides/operate/#move-a-host-from-llamos).
+
+| Flag | What it does |
+| --- | --- |
+| `--dry-run` | print the steps and change nothing |
+| `--reverse` | undo a migration from its journal, putting the llamos directories back |
+
+### `vesta version`
+
+```
+vesta version
+```
+
+Prints `vesta VERSION`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes). `--json`
+prints `{version}`. Every Host must run the same `vesta`; `vesta host ls` marks one that differs.
+
+## Which commands need the daemon
+
+Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `cookbook`, `host check`,
+`migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.

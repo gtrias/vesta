@@ -1,0 +1,180 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/gtrias/vesta/internal/config"
+)
+
+// cookbookReadme is the README of a new Cookbook: what goes where.
+const cookbookReadme = `# Cookbook
+
+This is a Vesta Cookbook: your own models, engine profiles and recipes, in the layout of the Registry
+(https://github.com/sybil-solutions/local-ai-registry). Vesta reads it next to the Registry and starts what its recipes
+name. Everything is optional; add files as you need them, then run ` + "`vesta cookbook check`" + `.
+
+| Path | What goes in it |
+| --- | --- |
+| ` + "`cards/<vendor>/<card>.json`" + ` | a GPU or machine the recipes target |
+| ` + "`engines/`" + ` | engine profiles (with ` + "`defaults`" + `) and frozen launches |
+| ` + "`launches/`" + ` | frozen launches: the exact image or install and arguments |
+| ` + "`recipes/<card>/<model>.<launch>.json`" + ` | a model on a card, with a launch and its settings; ` + "`proof`" + ` lists what ran it |
+| ` + "`drafts/`" + ` | recipes not yet proved (the web UI's "Save Draft" writes here) |
+| ` + "`vesta/aliases.json`" + ` | ` + "`{\"<alias>\": \"<card>/<recipe>\"}`" + `: the names clients ask for |
+| ` + "`vesta/`" + ` | Vesta's own files: ` + "`dialects.json`" + `, ` + "`default.json`" + `, ` + "`pools.json`" + `, ` + "`plans.json`" + `, ` + "`roles.json`" + `, ` + "`pace.json`" + ` |
+
+Point ` + "`cookbook`" + ` in ` + "`~/.config/vesta/host.json`" + ` at this directory. Commit your changes; ` + "`git pull`" + ` in it on
+another Host moves that Host to the same recipes.
+`
+
+// cookbookSkeleton is every file a new Cookbook holds, by path under its directory.
+var cookbookSkeleton = []struct{ path, body string }{
+	{"README.md", cookbookReadme},
+	{"cards/.gitkeep", ""},
+	{"engines/.gitkeep", ""},
+	{"launches/.gitkeep", ""},
+	{"recipes/.gitkeep", ""},
+	{"vesta/aliases.json", "{}\n"},
+}
+
+// cookbookInitResult is what `cookbook init` did: where, the files it wrote, whether it made the first commit, and what
+// it did about host.json: "set" (it wrote cookbook there) or "unchanged" (the line to add is in Line).
+type cookbookInitResult struct {
+	Dir       string   `json:"dir"`
+	Files     []string `json:"files"`
+	Committed bool     `json:"committed"`
+	Host      string   `json:"host"`
+	Line      string   `json:"line,omitempty"`
+	Note      string   `json:"note,omitempty"`
+}
+
+// cookbookInit creates a Cookbook in dir (the current directory when empty): a git repo in the Registry's layout with a
+// README, committed when git has an identity to commit as. dir must be absent or empty. It sets "cookbook" in host.json
+// when that file exists without one, and otherwise prints the line to put there. It needs neither the daemon nor the
+// network.
+func cookbookInit(out io.Writer, dir string) error {
+	if dir == "" {
+		dir = "."
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	if err := requireEmptyDir(dir); err != nil {
+		return err
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		return errors.New("cookbook init: git is not installed: a Cookbook is a git repository")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	res := cookbookInitResult{Dir: dir, Host: "unchanged"}
+	for _, f := range cookbookSkeleton {
+		file := filepath.Join(dir, f.path)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return err
+		}
+		if err := atomicfile.Write(file, []byte(f.body), 0o644); err != nil {
+			return err
+		}
+		res.Files = append(res.Files, f.path)
+	}
+	if b, err := exec.Command("git", "-C", dir, "init", "--quiet").CombinedOutput(); err != nil {
+		return fmt.Errorf("git init: %v: %s", err, strings.TrimSpace(string(b)))
+	}
+	if b, err := exec.Command("git", "-C", dir, "add", "-A").CombinedOutput(); err != nil {
+		return fmt.Errorf("git add: %v: %s", err, strings.TrimSpace(string(b)))
+	}
+	if b, err := exec.Command("git", "-C", dir, "commit", "--quiet", "-m", "Create the Cookbook").CombinedOutput(); err == nil {
+		res.Committed = true
+	} else {
+		res.Note = "nothing committed (" + strings.TrimSpace(string(b)) + "): set user.name and user.email, then commit"
+	}
+	line, _ := json.Marshal(dir)
+	res.Line = `"cookbook": ` + string(line)
+	set, why, err := wireCookbook(config.DefaultPath(), res.Line)
+	if err != nil {
+		return err
+	}
+	if set {
+		res.Host, res.Line = "set", ""
+	} else if res.Note == "" {
+		res.Note = why
+	} else {
+		res.Note += "; " + why
+	}
+	if jsonOut {
+		return printJSON(out, res)
+	}
+	fmt.Fprintf(out, "created the Cookbook in %s\n", dir)
+	if !res.Committed {
+		fmt.Fprintf(out, "note: %s\n", strings.SplitN(res.Note, "; ", 2)[0])
+	}
+	if set {
+		fmt.Fprintf(out, "set cookbook in %s\n", config.DefaultPath())
+	} else {
+		fmt.Fprintf(out, "%s; add this line to it:\n  %s\n", why, res.Line)
+	}
+	fmt.Fprintln(out, "next: vesta cookbook check")
+	return nil
+}
+
+// requireEmptyDir refuses a dir that holds anything, or that is not a directory. A dir that does not exist passes.
+func requireEmptyDir(dir string) error {
+	entries, err := os.ReadDir(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("cookbook init: %w", err)
+	case len(entries) > 0:
+		return fmt.Errorf("cookbook init: %s is not empty: init a new directory, or run vesta cookbook check on an existing Cookbook", dir)
+	}
+	return nil
+}
+
+// wireCookbook inserts line (`"cookbook": "<dir>"`) as the first member of the object in the host.json at path, leaving
+// the rest of the file as it is. It reports whether it wrote the file; when it did not, why says so (no file, or a
+// cookbook already named). A file that is not a JSON object is an error: the Host cannot start with it anyway.
+func wireCookbook(path, line string) (set bool, why string, err error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, path + " does not exist yet", nil
+	}
+	if err != nil {
+		return false, "", err
+	}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(b, &members); err != nil {
+		return false, "", fmt.Errorf("%s: %w: fix it, then add %s", path, err, line)
+	}
+	if raw, ok := members["cookbook"]; ok {
+		var current string
+		if json.Unmarshal(raw, &current) != nil || current != "" {
+			return false, fmt.Sprintf("%s already names a cookbook (%s)", path, raw), nil
+		}
+		return false, path + ` has an empty "cookbook"; replace it`, nil
+	}
+	text := string(b)
+	open := strings.Index(text, "{")
+	head, tail := text[:open+1], text[open+1:]
+	if rest := strings.TrimLeft(tail, " \t\r\n"); strings.HasPrefix(rest, "}") {
+		text = head + "\n  " + line + "\n" + rest
+	} else {
+		text = head + "\n  " + line + "," + tail
+	}
+	if err := atomicfile.Write(path, []byte(text), 0o644); err != nil {
+		return false, "", err
+	}
+	return true, "", nil
+}

@@ -1,0 +1,1016 @@
+// Browser check for the Vesta web UI against the uidev dev server (internal/ui/devserver).
+//
+// Usage:
+//   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL]
+//
+// --empty and --single are the pair URLs of dev servers started with -fixture empty and -fixture single (one Host
+// with nothing to run, one Host with no peers); each gets a first-run pass of its own. scripts/uicheck.sh starts both.
+//
+// It pairs a browser, checks the page, drives Start, Stop and a failing Start, checks the Models view (sort presets,
+// recipes across the fake Fleet, an unreachable peer, a frozen launch), edits the inkling template (preview, Save and
+// Start, Stop, Delete), then writes screenshots of both views at 1280x800 (Deck) and 390x844 (phone), dark and light.
+// It exits 1 when any check fails.
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const coreFile = process.env.PW_CORE;
+const chromeFile = process.env.CHROME;
+const args = process.argv.slice(2);
+const flagURLs = {};
+for (const name of ["empty", "single"]) {
+  const i = args.indexOf(`--${name}`);
+  if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
+}
+const [pairURL, outDir = "/tmp/vesta-ui"] = args;
+if (!coreFile || !chromeFile || !pairURL) {
+  console.error("usage: PW_CORE=<playwright-core index.mjs> CHROME=<chromium> node check.mjs <pair-url> [out-dir]");
+  process.exit(2);
+}
+const { chromium } = await import(pathToFileURL(coreFile).href);
+const base = new URL("/ui/", pairURL).href;
+const failures = [];
+const pageErrors = [];
+
+function check(ok, what) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures.push(what);
+}
+
+const card = (page, alias) => page.locator(`article.model[data-alias="${alias}"]`);
+
+// pickHost picks a Host in the switcher. With four Hosts it is one button that opens a list.
+async function pickHost(page, name) {
+  if (await page.locator("#hostbtn").isVisible()) await page.click("#hostbtn");
+  await page.click(`.hopt[data-host="${name}"]`);
+}
+
+const browser = await chromium.launch({ executablePath: chromeFile });
+
+// firstRun checks the dev server started with -fixture kind ("empty" or "single") through its pair URL: one Host and no
+// peers say how to add one and refuse #host=fleet in words; the empty one points at vesta host check in the rail and
+// in Models and shows no detail panel; the single one lists its own models and no peer's.
+async function firstRun(kind, url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  const own = new URL("/ui/", url).href;
+  const shot = (name) => p.screenshot({ path: path.join(outDir, `${kind}-${name}.png`), fullPage: true });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#hostnote").waitFor({ state: "visible", timeout: 10000 });
+  const note = await p.textContent("#hostnote");
+  check(note.includes("Only this Host") && note.includes("vesta host add NAME") && (await p.locator("#hostsw").isHidden()),
+    `${kind}: a lone Host says how to add another, and shows no switcher (got "${note}")`);
+  if (kind === "empty") {
+    const rail = (await p.textContent("#models")) ?? "";
+    check(rail.includes("Nothing is configured") && rail.includes("vesta host check"), `${kind}: the rail points at vesta host check`);
+  } else {
+    check((await p.locator("article.model:not(.unit)").count()) === 3, `${kind}: the rail lists the Host's three models`);
+  }
+  await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  await shot("telemetry-deck-dark");
+
+  await p.click('[data-view="models"]');
+  if (kind === "empty") {
+    await p.locator("#mlist .empty").waitFor({ timeout: 10000 });
+    const list = (await p.textContent("#mlist")) ?? "";
+    check(list.includes("No models") && list.includes("vesta host check"), `${kind}: Models says there are none and points at vesta host check`);
+    check((await p.locator("#view-models .pdetail").first().isHidden()) && !(await p.textContent("#view-models")).includes("Pick a model"),
+      `${kind}: Models shows no detail panel asking to pick a model`);
+    check(await p.locator("#mfilter").isHidden(), `${kind}: Models shows no filter over nothing`);
+  } else {
+    await p.locator('#mlist [data-pick="atlas-120b"]').waitFor({ timeout: 10000 });
+    check((await p.locator('#mlist [data-pick="glimmer-9b"]').count()) === 0, `${kind}: Models lists no model that only a peer runs`);
+    check((await p.locator("button.rlink").count()) === 0, `${kind}: Models offers no Show on another Host`);
+  }
+  await shot("models-deck-dark");
+
+  // A Host with no Plans and no claimed Roles says so, and names the file that declares each; with no peer, nothing
+  // answers "No answer from".
+  await p.click('[data-view="roles"]');
+  await p.locator("#view-roles").getByText("No Plans declared").waitFor({ timeout: 10000 });
+  const rolesText = (await p.textContent("#view-roles")) ?? "";
+  check(rolesText.includes("vesta/plans.json") && rolesText.includes("No Roles claimed") && rolesText.includes("vesta/roles.json"),
+    `${kind}: Roles shows the first-run states of Plans and Roles, each naming its Cookbook file`);
+  check(!rolesText.includes("No answer from") && (await p.locator("#view-roles .pnotice").count()) === 0 && (await p.locator(".plans-table, .roles-table").count()) === 0,
+    `${kind}: Roles on a lone Host has no table and no peer notice`);
+  await shot("roles-deck-dark");
+
+  // In an open tab the hash change is followed at once (Back/Forward navigation); no reload needed.
+  await p.goto(`${own}#host=fleet`);
+  await p.locator("#toast.show").waitFor({ timeout: 10000 });
+  const toast = (await p.textContent("#toast")) ?? "";
+  check(toast.startsWith("No other Hosts yet"), `${kind}: #host=fleet answers that there are no other Hosts (got "${toast}")`);
+  const shown = (await p.textContent("#host")) ?? "";
+  check(shown.trim() === "dev", `${kind}: and stays on this Host (got "${shown}")`);
+
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(`${own}#view=models`);
+  await p.reload();
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator(kind === "empty" ? "#mlist .empty" : "#mlist [data-pick]").first().waitFor({ timeout: 10000 });
+  await shot("models-phone-dark");
+  await ctx.close();
+}
+try {
+  await mkdir(outDir, { recursive: true });
+
+  // Pair once. The pairing cookie is then reused by every context below.
+  const pairCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const page = await pairCtx.newPage();
+  page.on("pageerror", (e) => pageErrors.push(String(e)));
+  page.on("console", (m) => {
+    // The 500 from a failing start is an expected response, logged by the browser as a resource error.
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+
+  await page.goto(pairURL);
+  await page.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  check(true, "pairing with the code shows the app view");
+  check((await page.textContent("#host"))?.includes("dev"), "header shows host dev");
+  check(await page.locator("#hostnote").isHidden(), "a Fleet of several Hosts has no add-a-Host line");
+
+  await page.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  for (const id of ["vram-chart", "tps-chart", "ttft-chart"]) {
+    check((await page.locator(`#${id} canvas`).count()) > 0, `chart #${id} renders`);
+  }
+  check((await page.locator("article.model:not(.unit)").count()) === 3, "all three model cards render");
+
+  // The VRAM chart has a text alternative and a keyboard: the arrow keys move along the samples, Enter pins the readout.
+  check((await page.getAttribute("#vram-chart", "role")) === "slider" && (await page.getAttribute("#vram-chart", "aria-label")) === "VRAM over time",
+    "the VRAM chart is a slider with a fixed name");
+  check(/\d+ samples from .* Latest .* GiB used; peak/.test((await page.textContent("#vram-summary")) ?? "") &&
+    ((await page.getAttribute("#vram-chart", "aria-describedby")) ?? "").split(" ").includes("vram-summary"),
+    "the VRAM chart's description says what it shows");
+  check((await page.locator("#vram-events li").count()) > 0, "the VRAM chart lists its events as text");
+  await page.focus("#vram-chart");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  check((await page.textContent("#vram-when")) !== "Latest" && !(await page.locator("#vram-tip").isHidden()),
+    "the arrow keys move the readout and the tooltip along the VRAM chart");
+  {
+    const slider = () => page.evaluate(() => {
+      const el = document.getElementById("vram-chart");
+      return { now: Number(el.getAttribute("aria-valuenow")), max: Number(el.getAttribute("aria-valuemax")), min: el.getAttribute("aria-valuemin"), text: el.getAttribute("aria-valuetext") };
+    });
+    const moved = await slider();
+    check(moved.min === "0" && moved.max > 2 && moved.now === moved.max - 2 && moved.text.includes("GiB used"),
+      `the VRAM slider says the sample it moved to (${JSON.stringify(moved)})`);
+    const label = await page.getAttribute("#vram-chart", "aria-label");
+    await page.waitForTimeout(4500);
+    check((await page.getAttribute("#vram-chart", "aria-label")) === label && (await page.getAttribute("#vram-chart", "aria-valuetext")) === moved.text,
+      "the focused VRAM chart keeps its name and value while samples arrive");
+  }
+  await page.keyboard.press("Enter");
+  check(await page.locator("#vram-reset").isVisible() && (await page.getAttribute("#vram-chart", "aria-valuetext")).startsWith("Pinned"), "Enter pins the VRAM chart's readout");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#vram-reset").isHidden(), "Escape lifts the pin");
+  await page.keyboard.press("Tab");
+  check(await page.locator("#vram-tip").isHidden(), "leaving the chart takes its tooltip away");
+
+  // First-load sizing: the charts were built while the app view was hidden; the ResizeObserver must have grown them
+  // to their container. Measured before any screenshot or window resize could trigger a resize.
+  await page.waitForTimeout(300);
+  const widths = await page.evaluate(() => {
+    const box = document.getElementById("vram-chart");
+    return { box: box.clientWidth, canvas: box.querySelector("canvas").getBoundingClientRect().width };
+  });
+  check(Math.abs(widths.box - widths.canvas) <= 2, `VRAM chart fills its container on first load (${widths.canvas}/${widths.box})`);
+
+  const table = await page.evaluate(() => {
+    const wrap = document.querySelector(".table-wrap");
+    return { scroll: wrap.scrollWidth, client: wrap.clientWidth };
+  });
+  check(table.scroll <= table.client, `requests table fits at 1280 px (${table.scroll}/${table.client})`);
+
+  // The status text counts seconds, so it is no live region; the hidden status beside it speaks state changes only.
+  const liveRegion = await page.evaluate(() => {
+    const el = document.getElementById("live");
+    return { role: el.getAttribute("role"), live: el.getAttribute("aria-live"), inside: Boolean(el.parentElement.closest("[aria-live], [role=status], [role=alert]")) };
+  });
+  check(!liveRegion.role && !liveRegion.live && !liveRegion.inside, "#live is not a live region");
+  const said = await page.evaluate(() => new Promise((resolve) => {
+    const status = document.getElementById("live-status");
+    let n = 0;
+    new MutationObserver(() => n++).observe(status, { childList: true, characterData: true, subtree: true });
+    setTimeout(() => resolve({ n, role: status.getAttribute("role"), text: status.textContent }), 4000);
+  }));
+  check(said.role === "status" && said.n === 0 && said.text === "Live", `the live status speaks "Live" once, not every second (${said.n} changes in 4 s, "${said.text}")`);
+
+  // A keyboard Start keeps focus: the card is redrawn at every state change, and focus stays on its button.
+  await page.locator('[data-act="up"][data-model="inkling"]').focus();
+  await page.keyboard.press("Enter");
+  let focusKept = true;
+  for (let i = 0; i < 12; i++) {
+    focusKept &&= await page.evaluate(() => {
+      const el = document.activeElement;
+      return Boolean(el && el.closest('article.model[data-alias="inkling"]') && (el.tagName === "BUTTON" || el.tagName === "ARTICLE"));
+    });
+    await page.waitForTimeout(250);
+  }
+  check(focusKept, "focus stays in the inkling card while Start redraws it");
+  await card(page, "inkling").getByText("Running", { exact: true }).waitFor({ timeout: 30000 });
+  check(await page.evaluate(() => document.activeElement?.dataset?.act === "down" && document.activeElement.dataset.model === "inkling"), "after Start, focus is on the inkling card's Stop button");
+  await page.locator('[data-act="down"][data-model="inkling"]').focus();
+  await page.keyboard.press("Enter");
+  await card(page, "inkling").getByText("Stopped", { exact: true }).waitFor({ timeout: 30000 });
+  check(await page.evaluate(() => document.activeElement?.dataset?.act === "up" && document.activeElement.dataset.model === "inkling"), "after Stop, focus is on the inkling card's Start button");
+  await page.evaluate(() => document.activeElement?.blur()); // the click must be the mouse's alone
+  await page.click('[data-act="up"][data-model="inkling"]');
+  await card(page, "inkling").getByText("Running", { exact: true }).waitFor({ timeout: 30000 });
+  check(true, "Start brings inkling to Running");
+  // A mouse click leaves no focus ring, so a state change must not put focus (invisible) on the card's next button:
+  // Space afterwards must not stop the model.
+  check(await page.evaluate(() => !document.activeElement?.closest("article.model")), "after a mouse Start, no control of the card holds focus");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(2500);
+  check(await card(page, "inkling").getByText("Running", { exact: true }).isVisible(), "Space after a mouse Start leaves inkling running");
+  check(await card(page, "inkling").locator(".model-id").evaluate((el) => el.scrollWidth <= el.clientWidth),
+    "a running model's row shows its whole name beside its VRAM and Stop");
+
+  // Free the GPU's first press is a status line, and focus leaving the button or Escape takes it back.
+  check((await page.getAttribute("#free-note", "role")) === null && (await page.getAttribute("#free-btn", "aria-describedby")) === "free-note",
+    "the Free the GPU note describes the button and is no status region");
+  check(((await page.textContent("#free-live")) ?? "") === "", "nothing is spoken about Free the GPU until it is armed");
+  await page.locator("#free-btn").focus();
+  await page.keyboard.press("Enter");
+  check((await page.textContent("#free-btn")).includes("again") && (await page.textContent("#free-note")).includes("Escape"), "a keyboard press arms Free the GPU and the note says so");
+  check((await page.textContent("#free-live")).includes("Escape"), "the armed text is spoken");
+  await page.keyboard.press("Escape");
+  check((await page.textContent("#free-btn")) === "Free the GPU", "Escape disarms Free the GPU");
+  await page.keyboard.press("Enter");
+  await page.locator("#models button").first().focus();
+  check((await page.textContent("#free-btn")) === "Free the GPU", "moving focus away disarms Free the GPU");
+
+  // Free the GPU (two taps) holds the cards: inkling stops, Start is disabled, the banner says so.
+  await page.click("#free-btn");
+  check((await page.textContent("#free-btn")) === "Click again to stop all", "first click arms Free the GPU (a mouse clicks; a touch screen is told to tap)");
+  await page.click("#free-btn");
+  await card(page, "inkling").getByText("Stopped", { exact: true }).waitFor({ timeout: 30000 });
+  await page.locator("#banner").getByText("GPU held by vesta free").waitFor({ timeout: 10000 });
+  check(await page.locator('article.model[data-alias="coder-3d"] button:has-text("Start")').isDisabled(), "Start is disabled while held");
+  check((await page.textContent("#free-btn")) === "Release the GPU", "the free control offers Release");
+
+  // A refused start from the Models view toasts a button too; its Escape finds the recipe's Start in #mdetail, not in a card.
+  await page.click('[data-view="models"]');
+  await page.click('#mlist [data-pick="coder-3d"]');
+  const modelsStart = page.locator('#mdetail button[data-act="up"]').first();
+  await modelsStart.waitFor({ timeout: 10000 });
+  await modelsStart.focus();
+  await page.keyboard.press("Enter");
+  await page.locator("#toast.show .toast-act").waitFor({ timeout: 30000 });
+  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => {
+    const el = document.activeElement;
+    return Boolean(el && el.closest("#mdetail") && el.dataset.act === "up" && el.dataset.model?.includes("coder-3d"));
+  }), "from Models, Escape closes the toast and focus returns to the recipe's Start");
+  await page.click('[data-view="telemetry"]');
+
+  // Release lets models start again.
+  await page.click("#free-btn");
+  await page.locator('[data-act="up"][data-model="inkling"]').waitFor({ timeout: 10000 });
+  check(await page.locator("#banner").isHidden(), "Release clears the held banner");
+  await page.waitForFunction(() => document.getElementById("toast-status").textContent.startsWith("GPU released"), null, { timeout: 5000 });
+  check(true, "a confirmation is spoken politely, from the status region");
+
+  await page.click('[data-act="up"][data-model="inkling"]');
+  await card(page, "inkling").getByText("Running", { exact: true }).waitFor({ timeout: 30000 });
+  await page.click('[data-act="down"][data-model="inkling"]');
+  await card(page, "inkling").getByText("Stopped", { exact: true }).waitFor({ timeout: 30000 });
+  check(true, "after Release, Start and Stop work again");
+
+  // Keep: a unit outside vesta is pinned from its card. While pinned, Start is disabled and the banner says why; Pinned
+  // releases it and Start works again.
+  const pin = page.locator('[data-act="keep"][data-unit="idol-demo.service"]');
+  const unit = page.locator('article.unit[data-unit="idol-demo.service"]');
+  check((await page.locator("#units-sec").isVisible()) && (await unit.getByText("Running", { exact: true }).isVisible()), "Outside vesta lists idol-demo as Running");
+  check((await pin.getAttribute("aria-pressed")) === "false" && (await pin.textContent())?.includes("Pin"), "the unit's button is an unpressed Pin");
+  await pin.click();
+  await page.waitForSelector('[data-act="keep"][data-unit="idol-demo.service"][aria-pressed="true"]', { timeout: 10000 });
+  check((await pin.textContent())?.includes("Pinned"), "pressing Pin shows Pinned");
+  check(/Kept for you since \d{2}:\d{2}/.test((await unit.locator(".unit-terms").textContent()) ?? ""), "a pinned unit says since when it is kept");
+  check((await unit.textContent())?.includes("vesta will not start models or stop this unit"), "a pinned unit says what vesta will not do");
+  await page.locator("#banner").getByText("Card kept for idol-demo").waitFor({ timeout: 10000 });
+  check(true, "the banner says the card is kept for idol-demo");
+  const keptStart = page.locator('article.model[data-alias="inkling"] button[title="Unpin idol-demo first"]');
+  await keptStart.waitFor({ timeout: 10000 });
+  check(await keptStart.isDisabled(), "a model's Start is disabled while a unit is pinned");
+
+  await pin.click();
+  await page.waitForSelector('[data-act="keep"][data-unit="idol-demo.service"][aria-pressed="false"]', { timeout: 10000 });
+  check((await pin.textContent())?.includes("Pin") && !(await pin.textContent())?.includes("Pinned"), "pressing Pinned releases the unit");
+  await page.locator("#banner").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator('article.model[data-alias="inkling"] button[data-act="up"][data-model="inkling"]').waitFor({ timeout: 10000 });
+  check(await page.locator('article.model[data-alias="inkling"] button[data-act="up"][data-model="inkling"]').isEnabled(), "after the unit is released, Start works again");
+
+  await page.click('[data-act="up"][data-model="coder-3d"]');
+  await page.waitForFunction(() => document.getElementById("toast").textContent.includes("out of memory"), null, { timeout: 30000 });
+  const toast = (await page.textContent("#toast")) ?? "";
+  check(toast.includes("out of memory"), `failing start shows the error toast (got "${toast}")`);
+  await card(page, "coder-3d").getByText("Failed", { exact: true }).waitFor({ timeout: 10000 });
+  check(true, "the failed model shows Failed");
+
+  // Models: sort presets, one model's recipes across the Fleet, then a Draft from the inkling template.
+  page.on("dialog", (d) => d.accept());
+  await page.click('[data-view="models"]');
+  const order = () => page.locator("#mlist [data-pick]").evaluateAll((els) => els.map((e) => e.dataset.pick).join(","));
+  await page.locator('#mlist [data-pick="glimmer-9b"]').waitFor({ timeout: 10000 });
+  check((await order()) === "atlas-120b,glimmer-9b,coder-3d,inkling-2-mini,colossus-400b",
+    `Smartest: rated models first, unrated last, then the ones no Host can run (${await order()})`);
+  await page.click('[data-sortby="fastest"]');
+  await page.waitForFunction(() => document.querySelector("#mlist [data-pick]")?.closest("#mnav")?.dataset.sort === "fastest");
+  await page.waitForFunction(() => [...document.querySelectorAll("#mlist [data-pick]")].map((e) => e.dataset.pick).at(0) === "glimmer-9b", null, { timeout: 10000 });
+  check((await order()).endsWith(",colossus-400b"), `Fastest orders by the best speed a Host can run (the peer's measured 131.4 first; ${await order()})`);
+  await page.click('[data-sortby="smartest"]');
+  await page.waitForFunction(() => document.getElementById("mnav").dataset.sort === "smartest");
+  // The column heads: a press on the sorted one reverses the ranked models, the unranked ones stay last.
+  await page.click('.mcols [data-sortby="smartest"]');
+  check((await order()) === "coder-3d,glimmer-9b,atlas-120b,inkling-2-mini,colossus-400b" &&
+    (await page.locator('.mcols [data-sortby="smartest"]').getAttribute("data-dir")) === "up",
+    `a second press on Intelligence lists the rated models lowest first, unrated and unrunnable still last (${await order()})`);
+  await page.click('.mcols [data-sortby="fastest"]');
+  await page.waitForFunction(() => document.getElementById("mnav").dataset.sort === "fastest");
+  check((await page.locator('#m-sort button[aria-pressed="true"]').getAttribute("data-sortby")) === "fastest" &&
+    (await page.locator('.mcols [data-sortby="fastest"]').getAttribute("data-dir")) === "down", "the Best speed head sorts Fastest, highest first");
+  await page.click('[data-sortby="smartest"]');
+  await page.waitForFunction(() => document.getElementById("mnav").dataset.sort === "smartest");
+
+  // Room and quantization: atlas-120b runs on dev-peer at 2 bits only (dev lacks the RAM); colossus-400b runs nowhere.
+  const colossus = page.locator('#mlist [data-pick="colossus-400b"]');
+  check((await colossus.getAttribute("class")).includes("off") && (await colossus.textContent()).includes("Does not fit"),
+    "a model no Host can run is muted and says Does not fit");
+  check((await page.locator("#m-note").textContent()).includes("cannot run are last"), "the note says those come last");
+  check((await page.locator('#mlist [data-pick="atlas-120b"] .qmark').textContent()) === "2-bit",
+    "a model the Fleet runs under 4 bits carries the mark");
+  await page.click('[data-pick="atlas-120b"]');
+  const atlasDev = page.locator('tr.rrow[data-recipe="dev/atlas-120b.fake.128k"]');
+  await atlasDev.waitFor({ timeout: 10000 });
+  check((await atlasDev.textContent()).includes("Needs 4096 GiB RAM, has") && (await atlasDev.locator("[data-act]").count()) === 0,
+    "a recipe this Host lacks the RAM for says so and has no Start");
+  check((await atlasDev.locator(".tag.q").textContent()) === "Q4_K_M", "a recipe names its quantization");
+  check((await page.locator('tr.rrow[data-recipe="rtx-3090-24gb/atlas-120b.fake.q2.128k"] .tag.need').count()) === 0,
+    "the peer judges its own room: its 2-bit recipe fits");
+  const atlasNix = page.locator('tr.rrow[data-recipe="dev/atlas-120b.fake.128k.nix"]');
+  check((await atlasNix.locator(".tag.need").textContent()) === "Not installed" &&
+    (await atlasNix.locator(".tag.need").getAttribute("title")).includes("run vesta install atlas-120b.fake.128k.nix") &&
+    (await atlasNix.locator("[data-act]").count()) === 0,
+    "a Nix recipe this Host never installed says Not installed, names the command, and has no Start");
+  check((await page.locator(".mstrip").textContent()).includes("Full model; your Fleet runs Q2_0"),
+    "the index says the Fleet runs a 2-bit quantization of it");
+
+  await page.click('[data-pick="glimmer-9b"]');
+  const glimmerPeer = page.locator('tr.rrow[data-recipe="rtx-3090-24gb/glimmer-9b.fake.128k"]');
+  check((await glimmerPeer.locator(".src.measured").count()) === 1, "a peer's measured speed carries the measured mark");
+  check((await glimmerPeer.locator("button.rlink").textContent())?.includes("Show on dev-peer"), "a peer's recipe offers Show on dev-peer");
+  await page.locator(".pnotice").getByText("dev-down did not answer").waitFor({ timeout: 10000 });
+  check(true, "an unreachable peer shows its notice");
+
+  await page.click('[data-pick="inkling-2-mini"]');
+  const pair = page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.fake.256k.2x"]');
+  check((await pair.textContent()).includes("Needs 2 cards") && (await pair.locator("[data-act]").count()) === 0,
+    "a recipe needing two cards says so and has no Start");
+  check((await page.locator('tr.rrow[data-recipe="rtx-3090-24gb/inkling-2-mini.fake.64k"]').textContent()).includes("Reported"),
+    "an author's own number reads Reported");
+  await pair.locator("[data-launch]").click();
+  await page.locator("#l-dev-inkling-2-mini-fake-256k-2x .argv").getByText("--ready-after 1s").waitFor({ timeout: 10000 });
+  check(true, "a frozen recipe expands to its launch");
+
+  await page.locator('[data-edit="dev/inkling-2-mini.dev.256k"]').click();
+  await page.locator('input[data-key="ctx"]').fill("131072");
+  await page.locator("#pv-argv").getByText("--ctx 131072").waitFor({ timeout: 10000 });
+  check(true, "the preview shows the changed setting");
+  check((await page.locator('.pfield[data-field="ctx"].changed').count()) === 1, "the changed field is marked");
+  await page.locator("[data-variant]").fill("short");
+  await page.locator("#pv-path").getByText("drafts/nvidia/dev/inkling-2-mini.fake.128k.short.json").waitFor({ timeout: 10000 });
+  check(true, "the variant names the Draft's file");
+  await page.click('[data-save="start"]');
+  const row = page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.fake.128k.short"]');
+  await row.getByText("Running", { exact: true }).waitFor({ timeout: 30000 });
+  check(true, "Save and Start runs the new Draft");
+  await row.locator('[data-act="down"]').click();
+  await row.getByText("Stopped", { exact: true }).waitFor({ timeout: 30000 });
+  await row.locator("[data-del]").click();
+  await row.waitFor({ state: "detached", timeout: 10000 });
+  check(true, "Delete removes the Draft");
+  check(await page.locator("#editor").isHidden(), "deleting the Draft being edited closes the editor");
+
+  await page.locator("#mfilter").fill("no-such-model");
+  await page.locator("#mlist").getByText("No model matches").waitFor({ timeout: 10000 });
+  await page.locator("[data-clear-filter]").click();
+  check((await page.locator("#mlist .prow").count()) === 5, "the filter narrows the list and Clear filter restores it");
+  await page.click('[data-view="telemetry"]');
+  await page.locator("#vram-chart canvas").waitFor({ timeout: 10000 });
+  check(true, "back on Telemetry, the charts are there");
+
+  // Navigation: Back and Forward walk the views, the Models selection and sort and the Host; the title names the view;
+  // a pasted link opens what it names.
+  {
+    const hash = () => page.evaluate(() => location.hash);
+    const title = () => page.title();
+    const sortOn = () => page.locator('#m-sort button[aria-pressed="true"]').getAttribute("data-sortby");
+    const picked = () => page.locator('#mlist [aria-pressed="true"]').getAttribute("data-pick");
+    check((await title()) === "Telemetry · dev · vesta" && (await hash()) === "", "Telemetry is the bare URL and the title says Telemetry · dev");
+    await page.click('[data-view="models"]');
+    await page.locator('#mlist [data-pick="glimmer-9b"]').waitFor({ timeout: 10000 });
+    await page.click('#mlist [data-pick="glimmer-9b"]');
+    await page.click('[data-sortby="fastest"]');
+    await page.waitForFunction(() => document.querySelector("#mnav")?.dataset.sort === "fastest");
+    check((await hash()) === "#view=models&model=glimmer-9b&sort=fastest", `Models names its model and sort in the URL (${await hash()})`);
+    check((await title()) === "Models · dev · vesta", "the title says Models");
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector("#mnav")?.dataset.sort === "smartest");
+    check((await sortOn()) === "smartest" && (await picked()) === "glimmer-9b", "Back undoes the sort and keeps the model");
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector('#mlist [aria-pressed="true"]')?.dataset.pick !== "glimmer-9b");
+    check((await picked()) !== "glimmer-9b", `Back returns to the model picked before (${await picked()})`);
+    await page.goBack();
+    await page.locator("#view-telemetry").waitFor({ state: "visible", timeout: 10000 });
+    check((await hash()) === "" && (await title()) === "Telemetry · dev · vesta", "Back returns to Telemetry, title and all");
+    await page.goForward();
+    await page.goForward();
+    await page.goForward();
+    await page.waitForFunction(() => document.querySelector("#mnav")?.dataset.sort === "fastest");
+    check((await picked()) === "glimmer-9b" && (await hash()) === "#view=models&model=glimmer-9b&sort=fastest",
+      "Forward walks back to glimmer-9b sorted by Fastest");
+    await page.click('[data-sortby="smartest"]');
+
+    await page.evaluate(() => { location.hash = "#view=roles"; });
+    await page.locator("#view-roles").waitFor({ state: "visible", timeout: 10000 });
+    check((await title()) === "Roles · dev · vesta", "a hash typed into the address bar opens the Roles view");
+    await page.evaluate(() => { location.hash = "#host=dev-peer&view=models&model=atlas-120b&sort=used"; });
+    await page.locator("#host").getByText("via dev").waitFor({ timeout: 15000 });
+    await page.locator('#mlist [data-pick="atlas-120b"][aria-pressed="true"]').waitFor({ timeout: 15000 });
+    check((await sortOn()) === "used" && (await title()) === "Models · dev-peer · vesta", "a pasted link opens a peer's Models with model and sort");
+    await page.goBack();
+    await page.locator("#view-roles").waitFor({ state: "visible", timeout: 10000 });
+    await page.locator("#host").getByText("via dev").waitFor({ state: "detached", timeout: 15000 });
+    check((await title()) === "Roles · dev · vesta", "Back from the peer returns to this Host's Roles view");
+    await page.evaluate(() => { location.hash = "#view=models&sort=smartest"; });
+    await page.waitForFunction(() => document.querySelector("#mnav")?.dataset.sort === "smartest");
+
+    const deep = await pairCtx.newPage();
+    await deep.goto(base + "#view=models&model=glimmer-9b&sort=fastest");
+    await deep.locator('#mlist [data-pick="glimmer-9b"][aria-pressed="true"]').waitFor({ timeout: 15000 });
+    check((await deep.locator('#m-sort button[aria-pressed="true"]').getAttribute("data-sortby")) === "fastest" &&
+      (await deep.title()) === "Models · dev · vesta", "a link opened in a new tab shows the model, the sort and the title it names");
+    await deep.close();
+    const bare = await pairCtx.newPage();
+    await bare.goto(base + "#view=models");
+    await bare.locator("#mlist [data-pick]").first().waitFor({ timeout: 15000 });
+    check((await bare.locator('#m-sort button[aria-pressed="true"]').getAttribute("data-sortby")) === "fastest",
+      "a link without a sort opens the one chosen last");
+    await bare.close();
+    await page.evaluate(() => { location.hash = "#view=models&sort=smartest"; });
+    await page.waitForFunction(() => document.querySelector("#mnav")?.dataset.sort === "smartest");
+    await page.evaluate(() => { location.hash = ""; });
+    await page.locator("#view-telemetry").waitFor({ state: "visible", timeout: 10000 });
+  }
+
+  // Host switcher: dev-peer is a second Host behind its own endpoint; dev shows and controls it.
+  check((await page.locator("#hostlist .hopt").count()) === 5, "the switcher lists Fleet, dev and its three peers");
+  check(await page.locator("#hostbtn").isVisible(), "with four Hosts the switcher is one button");
+  await pickHost(page, "dev-peer");
+  await page.locator("#host").getByText("via dev").waitFor({ timeout: 15000 });
+  check((await page.evaluate(() => location.hash)) === "#host=dev-peer", "the URL names the Host on screen");
+  const glimmerCard = card(page, "glimmer");
+  await glimmerCard.waitFor({ timeout: 15000 });
+  check((await page.textContent("#free-btn"))?.includes("on dev-peer"), "Free the GPU names the peer");
+  await glimmerCard.getByRole("button", { name: "Start glimmer on dev-peer" }).click();
+  await glimmerCard.getByText("Running", { exact: true }).waitFor({ timeout: 30000 });
+  check(true, "Start on the peer brings its model to Running, through dev");
+  await page.locator("#live-text").getByText(/Live/).waitFor({ timeout: 15000 });
+  check(true, "the live stream reconnects through dev");
+  await glimmerCard.getByRole("button", { name: "Stop glimmer on dev-peer" }).click();
+  await glimmerCard.getByText("Stopped", { exact: true }).waitFor({ timeout: 30000 });
+  check(true, "Stop on the peer stops it");
+
+  await page.click('[data-view="models"]');
+  await page.click('#mlist [data-pick="inkling-2-mini"]');
+  const back = page.locator('tr.rrow[data-recipe="dev/inkling-2-mini.dev.256k"] button.rlink');
+  check((await back.textContent())?.includes("Show on dev"), "on the peer, dev's recipes offer Show on dev");
+  check((await page.locator(".rgroup").first().textContent())?.includes("via dev"), "the peer's own group says via dev");
+  await back.click();
+  await page.locator("#host").getByText("dev", { exact: true }).waitFor({ timeout: 15000 });
+  check((await page.evaluate(() => location.hash)).startsWith("#view=models"), "Show on dev switches back in place");
+  await page.click('[data-view="telemetry"]');
+
+  await pickHost(page, "dev-down");
+  await page.locator("#view-message").getByText("dev-down did not answer").waitFor({ timeout: 15000 });
+  check(await page.locator("#view-telemetry").isHidden(), "an unreachable peer shows its panel instead of the views");
+  await page.locator("#view-message").getByRole("button", { name: "Back to dev" }).click();
+  await page.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  check(await page.locator("#view-message").isHidden(), "Back to dev returns to this Host");
+  await pickHost(page, "dev-old");
+  await page.locator("#view-message").getByText("dev-old runs an older vesta").waitFor({ timeout: 15000 });
+  check(true, "an older peer says so");
+
+  // Fleet: every Host's telemetry together.
+  await pickHost(page, "fleet");
+  await page.locator("#host").getByText("Fleet · 4 Hosts").waitFor({ timeout: 15000 });
+  check((await page.evaluate(() => location.hash)) === "#host=fleet", "the URL says Fleet");
+  await page.locator('[data-fv="dev-peer"] canvas').first().waitFor({ timeout: 15000 });
+  check((await page.locator('[data-fv="dev"] canvas').count()) > 0, "dev and dev-peer each have a VRAM chart");
+  check((await page.locator('[data-fv="dev-down"] .fv-down').textContent()).includes("dev-down did not answer"),
+    "a peer that does not answer says so in its block");
+  {
+    const old = await page.locator('[data-fv="dev-old"] .fv-down').textContent();
+    check(old.includes("Older vesta") && old.includes("Update vesta on dev-old"), "an older peer says so in its block");
+  }
+  check(await page.locator("#fs-notice").isVisible(), "the merged charts say which Hosts they leave out");
+  // dev answers a request every few seconds while a model runs, so dev-peer's rows may be past the first page.
+  for (let i = 0; i < 6 && (await page.locator("#fr-rows .c-host .chip", { hasText: "dev-peer" }).count()) === 0 && (await page.locator("#fr-more").isVisible()); i++) {
+    await page.click("#fr-more");
+  }
+  check((await page.locator("#fr-rows .c-host .chip", { hasText: "dev-peer" }).count()) > 0 &&
+    (await page.locator("#fr-rows .c-host .chip", { hasText: /^dev$/ }).count()) > 0, "the table merges both Hosts' requests");
+  check((await page.getAttribute('[data-fv="dev"] .fv-chart', "role")) === "slider" &&
+    /\d+ samples from/.test((await page.textContent('[data-fv="dev"] .fv-summary')) ?? ""), "a Host's VRAM chart is a slider that says what it shows");
+  await page.focus('[data-fv="dev"] .fv-chart');
+  await page.keyboard.press("ArrowLeft");
+  check((await page.textContent("#fv-when")) !== "Latest", "the arrow keys move every Host's readout along a Fleet VRAM chart");
+  await page.keyboard.press("Enter");
+  check(await page.locator("#fv-reset").isVisible(), "Enter pins the Fleet readouts");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#fv-reset").isHidden(), "Escape lifts the Fleet pin");
+  check((await page.locator("#fs-shapes").textContent()).includes("dev-peer"), "the speed charts name the Host shapes");
+  await page.click('[data-win="24h"]');
+  await page.locator('[data-fv="dev-peer"] canvas').first().waitFor({ timeout: 15000 });
+  check((await page.locator("#fr-rows tr").count()) > 0, "the 24 h window reloads every Host");
+  await page.click('[data-win="1h"]');
+  // The rail repaints every second; the keyboard focus on a Show button must survive it.
+  const show = page.locator('[data-fleet-host="dev-peer"] [data-host="dev-peer"]');
+  await show.focus();
+  await page.waitForTimeout(3000);
+  check(await show.evaluate((b) => b.isConnected && b === document.activeElement), "focus on a Fleet rail button survives 3 s of ticks");
+  await show.click();
+  await page.locator("#host").getByText("via dev").waitFor({ timeout: 15000 });
+  check(true, "Show on a Fleet card opens that Host");
+
+  await pickHost(page, "dev");
+  await page.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+
+  // Pools: each Pool with its members in order, what every Strategy says of them and why, and who sends to it; the Pool
+  // chip of a request in Recent requests opens its Pool.
+  await page.click('[data-view="pools"]');
+  await page.locator("#view-pools .pool").first().waitFor({ timeout: 15000 });
+  check((await page.locator("#view-pools .pool").evaluateAll((els) => els.map((e) => e.dataset.pool))).join() === "auto,default,small",
+    "the Pools view lists the Cookbook's Pools");
+  check((await page.locator("#pool-default .member").first().locator(".checks .drop").first().textContent())?.includes("ahead of Pace"),
+    "a Provider member the Pace drops says so, with the Plan's reason");
+  check((await page.locator("#pool-default .member .checks .drop", { hasText: "does not fit on dev" }).count()) === 1,
+    "a member that does not fit says why");
+  check((await page.locator("#pool-auto .pool-next").textContent())?.includes("Next request goes to inkling on dev"), "a Pool says where its next request goes");
+  check((await page.locator("#pool-small .who-roles li").count()) === 3 && (await page.locator("#pool-auto .who-clients li").count()) > 0,
+    "a Pool lists the Roles that point at it and the Clients that asked");
+  check((await page.locator("#pool-auto .pool-recent tbody tr").count()) > 0, "a Pool lists its newest requests with the reason");
+  check(/\d+ steps? · \d+ overrides?/.test((await page.locator("#pool-default .member .msig").first().textContent()) ?? ""),
+    "a Pool's member shows what the Harnesses' steps said of the choice: steps and overrides");
+  check((await page.locator("#pool-small .who-roles .kept b").allTextContents()).some((t) => /^\d+%$/.test(t)) && (await page.locator("#pool-small .who-roles .kept").count()) === 3,
+    "each Role that points at a Pool shows the share of its steps Vesta chose and the owner kept");
+  await page.click('[data-view="telemetry"]');
+  await page.locator("#req-rows .poolref").first().waitFor({ timeout: 10000 });
+  const chipPool = (await page.locator("#req-rows .poolref").first().textContent()) ?? "";
+  await page.locator("#req-rows .poolref").first().click();
+  await page.locator(`#pool-h-${chipPool}`).waitFor({ timeout: 15000 });
+  check((await page.title()) === "Pools · dev · vesta" && (await page.evaluate(() => document.activeElement?.id)) === `pool-h-${chipPool}`,
+    "the Pool chip of a request opens that Pool's section");
+  await page.click('[data-view="telemetry"]');
+
+  const state = await pairCtx.storageState();
+  await pairCtx.close();
+
+  // Streams: a hidden tab holds none (a browser allows six connections per origin on HTTP/1.1, and forgotten tabs would
+  // starve the one on screen), a shown one reopens them, and a stream that went quiet is replaced. EventSource is wrapped
+  // to count the open ones; document.hidden and Date.now are overridden, since headless Chromium never hides a page.
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+    const p = await ctx.newPage();
+    await p.addInitScript(() => {
+      window.__es = [];
+      window.__skew = 0;
+      const RealES = window.EventSource;
+      window.EventSource = class extends RealES {
+        constructor(...a) {
+          super(...a);
+          window.__es.push(this);
+        }
+      };
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + window.__skew;
+    });
+    const open = () => p.evaluate(() => window.__es.filter((e) => e.readyState !== 2).length);
+    const total = () => p.evaluate(() => window.__es.length);
+    const setHidden = (hidden) => p.evaluate((h) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+    const settle = (want) => p.waitForFunction((n) => window.__es.filter((e) => e.readyState !== 2).length === n, want, { timeout: 10000 });
+
+    await p.goto(base);
+    await p.locator("#live-text").getByText(/Live/).waitFor({ timeout: 15000 });
+    check((await open()) === 1, "a shown tab holds one stream");
+    await setHidden(true);
+    await settle(0);
+    check((await open()) === 0, "a hidden tab closes its stream");
+    await setHidden(false);
+    await p.locator("#live-text").getByText(/Live/).waitFor({ timeout: 15000 });
+    check((await open()) === 1, "a shown tab opens its stream again and says Live");
+
+    // A stream quiet for 35 s is replaced: jump the page's clock 40 s and let the next tick notice.
+    const before = await total();
+    await p.evaluate(() => { window.__skew = 40000; });
+    await p.waitForFunction((n) => window.__es.length > n, before, { timeout: 10000 });
+    await settle(1);
+    check((await open()) === 1, "a stream quiet for 35 s is replaced by one new stream");
+    await p.locator("#live-text").getByText(/Live/).waitFor({ timeout: 15000 });
+
+    // Fleet: one stream per Host, none while hidden, all back when shown.
+    await p.goto(base + "#host=fleet");
+    await p.locator("#fs-tps canvas").waitFor({ timeout: 15000 });
+    await p.waitForFunction(() => window.__es.filter((e) => e.readyState === 1).length > 1, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const hosts = await open();
+    check(hosts > 1, `Fleet holds one stream per Host (${hosts})`);
+    await setHidden(true);
+    await settle(0);
+    check((await open()) === 0, "a hidden Fleet tab closes every stream");
+    await setHidden(false);
+    await settle(hosts);
+    check((await open()) === hosts, "a shown Fleet tab opens them again");
+    await ctx.close();
+  }
+
+  // Layout: the rail does not move between views, a stopped model's card is compact, and a phone has a one-row top bar
+  // with the window picker in the Telemetry card; a tap on a model there scrolls its detail into view.
+  {
+    const sideX = (p) => p.evaluate(() => Math.round(document.querySelector(".side").getBoundingClientRect().x));
+    let ctx = await browser.newContext({ storageState: state, viewport: { width: 1400, height: 900 }, colorScheme: "dark" });
+    let p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(base);
+    await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+    const xs = [await sideX(p)];
+    for (const view of ["models", "roles"]) {
+      await p.click(`[data-view="${view}"]`);
+      await p.waitForTimeout(300);
+      xs.push(await sideX(p));
+    }
+    check(xs.every((x) => x === xs[0]), `the rail stays at one x across Telemetry, Models and Roles (${xs})`);
+    check(await p.evaluate(() => document.getElementById("win").parentElement.id === "topbar"), "on a desktop the window picker is in the top bar");
+    const labels = await p.evaluate(() => {
+      const style = (el) => { const s = getComputedStyle(el); return `${s.fontSize}/${s.fontWeight}/${s.textTransform}`; };
+      return [...document.querySelectorAll(".ro-k")].map(style);
+    });
+    // Basalt: a readout key is a mono micro-label, except a model alias, which keeps its case.
+    const labelStyles = new Set(["11px/600/uppercase", "13px/600/none"]);
+    check(labels.every((l) => labelStyles.has(l)), `every readout label is a micro-label or a model alias (${[...new Set(labels)]})`);
+    await ctx.close();
+
+    ctx = await browser.newContext({ storageState: state, viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+    p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(base);
+    await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+    await p.click("#rail-toggle");
+    const phone = await p.evaluate(() => ({
+      bar: Math.round(document.querySelector(".topbar").getBoundingClientRect().height),
+      win: Boolean(document.getElementById("win").closest(".panel-head")?.querySelector("#vram-h")),
+      cards: [...document.querySelectorAll("article.model:not(.unit).idle")].map((c) => ({ h: Math.round(c.getBoundingClientRect().height), foot: c.querySelector(".model-foot") !== null, why: c.querySelector(".reason") !== null, start: c.querySelector(".model-head button[data-act=up]") !== null })),
+    }));
+    check(phone.bar <= 64, `the phone's top bar is one row (${phone.bar} px)`);
+    check(phone.win, "on a phone the window picker is in the VRAM card's head");
+    check(phone.cards.length === 3 && phone.cards.every((c) => (c.why || c.h <= 120) && !c.foot && c.start), `stopped cards are compact, with Start in the head row (${JSON.stringify(phone.cards)})`);
+    await p.click('[data-win="24h"]');
+    check((await p.locator('[data-win="24h"]').getAttribute("aria-pressed")) === "true", "the window picker works from the card's head");
+    await p.click('[data-view="models"]');
+    await p.locator("#mlist [data-pick]").nth(1).waitFor({ timeout: 10000 });
+    await p.evaluate(() => scrollTo(0, 0));
+    await p.locator("#mlist [data-pick]").nth(1).click();
+    await p.waitForTimeout(1200);
+    const seen = await p.evaluate(() => ({ y: scrollY, top: document.getElementById("mdetail").getBoundingClientRect().top, vh: innerHeight }));
+    check(seen.y > 0 && seen.top >= 0 && seen.top < seen.vh / 2, `a tap on a model scrolls its detail into view (${JSON.stringify(seen)})`);
+    await ctx.close();
+  }
+
+  const shots = [
+    { name: "deck-dark", width: 1280, height: 800, scheme: "dark" },
+    { name: "deck-light", width: 1280, height: 800, scheme: "light" },
+    { name: "phone-dark", width: 390, height: 844, scheme: "dark" },
+    { name: "phone-light", width: 390, height: 844, scheme: "light" },
+    { name: "models-deck-dark", width: 1280, height: 800, scheme: "dark", hash: "#models" },
+    { name: "models-phone-light", width: 390, height: 844, scheme: "light", hash: "#models" },
+    { name: "models-room-deck-dark", width: 1280, height: 800, scheme: "dark", hash: "#models", pick: "atlas-120b" },
+    { name: "models-room-phone-dark", width: 390, height: 844, scheme: "dark", hash: "#models", pick: "atlas-120b" },
+    { name: "peer-deck-dark", width: 1280, height: 800, scheme: "dark", hash: "#host=dev-peer" },
+    { name: "peer-phone-dark", width: 390, height: 844, scheme: "dark", hash: "#host=dev-peer" },
+    { name: "down-deck-dark", width: 1280, height: 800, scheme: "dark", hash: "#host=dev-down" },
+    { name: "fleet-deck-dark", width: 1280, height: 800, scheme: "dark", hash: "#host=fleet" },
+    { name: "fleet-deck-light", width: 1280, height: 800, scheme: "light", hash: "#host=fleet" },
+    { name: "fleet-phone-dark", width: 390, height: 844, scheme: "dark", hash: "#host=fleet" },
+    { name: "roles-deck-dark", width: 1280, height: 800, scheme: "dark", hash: "#view=roles" },
+    { name: "roles-deck-light", width: 1280, height: 800, scheme: "light", hash: "#view=roles" },
+    { name: "roles-phone-light", width: 390, height: 844, scheme: "light", hash: "#view=roles" },
+  ];
+  for (const s of shots) {
+    const ctx = await browser.newContext({
+      storageState: state,
+      viewport: { width: s.width, height: s.height },
+      colorScheme: s.scheme,
+    });
+    const p = await ctx.newPage();
+    await p.goto(base + (s.hash || ""));
+    await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+    if (s.pick) {
+      await p.locator(`#mlist [data-pick="${s.pick}"]`).click();
+      await p.locator(".mstrip").waitFor({ timeout: 10000 });
+    } else if (s.hash === "#models") {
+      await p.locator('#mlist [data-pick="inkling-2-mini"]').click();
+      await p.locator('[data-edit="dev/inkling-2-mini.dev.256k"]').click();
+      await p.locator("#pv-argv").getByText("--ctx").waitFor({ timeout: 10000 });
+    } else if (s.hash === "#host=dev-down") {
+      await p.locator("#view-message h2").waitFor({ timeout: 15000 });
+    } else if (s.hash === "#view=roles") {
+      await p.locator(".plans-table").waitFor({ timeout: 15000 });
+    } else if (s.hash === "#host=fleet") {
+      await p.locator("#fs-tps canvas").waitFor({ timeout: 15000 });
+      await p.waitForTimeout(500);
+    } else {
+      await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+      if (!s.hash) {
+        // Recent requests: the id is in every row's title; only the phone layout writes it out, under the numbers.
+        const rid = await p.evaluate(() => {
+          const row = document.querySelector("#req-rows tr[data-id]");
+          const cell = row?.querySelector(".c-rid");
+          return { title: row?.title ?? "", text: cell?.textContent ?? "", shown: cell ? getComputedStyle(cell).display !== "none" : false };
+        });
+        const wide = s.width > 770;
+        check(/^Request ID req_[0-9a-f]{12}$/.test(rid.title) && rid.title.endsWith(rid.text) && rid.shown === !wide,
+          `${s.name}: a request row carries its id (${JSON.stringify(rid)}), written out only on a phone`);
+      }
+    }
+    const file = path.join(outDir, `${s.name}.png`);
+    await p.screenshot({ path: file, fullPage: true });
+    check(true, `screenshot ${file}`);
+    await ctx.close();
+  }
+
+  // The theme pick: Auto follows the OS, Dark and Light are kept across a reload; then the Roles view's Plans card.
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(base);
+    await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+    const theme = () => p.evaluate(() => document.documentElement.dataset.theme);
+    check((await theme()) === "dark", "Auto shows dark under a dark OS");
+    await p.emulateMedia({ colorScheme: "light" });
+    await p.waitForFunction(() => document.documentElement.dataset.theme === "light", null, { timeout: 5000 });
+    check(true, "Auto follows the OS when it turns light");
+    await p.click("#theme-btn");
+    check((await theme()) === "dark" && (await p.evaluate(() => localStorage.getItem("vesta.theme"))) === "dark", "Dark overrides a light OS and is stored");
+    await p.reload();
+    await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+    check((await theme()) === "dark" && (await p.locator("#theme-btn").getAttribute("data-choice")) === "dark",
+      "the pick survives a reload");
+    await p.click("#theme-btn");
+    await p.click("#theme-btn");
+    check((await theme()) === "light" && (await p.evaluate(() => localStorage.getItem("vesta.theme"))) === null, "Auto again follows the OS and drops the stored pick");
+    await p.evaluate(() => { location.hash = "#view=roles"; });
+    await p.locator(".plans-table").waitFor({ timeout: 15000 });
+    const plans = await p.locator(".plans-table tbody tr").count();
+    const text = (await p.textContent(".plans-table")) ?? "";
+    check(plans === 5 && text.includes("ahead of Pace, so it goes last") && text.includes("out of quota") && text.includes("pays per token"),
+      `the Plans card lists each Plan and what Pace does to it (${plans} rows)`);
+    check((await p.locator(".plans-table tr.stale").count()) === 1, "a Plan whose reading is stale is marked");
+    // The judge's keys act inside the judge only: a stray 1, 2, 3 or u elsewhere on the page changes no verdict.
+    await p.locator("button[data-judge]:not([disabled])").first().click();
+    await p.locator("#judge .verdict").first().waitFor({ timeout: 15000 });
+    const judged = () => p.textContent("#judge .panel-head .num");
+    const before = await judged();
+    await p.evaluate(() => document.activeElement?.blur());
+    await p.keyboard.press("1");
+    await p.waitForTimeout(500);
+    check((await judged()) === before, "a judge key pressed with the focus outside the judge does nothing");
+    await p.focus("#judge-h");
+    await p.keyboard.press("1");
+    await p.waitForFunction((was) => document.querySelector("#judge .panel-head .num")?.textContent !== was, before, { timeout: 15000 });
+    check(true, "the same key inside the judge gives a verdict");
+    check((await p.locator("#judge pre[role=region][tabindex='0'][aria-label]").count()) > 0, "the judge's texts are focusable regions");
+    await ctx.close();
+  }
+
+  // Last, because a forced start that reaches Ready makes the Fleet's Models view call that recipe runnable. A start
+  // refused for room says so in the UI's words, with a button that starts it anyway (a forced start).
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(base);
+    await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+    await p.click('[data-act="up"][data-model="atlas"]');
+    await p.locator("#toast.show .toast-act").waitFor({ timeout: 30000 });
+    check(await p.evaluate(() => document.activeElement?.classList.contains("toast-act")), "a toast's button takes focus");
+    await p.waitForFunction(() => document.getElementById("toast-alert").textContent.includes("Needs 4096 GiB RAM"), null, { timeout: 5000 });
+    check(true, "a failure is spoken from the alert region");
+    await p.keyboard.press("Escape");
+    check(await p.evaluate(() => document.activeElement?.dataset?.model === "atlas" && document.activeElement.dataset.act === "up"), "Escape closes the toast and focus returns to atlas's Start");
+    await p.waitForTimeout(400);
+    check(await p.evaluate(() => getComputedStyle(document.getElementById("toast")).visibility === "hidden"), "a closed toast is hidden from the accessibility tree and the tab order");
+    await p.click('[data-act="up"][data-model="atlas"]');
+    await p.locator("#toast.show .toast-act").waitFor({ timeout: 30000 });
+    const refused = (await p.textContent("#toast")) ?? "";
+    check(refused.includes("Needs 4096 GiB RAM") && !refused.includes("vesta "), `a no-room start names the shortfall and no CLI command (got "${refused}")`);
+    check((await p.textContent("#toast .toast-act")) === "Start anyway", "the toast offers Start anyway");
+    await p.screenshot({ path: path.join(outDir, "toast-no-room.png") });
+    await p.click("#toast .toast-act");
+    await card(p, "atlas").getByText("Running", { exact: true }).waitFor({ timeout: 30000 });
+    check(true, "Start anyway starts the model that was refused");
+    await p.click('[data-act="down"][data-model="atlas"]');
+    await card(p, "atlas").getByText("Stopped", { exact: true }).waitFor({ timeout: 30000 });
+    await ctx.close();
+  }
+
+  // Models and Roles under Fleet work from this Host, and the page says so.
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(`${base}#host=fleet&view=models`);
+    await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+    await p.locator("#hostnote").waitFor({ state: "visible", timeout: 10000 });
+    check((await p.textContent("#hostnote")).includes("Models and Roles work from dev here"), "Fleet's Models view says it works from this Host");
+    await p.locator("#mlist [data-pick]").first().waitFor({ timeout: 10000 });
+    await p.screenshot({ path: path.join(outDir, "fleet-models-deck-dark.png") });
+    await p.click('[data-view="roles"]');
+    check((await p.textContent("#hostnote")).includes("Models and Roles work from dev here"), "Fleet's Roles view says so too");
+    await p.click('[data-view="telemetry"]');
+    check(await p.locator("#hostnote").isHidden(), "Fleet's Telemetry has no such line");
+    await ctx.close();
+  }
+
+  // State across Host switches. Each case slows or fails the replies of the Host being loaded, switches, and looks at
+  // what the page shows (and sends) in the meantime. Last: Judge all's verdict stays in the fake Auditions.
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+    const newPage = async () => {
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => pageErrors.push(String(e)));
+      return p;
+    };
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const reaches = (promise) => promise.then(() => true, () => false);
+    // slow answers the calls matching re after ms (a page closed meanwhile no longer takes the reply).
+    const slow = (p, re, ms) => p.route(re, async (route) => {
+      await sleep(ms);
+      await route.continue().catch(() => {});
+    });
+    const posts = (p) => {
+      const urls = [];
+      p.on("request", (r) => { if (r.method() === "POST") urls.push(new URL(r.url()).pathname); });
+      return urls;
+    };
+
+    // Models: while the peer loads, the rows and buttons of the Host before are gone, so no Start goes to the peer.
+    {
+      const p = await newPage();
+      const sent = posts(p);
+      await slow(p, /\/ui\/api\/hosts\/dev-peer\/(status|models)/, 3000);
+      await p.goto(`${base}#view=models&model=inkling-2-mini`);
+      await p.locator("#mdetail button[data-act]").first().waitFor({ timeout: 15000 });
+      await pickHost(p, "dev-peer");
+      check((await p.locator("#mlist [data-pick]").count()) === 0 && (await p.locator("#mdetail button").count()) === 0,
+        "after a Host switch Models shows no row or button of the Host before while the next one loads");
+      await p.locator("#mlist [data-pick]").first().waitFor({ timeout: 15000 });
+      check(sent.filter((u) => u.endsWith("/up")).length === 0, "and nothing was started meanwhile");
+      await p.close();
+    }
+
+    // Roles: the same, and a Save to Cookbook cannot reach the next Host.
+    {
+      const p = await newPage();
+      const sent = posts(p);
+      await slow(p, /\/ui\/api\/hosts\/dev-peer\/(roles|plans|auditions)/, 3000);
+      await p.goto(`${base}#view=roles`);
+      await p.locator("#roles-summary button[data-save]").first().waitFor({ timeout: 15000 });
+      await pickHost(p, "dev-peer");
+      check((await p.locator("#roles-summary button[data-save]").count()) === 0 && ((await p.textContent("#roles-summary")) ?? "").includes("Loading"),
+        "after a Host switch Roles shows Loading, not the Host before's Save buttons");
+      await p.locator("#roles-summary button[data-save], #roles-summary .empty-h, #roles-summary .roles-table").first().waitFor({ timeout: 15000 });
+      check(sent.filter((u) => u.endsWith("/auditions/save")).length === 0, "and nothing was saved meanwhile");
+      await p.close();
+    }
+
+    // A window read that answers late is not drawn over the Host or window picked since.
+    {
+      const p = await newPage();
+      const gib = async () => /of ([\d.]+) GiB/.exec((await p.textContent("#vram-summary")) ?? "")?.[1];
+      await p.goto(base);
+      await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+      const own = await gib();
+      await slow(p, /\/ui\/api\/series\?window=24h/, 3000);
+      await p.click('button[data-win="24h"]');
+      await pickHost(p, "dev-peer");
+      await p.locator("#host").getByText("via dev").waitFor({ timeout: 15000 });
+      await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+      await sleep(500);
+      const peer = await gib();
+      check(peer && peer !== own, `the fake peer's VRAM differs from this Host's (${peer} / ${own} GiB)`);
+      await sleep(3500);
+      check((await gib()) === peer, "a 24h reply for the Host before is not drawn over the peer's window");
+      await p.close();
+    }
+    {
+      const p = await newPage();
+      const samples = async () => Number(/(\d+) samples/.exec((await p.textContent("#vram-summary")) ?? "")?.[1]);
+      await p.goto(base);
+      await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+      let late = false;
+      await p.route(/\/ui\/api\/series\?window=7d/, async (route) => {
+        await sleep(3000);
+        await route.continue().catch(() => {});
+        late = true;
+      });
+      await p.click('button[data-win="7d"]');
+      await p.click('button[data-win="24h"]');
+      await p.waitForFunction(() => document.querySelector('button[data-win="24h"]').getAttribute("aria-pressed") === "true");
+      await sleep(1500);
+      const picked = await samples(); // the 24h window's: 7d has far fewer, at its coarser step
+      while (!late) await sleep(100);
+      await sleep(700);
+      check(picked > 20 && (await samples()) >= picked, `a 7d reply that comes after 24h was picked is not drawn (${picked} samples, then ${await samples()})`);
+      await p.close();
+    }
+
+    // A Host whose load fails is tried again: the page does not stay on Connecting with the Host before's rows.
+    {
+      const p = await newPage();
+      await p.goto(`${base}#host=dev-peer`);
+      await card(p, "glimmer").waitFor({ timeout: 15000 });
+      let failed = 0;
+      await p.route(/\/ui\/api\/status$/, (route) => {
+        if (failed++ === 0) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "restarting" }) });
+        return route.continue();
+      });
+      await pickHost(p, "dev");
+      const stopped = await reaches(p.waitForFunction(() => document.getElementById("live-text").textContent !== "Connecting…", null, { timeout: 2500 }));
+      check(stopped && failed === 1, "a failed load of this Host stops saying Connecting…");
+      check(await reaches(card(p, "atlas").waitFor({ timeout: 10000 })) && failed >= 2, "and loads this Host again by itself");
+      check(await reaches(p.locator("#live-text").getByText(/Live/).waitFor({ timeout: 15000 })), "with its live stream");
+      await p.close();
+    }
+
+    // The editor's profile read that answers after another model or Host was picked does not open the editor.
+    {
+      const p = await newPage();
+      await p.goto(`${base}#view=models&model=inkling-2-mini`);
+      await p.locator('#mdetail button[data-edit]').first().waitFor({ timeout: 15000 });
+      await slow(p, /\/ui\/api\/profiles/, 2000);
+      await p.locator('#mdetail button[data-edit]').first().click();
+      await p.click('#mlist [data-pick="coder-3d"]');
+      await sleep(3000);
+      check(await p.locator("#editor").isHidden(), "the editor does not open under a model picked while its profile was loading");
+      await p.close();
+    }
+
+    // A next pair that fails after the Host was switched is the old Host's business: no error, no panel unlocked.
+    {
+      const p = await newPage();
+      const toasts = [];
+      await p.goto(`${base}#view=roles`);
+      await p.locator("button[data-judge-all]").waitFor({ timeout: 15000 });
+      await p.click("button[data-judge-all]");
+      await p.locator('#judge button[data-pick="A"]').waitFor({ timeout: 15000 });
+      await p.route(/\/ui\/api\/auditions\/next/, async (route) => {
+        await sleep(2000);
+        await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "boom" }) }).catch(() => {});
+      });
+      await p.click('#judge button[data-pick="A"]');
+      await pickHost(p, "dev-peer");
+      for (let i = 0; i < 30; i++) {
+        toasts.push((await p.textContent("#toast")) ?? "");
+        await sleep(100);
+      }
+      check(!toasts.some((t) => t.includes("Cannot set properties") || t.includes("next pair")), "a failed next pair after a Host switch raises no error");
+      await p.close();
+    }
+    await ctx.close();
+  }
+
+  // First run: a Host with nothing to run, and a Host with no peers. Each gets its own browser context, so its pairing
+  // cookie does not meet the main server's.
+  for (const [kind, url] of Object.entries(flagURLs)) await firstRun(kind, url);
+
+  check(pageErrors.length === 0, `no page errors${pageErrors.length ? `: ${pageErrors.join(" | ")}` : ""}`);
+} catch (err) {
+  failures.push(String(err));
+  console.log(`FAIL ${err}`);
+} finally {
+  await browser.close();
+}
+console.log(failures.length ? `${failures.length} check(s) failed` : "all checks passed");
+process.exit(failures.length ? 1 : 0);

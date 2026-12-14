@@ -1,0 +1,215 @@
+package berth
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/gtrias/vesta/internal/atomicfile"
+)
+
+// Release is the Berth version vesta pins. SHA256 is the linux/amd64 binary's digest from SHA256SUMS of that release;
+// the install refuses any other bytes.
+const (
+	ReleaseVersion = "v0.6.1"
+	ReleaseURL     = "https://github.com/T-Crypt/berth/releases/download/v0.6.1/berth-linux-amd64"
+	ReleaseSHA256  = "f2c68deaccc9e198c66de2e6c67b1063641661e463c9197de9a62f779b1c8f4d"
+)
+
+// maxRelease bounds the download; the release binary is a few tens of MiB.
+const maxRelease = 256 << 20
+
+// defaultConfig is written only when berth.toml does not exist yet. A berth.toml with only comments is valid: a
+// missing or empty file means Berth's built-in defaults.
+const defaultConfig = `# berth.toml written by vesta. Berth runs on its built-in defaults; add settings here only
+# when vesta needs them. Check with: berth config check --strict
+`
+
+// Runner runs one command and sends its output to out. The Berth binary and systemctl both go through it.
+type Runner func(ctx context.Context, out io.Writer, name string, args ...string) error
+
+// InstallOptions configures Install. Out receives the output of the commands and must not be nil.
+type InstallOptions struct {
+	Bin        string // where the berth binary goes (host.json berth.bin)
+	ConfigPath string // berth.toml; written when missing
+	URL        string // "" = ReleaseURL
+	SHA256     string // "" = ReleaseSHA256
+	Service    bool   // ConfigPath must be ServiceConfigPath: the unit runs `berth daemon` without --config
+	Run        Runner // nil = run the command
+	Out        io.Writer
+}
+
+// Install downloads the pinned Berth release, verifies it, writes it to o.Bin, writes berth.toml when missing,
+// validates the config, and creates the systemd user directory and installs and starts the user service with `berth service install`. Re-running with the
+// pinned binary already in place leaves it alone and downloads nothing; replacing a different binary restarts berthd
+// so it runs the new one.
+func Install(ctx context.Context, o InstallOptions) error {
+	url, want := o.URL, o.SHA256
+	if url == "" {
+		url = ReleaseURL
+	}
+	if want == "" {
+		want = ReleaseSHA256
+	}
+	run := o.Run
+	if run == nil {
+		run = execRun
+	}
+	bin, err := filepath.Abs(o.Bin)
+	if err != nil {
+		return err
+	}
+	if o.Service {
+		svc, err := ServiceConfigPath()
+		if err != nil {
+			return err
+		}
+		if cfg, err := filepath.Abs(o.ConfigPath); err != nil {
+			return err
+		} else if cfg != svc {
+			return fmt.Errorf("berth.toml %s is not the file berthd reads (%s): the service runs without --config", cfg, svc)
+		}
+	}
+	existing, exists, err := fileSHA256(bin)
+	if err != nil {
+		return err
+	}
+	replaced := false
+	switch {
+	case exists && existing == want:
+		// The pinned binary is already in place: no download, so a re-run works offline.
+		fmt.Fprintf(o.Out, "berth %s already installed at %s\n", ReleaseVersion, bin)
+	default:
+		data, err := fetch(ctx, url)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		if got := hex.EncodeToString(sum[:]); got != want {
+			return fmt.Errorf("berth download sha256 %s, want %s: refusing to install", got, want)
+		}
+		if err := writeExecutable(bin, data); err != nil {
+			return err
+		}
+		replaced = exists
+	}
+	if err := writeConfigIfMissing(o.ConfigPath); err != nil {
+		return err
+	}
+	if err := run(ctx, o.Out, bin, "config", "check", "--config", o.ConfigPath, "--strict"); err != nil {
+		return err
+	}
+	if o.Service {
+		// `berth service install` writes the unit here and fails when the directory is missing (a fresh Host).
+		cfgDir, err := os.UserConfigDir()
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Join(cfgDir, "systemd", "user"), 0o755); err != nil {
+			return err
+		}
+	}
+	if err := run(ctx, o.Out, bin, "service", "install"); err != nil {
+		return err
+	}
+	if replaced {
+		if err := run(ctx, o.Out, "systemctl", "--user", "restart", "berthd"); err != nil {
+			return fmt.Errorf("restart berthd after upgrade: %w", err)
+		}
+		fmt.Fprintf(o.Out, "restarted berthd so the running daemon uses the new %s binary\n", ReleaseVersion)
+	}
+	fmt.Fprintf(o.Out, "berth installed at %s; host.json berth.bin must name it\n", bin)
+	return nil
+}
+
+// ServiceConfigPath is the berth.toml the user service reads. The unit runs `berth daemon` with no --config and no
+// BERTH_CONFIG, so the daemon reads <user config dir>/berth/berth.toml (berth/internal/cli/daemon.go:52).
+func ServiceConfigPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "berth", "berth.toml"), nil
+}
+
+// fetch GETs url and returns the body; any status other than 200 is an error, and so is a body over maxRelease.
+func fetch(ctx context.Context, url string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRelease+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxRelease {
+		return nil, fmt.Errorf("GET %s: body exceeds %d bytes", url, maxRelease)
+	}
+	return data, nil
+}
+
+// fileSHA256 returns the hex SHA-256 of the file at path; exists is false when there is no such file.
+func fileSHA256(path string) (sum string, exists bool, err error) {
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", false, err
+	}
+	return hex.EncodeToString(h.Sum(nil)), true, nil
+}
+
+// writeExecutable writes data to path atomically, mode 0755, through a temp file in the same directory.
+func writeExecutable(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return atomicfile.Write(path, data, 0o755)
+}
+
+// writeConfigIfMissing creates berth.toml with defaultConfig when the file does not exist. An existing file is kept.
+func writeConfigIfMissing(path string) error {
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return atomicfile.Write(path, []byte(defaultConfig), 0o644)
+}
+
+// execRun is the Runner for real commands. A failure names the command.
+func execRun(ctx context.Context, out io.Writer, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stdout = out
+	cmd.Stderr = out
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	}
+	return nil
+}

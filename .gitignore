@@ -1,0 +1,7 @@
+.superpowers/
+.wrangler/
+.kata.local.toml
+/vesta
+/cmd/vesta/vesta
+scripts/landing/config.local.json
+.worktrees/

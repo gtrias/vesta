@@ -1,0 +1,214 @@
+// Package cookbook loads the cookbook and the Registry (same layout), merges them, resolves names
+// to recipes, pins launches the way the Registry does, and checks the cookbook's own recipes.
+package cookbook
+
+import (
+	"encoding/json"
+	"fmt"
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+// OneOrMany is a JSON string or array of strings. The Registry writes both forms: 35 launches use an
+// array entrypoint; 80 weights entries use a string files value, where "" means none.
+type OneOrMany []string
+
+// UnmarshalJSON accepts a string (empty means none) or an array of strings.
+func (o *OneOrMany) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*o = nil
+		if s != "" {
+			*o = OneOrMany{s}
+		}
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(b, &list); err != nil {
+		return err
+	}
+	*o = list
+	return nil
+}
+
+type Card struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Vendor  string    `json:"vendor"`
+	Backend string    `json:"backend"`
+	VRAMGB  int       `json:"vram_gb"`
+	Match   CardMatch `json:"match"`
+}
+
+// CardMatch is how a program recognises the card. Vesta reads only whether the card shares its memory with the CPU,
+// which changes how vLLM must load weights.
+type CardMatch struct {
+	UnifiedMemory bool `json:"unifiedMemory"`
+}
+
+type Weights struct {
+	Repo     string    `json:"repo"`
+	Revision string    `json:"revision"`
+	At       string    `json:"at"`
+	Layout   string    `json:"layout"`
+	Files    OneOrMany `json:"files"`
+}
+
+type Launch struct {
+	ID         string            `json:"id"`
+	Kind       string            `json:"kind"`   // "host" or "" (container)
+	Engine     string            `json:"engine"` // "basalt", "llama.cpp", ...
+	Image      string            `json:"image"`  // container: "repo:tag@sha256:<hex>" or "repo@sha256:<hex>"
+	Entrypoint OneOrMany         `json:"entrypoint"`
+	Args       []string          `json:"args"`
+	Command    []string          `json:"command"` // host
+	Install    string            `json:"install"` // host: "file:///abs/path#sha256=<hex>" or URL#sha256=<hex>
+	Env        map[string]string `json:"env"`
+	Port       int               `json:"port"`
+	Shm        string            `json:"shm"`
+	Cache      string            `json:"cache"` // container: path mounted read-write from a per-launch dir kept across starts
+	Weights    []Weights         `json:"weights"`
+	Ctx        int               `json:"ctx"`
+	Seqs       int               `json:"seqs"`
+	Vision     bool              `json:"vision"`
+	Backend    string            `json:"backend"`
+	Config     *LaunchConfig     `json:"config"`    // a file a container launch has mounted at config.at; a host launch with one is refused
+	Nix        *NixInstall       `json:"nix"`       // Vesta's own: the engine is a package of the Cookbook's flake
+	APIKey     *APIKey           `json:"api_key"`   // Vesta's own: how the engine is told to require a key; nil starts it open
+	Resources  map[string]any    `json:"resources"` // the Registry's container limits (memory, memlock); Vesta applies none, so Catalog.Launch refuses one
+	Companion  map[string]any    `json:"companion"` // the Registry's second container; Vesta starts none, so Catalog.Launch refuses one
+	Prepare    map[string]any    `json:"prepare"`   // the Registry's one-off preparation of a mount (a packed store); Vesta runs none, so Catalog.Launch refuses one
+	Raw        map[string]any    `json:"-"`         // the file as decoded with UseNumber, for Pin
+}
+
+// NixInstall is a launch whose engine is a package of the Cookbook's Nix flake (nix/flake.nix), pinned by its store
+// path in Install ("nix:/nix/store/..."). Prepare, when set, runs once in the launch's run directory after the build
+// (vesta install); "${nix}" in it, and in Command, is the store path.
+type NixInstall struct {
+	Package string   `json:"package"`
+	Prepare []string `json:"prepare"`
+}
+
+// NixOut is the store path a Nix launch pins in Install, and whether l is a Nix launch that pins one.
+func (l Launch) NixOut() (string, bool) {
+	if l.Nix == nil {
+		return "", false
+	}
+	out, ok := strings.CutPrefix(l.Install, "nix:")
+	return out, ok && strings.HasPrefix(out, "/nix/store/") && len(out) > len("/nix/store/")
+}
+
+// ImageRef is the image a container launch runs, as docker run is given it: Image with any ":tag" removed before
+// "@sha256:", keeping the digest. vesta install pulls the same reference, so a pulled image is the one a start finds.
+func (l Launch) ImageRef() string {
+	repo, digest, ok := strings.Cut(l.Image, "@")
+	if !ok {
+		return l.Image
+	}
+	if i := strings.LastIndex(repo, ":"); i >= 0 && !strings.Contains(repo[i:], "/") {
+		repo = repo[:i]
+	}
+	return repo + "@" + digest
+}
+
+// LaunchConfig is a config file a launch needs: inline Text written at At, or a File kept next to the profile.
+type LaunchConfig struct {
+	At   string `json:"at"`
+	Text string `json:"text"`
+	File string `json:"file"`
+}
+
+type Proof struct {
+	At           string  `json:"at"`
+	On           string  `json:"on"`
+	GPU          string  `json:"gpu"`
+	LaunchSHA256 string  `json:"launch_sha256"`
+	Gates        string  `json:"gates"`
+	TPS          float64 `json:"tps"`
+	Prefill      float64 `json:"prefill"`
+	Served       string  `json:"served"`
+	Log          string  `json:"log"`
+	Withdrawn    bool    `json:"withdrawn"`
+	Reported     bool    `json:"reported"` // published by its author, not run by the Registry's lab
+}
+
+type Recipe struct {
+	ID      string         `json:"-"` // "<card>/<file stem>", e.g. "rtx-5090-32gb/inkling-2-mini.basalt.256k"
+	Model   string         `json:"model"`
+	Weights string         `json:"weights"`           // "org/repo@<40 hex>"
+	Adapter *Adapter       `json:"adapter,omitempty"` // Vesta's own: a LoRA adapter over Weights; nil for none
+	Engine  string         `json:"engine"`            // "<launch id>@<pin[:12]>"
+	Set     map[string]any `json:"set"`               // numbers as json.Number
+	Card    string         `json:"card"`
+	Proof   []Proof        `json:"proof"`
+	Draft   bool           `json:"-"` // read from drafts/
+	Source  string         `json:"-"` // "cookbook" or "registry"
+	Path    string         `json:"-"` // file path relative to its source directory, "drafts/nvidia/<card>/<stem>.json"
+}
+
+// Adapter is a LoRA adapter a recipe applies over its weights: a file or directory at Path inside the pinned Weights
+// repo. It is Vesta's own extension of the Registry's recipe; only a container template profile with adapter_args
+// runs one.
+type Adapter struct {
+	Weights string `json:"weights"` // "org/repo@<40 hex>"
+	Path    string `json:"path"`    // inside that repo, e.g. "lora-F16.gguf", or "vllm" for a directory
+}
+
+// check reports adapter weights that are not pinned, and a path that is empty or leaves the repo.
+func (a Adapter) check() error {
+	if !weightsRE.MatchString(a.Weights) {
+		return fmt.Errorf("adapter weights %q is not org/repo@<40 hex>", a.Weights)
+	}
+	if !filepath.IsLocal(a.Path) {
+		return fmt.Errorf("adapter path %q: want a file or directory inside the adapter's weights", a.Path)
+	}
+	return nil
+}
+
+// noAdapter ends the error for a recipe with an adapter whose launch cannot apply one.
+const noAdapter = "takes no LoRA adapter: only a container template profile with adapter_args applies one"
+
+// Short is the recipe's file stem, e.g. "inkling-2-mini.basalt.256k".
+func (r Recipe) Short() string { return path.Base(r.ID) }
+
+// LaunchID is Engine before "@".
+func (r Recipe) LaunchID() string {
+	id, _, _ := strings.Cut(r.Engine, "@")
+	return id
+}
+
+// PinPrefix is Engine after "@".
+func (r Recipe) PinPrefix() string {
+	_, pin, _ := strings.Cut(r.Engine, "@")
+	return pin
+}
+
+// Proven reports whether the recipe is not a draft and has at least one proof that is not withdrawn.
+func (r Recipe) Proven() bool {
+	if r.Draft {
+		return false
+	}
+	for _, p := range r.Proof {
+		if !p.Withdrawn {
+			return true
+		}
+	}
+	return false
+}
+
+type Catalog struct {
+	Cards       map[string]Card
+	Launches    map[string]Launch  // frozen launches
+	Profiles    map[string]Profile // template profiles
+	Recipes     []Recipe
+	Aliases     map[string]string            // alias -> recipe ID
+	Default     string                       // the alias clients ask for by default (vesta/default.json); "" for none
+	Pools       map[string]Pool              // Pool name -> its members in order (vesta/pools.json); nil for none
+	Roles       map[string]map[string]string // Harness -> Role -> the Pool it points at (vesta/roles.json); nil for none
+	Plans       map[string]Plan              // Plan name -> how it pays a Provider (vesta/plans.json); nil for none
+	Pace        Pace                         // the thresholds Pace is judged by (vesta/pace.json); zero for the defaults
+	PaceRefused []error                      // why Load refused vesta/pace.json, leaving Pace zero; Check reports them
+	Dialects    map[string]string            // launch or profile ID -> dialect name
+	Models      map[string]map[string]any
+}

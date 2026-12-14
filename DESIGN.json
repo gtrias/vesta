@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T15:19:33+00:00",
+  "title": "Design System: Vesta web UI",
+  "extensions": {
+    "colorMeta": {
+      "phosphor-blue": {
+        "role": "primary",
+        "displayName": "Phosphor Blue",
+        "canonical": "hsl(202 100% 67%)",
+        "tonalRamp": [
+          "oklch(15% 0.132 238)",
+          "oklch(26% 0.132 238)",
+          "oklch(37% 0.132 238)",
+          "oklch(48% 0.132 238)",
+          "oklch(59% 0.132 238)",
+          "oklch(70% 0.132 238)",
+          "oklch(82% 0.132 238)",
+          "oklch(95% 0.132 238)"
+        ]
+      },
+      "steady-green": {
+        "role": "secondary",
+        "displayName": "Steady Green",
+        "canonical": "hsl(151 59% 59%)",
+        "tonalRamp": [
+          "oklch(15% 0.14 160)",
+          "oklch(26% 0.14 160)",
+          "oklch(37% 0.14 160)",
+          "oklch(48% 0.14 160)",
+          "oklch(59% 0.14 160)",
+          "oklch(70% 0.14 160)",
+          "oklch(82% 0.14 160)",
+          "oklch(95% 0.14 160)"
+        ]
+      },
+      "caution-amber": {
+        "role": "secondary",
+        "displayName": "Caution Amber",
+        "canonical": "hsl(43 100% 60%)",
+        "tonalRamp": [
+          "oklch(15% 0.162 85)",
+          "oklch(26% 0.162 85)",
+          "oklch(37% 0.162 85)",
+          "oklch(48% 0.162 85)",
+          "oklch(59% 0.162 85)",
+          "oklch(70% 0.162 85)",
+          "oklch(82% 0.162 85)",
+          "oklch(95% 0.162 85)"
+        ]
+      },
+      "fault-red": {
+        "role": "secondary",
+        "displayName": "Fault Red",
+        "canonical": "hsl(0 100% 69%)",
+        "tonalRamp": [
+          "oklch(15% 0.193 24)",
+          "oklch(26% 0.193 24)",
+          "oklch(37% 0.193 24)",
+          "oklch(48% 0.193 24)",
+          "oklch(59% 0.193 24)",
+          "oklch(70% 0.193 24)",
+          "oklch(82% 0.193 24)",
+          "oklch(95% 0.193 24)"
+        ]
+      },
+      "instrument-black": {
+        "role": "neutral",
+        "displayName": "Instrument Black",
+        "canonical": "#07080a",
+        "tonalRamp": [
+          "oklch(15% 0.005 262)",
+          "oklch(26% 0.005 262)",
+          "oklch(37% 0.005 262)",
+          "oklch(48% 0.005 262)",
+          "oklch(59% 0.005 262)",
+          "oklch(70% 0.005 262)",
+          "oklch(82% 0.005 262)",
+          "oklch(95% 0.005 262)"
+        ]
+      },
+      "panel-graphite": {
+        "role": "neutral",
+        "displayName": "Panel Graphite",
+        "canonical": "#101111",
+        "tonalRamp": [
+          "oklch(15% 0.002 197)",
+          "oklch(26% 0.002 197)",
+          "oklch(37% 0.002 197)",
+          "oklch(48% 0.002 197)",
+          "oklch(59% 0.002 197)",
+          "oklch(70% 0.002 197)",
+          "oklch(82% 0.002 197)",
+          "oklch(95% 0.002 197)"
+        ]
+      },
+      "readout-white": {
+        "role": "neutral",
+        "displayName": "Readout White",
+        "canonical": "#f9f9f9",
+        "tonalRamp": [
+          "oklch(15% 0.0 90)",
+          "oklch(26% 0.0 90)",
+          "oklch(37% 0.0 90)",
+          "oklch(48% 0.0 90)",
+          "oklch(59% 0.0 90)",
+          "oklch(70% 0.0 90)",
+          "oklch(82% 0.0 90)",
+          "oklch(95% 0.0 90)"
+        ]
+      },
+      "secondary-ink": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#cecece",
+        "tonalRamp": [
+          "oklch(15% 0.0 90)",
+          "oklch(26% 0.0 90)",
+          "oklch(37% 0.0 90)",
+          "oklch(48% 0.0 90)",
+          "oklch(59% 0.0 90)",
+          "oklch(70% 0.0 90)",
+          "oklch(82% 0.0 90)",
+          "oklch(95% 0.0 90)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#9c9c9d",
+        "tonalRamp": [
+          "oklch(15% 0.001 286)",
+          "oklch(26% 0.001 286)",
+          "oklch(37% 0.001 286)",
+          "oklch(48% 0.001 286)",
+          "oklch(59% 0.001 286)",
+          "oklch(70% 0.001 286)",
+          "oklch(82% 0.001 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "meta-ink": {
+        "role": "neutral",
+        "displayName": "Meta Ink",
+        "canonical": "#6a6b6c",
+        "tonalRamp": [
+          "oklch(15% 0.002 248)",
+          "oklch(26% 0.002 248)",
+          "oklch(37% 0.002 248)",
+          "oklch(48% 0.002 248)",
+          "oklch(59% 0.002 248)",
+          "oklch(70% 0.002 248)",
+          "oklch(82% 0.002 248)",
+          "oklch(95% 0.002 248)"
+        ]
+      },
+      "cta-chalk": {
+        "role": "neutral",
+        "displayName": "CTA Chalk",
+        "canonical": "hsla(0 0% 100% / 0.815)",
+        "tonalRamp": [
+          "oklch(15% 0.0 90)",
+          "oklch(26% 0.0 90)",
+          "oklch(37% 0.0 90)",
+          "oklch(48% 0.0 90)",
+          "oklch(59% 0.0 90)",
+          "oklch(70% 0.0 90)",
+          "oklch(82% 0.0 90)",
+          "oklch(95% 0.0 90)"
+        ]
+      },
+      "cta-ink": {
+        "role": "neutral",
+        "displayName": "CTA Ink",
+        "canonical": "oklch(0.2 0.003 250)",
+        "tonalRamp": [
+          "oklch(15% 0.003 250)",
+          "oklch(26% 0.003 250)",
+          "oklch(37% 0.003 250)",
+          "oklch(48% 0.003 250)",
+          "oklch(59% 0.003 250)",
+          "oklch(70% 0.003 250)",
+          "oklch(82% 0.003 250)",
+          "oklch(95% 0.003 250)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The one headline number of a panel (VRAM used / total)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "App name, view titles, a model's name on its page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "A Deployment's alias on its card; panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else; prose capped at 82ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Readout keys, table headers, section labels, uppercase."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "argv, recipe and launch ids, vesta commands."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ring",
+        "value": "rgb(27, 28, 30) 0 0 0 1px, rgb(7, 8, 10) 0 0 0 1px inset",
+        "purpose": "Cards, panels, the segmented control, tooltips."
+      },
+      {
+        "name": "raised",
+        "value": "rgba(255,255,255,.05) 0 1px 0 0 inset, rgba(0,0,0,.28) 0 1.189px 2.377px, 0 0 0 1px rgba(255,255,255,.06)",
+        "purpose": "Buttons and the selected segment, the only pressable-looking things."
+      },
+      {
+        "name": "focus",
+        "value": "0 0 0 3px hsla(202, 100%, 67%, .35)",
+        "purpose": "Keyboard focus on every control."
+      }
+    ],
+    "motion": [
+      {
+        "name": "fast",
+        "value": "150ms",
+        "purpose": "Hover and background changes."
+      },
+      {
+        "name": "base",
+        "value": "200ms",
+        "purpose": "Meter widths and state changes."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Every transition; none under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "560px"
+      },
+      {
+        "name": "stack",
+        "value": "860px"
+      },
+      {
+        "name": "readout",
+        "value": "1060px"
+      },
+      {
+        "name": "content",
+        "value": "1180px"
+      },
+      {
+        "name": "wide",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default action: Stop, Start on a card, Show on a peer.",
+      "html": "<button class=\"ds-btn\">Stop</button>",
+      "css": ".ds-btn { min-height:44px; min-width:88px; padding:0 16px; border-radius:6px; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.1); color:#f9f9f9; font:600 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; letter-spacing:.2px; box-shadow:rgba(255,255,255,.05) 0 1px 0 0 inset, rgba(0,0,0,.28) 0 1.189px 2.377px, 0 0 0 1px rgba(255,255,255,.06); cursor:pointer; transition:background 150ms cubic-bezier(.2,0,0,1); } .ds-btn:hover { background:rgba(255,255,255,.08); } .ds-btn:focus-visible { outline:none; box-shadow:0 0 0 3px hsla(202, 100%, 67%, .35); } .ds-btn:active { transform:translateY(1px); }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action of a panel: Start, Save Draft.",
+      "html": "<button class=\"ds-btn-primary\">Save Draft</button>",
+      "css": ".ds-btn-primary { min-height:44px; min-width:88px; padding:0 16px; border-radius:6px; background:hsla(0,0%,100%,.815); border:1px solid transparent; color:#151617; font:600 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; letter-spacing:.2px; cursor:pointer; transition:background 150ms cubic-bezier(.2,0,0,1); } .ds-btn-primary:hover { background:#ffffff; } .ds-btn-primary:focus-visible { outline:none; box-shadow:0 0 0 3px hsla(202, 100%, 67%, .35); } .ds-btn-primary:active { transform:translateY(1px); }"
+    },
+    {
+      "name": "Call to action",
+      "kind": "button",
+      "refersTo": "button-cta",
+      "description": "Full-width pill for Free the GPU and Release the GPU.",
+      "html": "<button class=\"ds-cta\">Free the GPU</button>",
+      "css": ".ds-cta { width:100%; min-height:48px; border:0; border-radius:9999px; background:hsla(0,0%,100%,.815); color:#151617; font:600 16px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; letter-spacing:.3px; box-shadow:rgba(255,255,255,.1) 0 1px 0 0 inset, rgba(0,0,0,.25) 0 1px 2px; cursor:pointer; transition:background 150ms cubic-bezier(.2,0,0,1); } .ds-cta:hover { background:#ffffff; } .ds-cta:focus-visible { outline:none; box-shadow:0 0 0 3px hsla(202, 100%, 67%, .35); }"
+    },
+    {
+      "name": "Segmented control",
+      "kind": "nav",
+      "refersTo": "segmented-option",
+      "description": "View switch, time windows and sorts.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Telemetry</button><button aria-pressed=\"false\">Models</button></div>",
+      "css": ".ds-seg { display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:#101111; border:1px solid rgba(255,255,255,.06); box-shadow:rgb(27, 28, 30) 0 0 0 1px, rgb(7, 8, 10) 0 0 0 1px inset; } .ds-seg button { min-height:44px; min-width:56px; padding:0 14px; border:0; border-radius:7px; background:transparent; color:#9c9c9d; font:600 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; cursor:pointer; } .ds-seg button:hover { background:rgba(255,255,255,.08); color:#f9f9f9; } .ds-seg button[aria-pressed=\"true\"] { background:rgba(255,255,255,.08); color:#f9f9f9; box-shadow:rgba(255,255,255,.05) 0 1px 0 0 inset, rgba(0,0,0,.28) 0 1.189px 2.377px, 0 0 0 1px rgba(255,255,255,.06); } .ds-seg button:focus-visible { outline:none; box-shadow:0 0 0 3px hsla(202, 100%, 67%, .35); }"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Context, engine, vision, quantization facts on a recipe or Deployment.",
+      "html": "<span class=\"ds-tag\">256k ctx</span> <span class=\"ds-tag ds-tag-need\">Not installed</span> <span class=\"ds-tag ds-tag-draft\">Draft</span>",
+      "css": ".ds-tag { display:inline-block; font:500 12px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; padding:2px 8px; border-radius:6px; background:rgba(255,255,255,.035); color:#cecece; box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); } .ds-tag-need { color:#f9f9f9; background:hsl(43 100% 60% / .09); box-shadow:inset 0 0 0 1px hsl(43 100% 60% / .28); } .ds-tag-draft { background:transparent; box-shadow:none; outline:1px dashed rgba(255,255,255,.1); outline-offset:-1px; }"
+    },
+    {
+      "name": "Panel card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "One Deployment, chart, table or form; never nested.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-k\">VRAM now</div><div class=\"ds-card-v\">20.4 <small>/ 32.0 GiB</small></div></div>",
+      "css": ".ds-card { padding:16px; border-radius:12px; background:#101111; border:1px solid rgba(255,255,255,.06); box-shadow:rgb(27, 28, 30) 0 0 0 1px, rgb(7, 8, 10) 0 0 0 1px inset; color:#f9f9f9; font:500 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; } .ds-card-k { font-size:12px; font-weight:600; color:#9c9c9d; letter-spacing:.4px; text-transform:uppercase; } .ds-card-v { font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:6px; } .ds-card-v small { font-size:14px; font-weight:500; color:#9c9c9d; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A Draft setting with its unit; blue line when changed from the default.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-k\">Context</span><span class=\"ds-box\"><input class=\"ds-input\" value=\"131072\"><span class=\"ds-unit\">tokens</span></span></label>",
+      "css": ".ds-field { display:block; font:500 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; color:#f9f9f9; } .ds-field-k { display:block; margin-bottom:5px; } .ds-box { display:flex; align-items:center; min-height:44px; border-radius:6px; border:1px solid rgba(255,255,255,.1); background:#07080a; transition:border-color 150ms; } .ds-box:hover { border-color:#9c9c9d; } .ds-box:focus-within { border-color:#57c1ff; box-shadow:0 0 0 3px hsla(202, 100%, 67%, .35); } .ds-input { flex:1; min-width:0; height:42px; padding:0 10px; border:0; background:transparent; color:#f9f9f9; font:500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; outline:none; } .ds-unit { padding-right:10px; color:#9c9c9d; font-size:12px; }"
+    },
+    {
+      "name": "VRAM meter",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "The signature gauge: used / total, model share and other processes.",
+      "html": "<div class=\"ds-meter\"><div class=\"ds-meter-top\"><span class=\"ds-k\">VRAM now</span><span class=\"ds-v\">20.4 <small>/ 32.0 GiB</small></span></div><div class=\"ds-bar\"><span style=\"width:56%;background:#57c1ff\"></span><span style=\"width:8%;background:oklch(0.56 0.004 250)\"></span></div><div class=\"ds-legend\"><span><i style=\"background:#57c1ff\"></i>vesta <b>18.0 GiB</b></span><span><i style=\"background:oklch(0.56 0.004 250)\"></i>other <b>2.4 GiB</b></span></div></div>",
+      "css": ".ds-meter { font:500 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif; color:#f9f9f9; } .ds-meter-top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; } .ds-k { font-size:12px; font-weight:600; color:#9c9c9d; letter-spacing:.4px; text-transform:uppercase; } .ds-v { font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; } .ds-v small { font-size:14px; font-weight:500; color:#9c9c9d; } .ds-bar { display:flex; height:10px; border-radius:9999px; background:rgba(255,255,255,.035); overflow:hidden; box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); } .ds-bar span { height:100%; transition:width 200ms cubic-bezier(.2,0,0,1); } .ds-legend { display:flex; gap:4px 14px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:#9c9c9d; } .ds-legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; } .ds-legend b { color:#cecece; font-weight:600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Instrument Panel",
+    "overview": "The Vesta web UI is an instrument panel for a few GPU Hosts at home. It is read more than it is used: a glance from\nthe couch, on a Steam Deck or a phone, has to answer what holds the card, how full it is, how fast the last requests\nran, and whether that other model can run here. Every surface is a gauge or a control, and every number on it says\nwhere it came from (measured by Vesta, a lab proof, an estimate). Detail sits one tap away, never in the way.\n\nThe panel is dense but quiet, like btop or nvtop, and exact like Linear. It is dark by default on near-black graphite\nand follows the system into a light mode with the same structure. Colour is spent on meaning: one Phosphor Blue for\nsignal (live, measured, focus, changed), and amber, red and green only for state. It explicitly rejects marketing\nchrome in the app (hero sections, logos, illustrations, onboarding fluff), hype words, fake proof, the SaaS\nhero-metric layout and identical card grids, as PRODUCT.md says.\n\nLayout is a sidebar of state and actions (Host, VRAM meter, Deployments, Free the GPU) beside a main column of charts\nand tables, centred at 1180 px (1440 px for the wide Models and Fleet views). Under 860 px the sidebar stacks on top;\nunder 560 px readouts collapse to two columns. Motion is limited to state changes (150 ms, 200 ms on\n`cubic-bezier(0.2, 0, 0, 1)`) and stops entirely under `prefers-reduced-motion`.",
+    "keyCharacteristics": [
+      "Glanceable numbers: tabular figures, a 24 px readout for the one number that matters on a panel.",
+      "One signal colour; state colours only where state is.",
+      "Flat panels separated by 1 px rings and tonal steps, no floating shadows.",
+      "44 px touch targets everywhere; nothing hidden behind hover.",
+      "Mono for anything copied from or into a shell: commands, argv, recipe ids."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Phosphor Blue is the only hue that means \"look here\". If two unrelated things on a panel are blue, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lamp Rule",
+        "body": "Green, amber and red are state lamps, never decoration. Each appears with text or a shape that says the same thing; colour alone never carries state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every number that can change sits in tabular figures (`font-variant-numeric: tabular-nums`), so a live readout never jitters.",
+        "section": "typography"
+      },
+      {
+        "name": "The Literal Rule",
+        "body": "Mono means \"this is exactly what you would type or what ran\". Do not set prose or labels in mono for flavour.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Panel Rule",
+        "body": "Surfaces are flat at rest. If something casts a visible shadow onto the page, it is floating, and nothing in an instrument panel floats except a tooltip.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do give every number its source in words or with the measured dot (filled Phosphor Blue) or lab ring (hollow Muted Ink outline).",
+      "Do keep every interactive target at least 44 × 44 px, including table actions and chip-sized buttons.",
+      "Do make every tooltip reachable by tap as well as hover; on the charts, tap pins the readout.",
+      "Do say why a recipe cannot run in its tag (\"Needs 4096 GiB RAM, has 31.3\", \"Not installed\") and keep the full verdict and the `vesta` command in its title.",
+      "Do use tabular figures for anything that updates live.",
+      "Do keep the same model colour across Telemetry, Models and Fleet, on every Host.",
+      "Do show games taking the GPU and failed starts as plain states (amber banner, red reason), never as alarms."
+    ],
+    "donts": [
+      "Don't add marketing chrome in the app: hero sections, logos, illustrations, onboarding fluff.",
+      "Don't write hype words: \"revolutionary\", \"seamless\", \"unleash\", \"supercharge\".",
+      "Don't show fake proof: invented numbers, testimonials, logos, star counts, pricing.",
+      "Don't use the SaaS hero-metric layout: big number, small label, gradient accent.",
+      "Don't lay out identical card grids; the Models list is a ranked list, not a wall of tiles.",
+      "Don't put information only behind hover.",
+      "Don't spend Phosphor Blue on decoration, or use a second accent hue; `#FF6363` exists as an unused token and is not part of the palette.",
+      "Don't cast shadows to separate panels; if a panel needs separating, use the Ring or a tonal step.",
+      "Don't use a colored `border-left` stripe on cards, rows or banners; banners are full tinted boxes with a full outline.",
+      "Don't let colour alone say a state: every lamp has a word next to it."
+    ]
+  }
+}

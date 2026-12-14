@@ -1,0 +1,196 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+)
+
+func TestVersionPrints(t *testing.T) {
+	var out, errb bytes.Buffer
+	if err := run([]string{"version"}, &out, &errb); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "vesta dev\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestUnknownCommandIsUsageError(t *testing.T) {
+	var out, errb bytes.Buffer
+	err := run([]string{"nope"}, &out, &errb)
+	if !errors.Is(err, errUsage) {
+		t.Fatalf("got %v, want errUsage", err)
+	}
+	if !strings.HasPrefix(errb.String(), "vesta: unknown command \"nope\"\n") || !strings.Contains(errb.String(), "usage: vesta") {
+		t.Fatalf("stderr = %q, want the vesta: prefix, the command and the usage", errb.String())
+	}
+}
+
+func TestJSONFlagStandsAnywhere(t *testing.T) {
+	t.Cleanup(func() { jsonOut = false })
+	for _, args := range [][]string{{"--json", "version"}, {"version", "--json"}} {
+		var out, errb bytes.Buffer
+		if err := run(args, &out, &errb); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		var got map[string]string
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil || got["version"] == "" {
+			t.Errorf("%v: output %q is not the JSON version (%v)", args, out.String(), err)
+		}
+	}
+	// The flag does not leak into the next run.
+	var out, errb bytes.Buffer
+	if err := run([]string{"version"}, &out, &errb); err != nil || !strings.HasPrefix(out.String(), "vesta ") {
+		t.Errorf("after --json: %q, %v; want the text version", out.String(), err)
+	}
+}
+
+func TestJSONAfterDoubleDashIsNotTheFlag(t *testing.T) {
+	args, asJSON := splitFlags([]string{"up", "--json", "--", "--json"})
+	if !asJSON || strings.Join(args, " ") != "up -- --json" {
+		t.Errorf("got %q, %v", args, asJSON)
+	}
+}
+
+func TestJSONIsRefusedByCommandsThatIgnoreIt(t *testing.T) {
+	t.Cleanup(func() { jsonOut = false })
+	for _, args := range [][]string{{"--json", "serve"}, {"berth", "install", "--json"}, {"peer", "join", "--json"}} {
+		var out, errb bytes.Buffer
+		err := run(args, &out, &errb)
+		if !errors.Is(err, errUsage) || !strings.Contains(err.Error(), "does not take --json") {
+			t.Errorf("%v: err = %v, want a usage error saying --json is not taken", args, err)
+		}
+	}
+}
+
+func TestHelpGoesToStdoutWithExitZero(t *testing.T) {
+	for _, args := range [][]string{
+		{"help"}, {"-h"}, {"--help"},
+		{"--json", "--help"},
+	} {
+		var out, errb bytes.Buffer
+		err := run(args, &out, &errb)
+		if code := exitCode(err, &errb); code != 0 || errb.Len() != 0 {
+			t.Errorf("%v: exit %d, stderr %q; want 0 and nothing", args, code, errb.String())
+		}
+		if !strings.HasPrefix(out.String(), "usage: vesta [--json] [--host NAME] <command>") || !strings.Contains(out.String(), "  metrics [--since 24h]\n") {
+			t.Errorf("%v: stdout = %q, want the whole usage", args, out.String())
+		}
+	}
+}
+
+func TestHelpPerCommandPrintsOnlyThatCommand(t *testing.T) {
+	for _, args := range [][]string{{"help", "metrics"}, {"metrics", "-h"}, {"metrics", "--help"}, {"metrics", "--since", "7d", "-h"}} {
+		var out, errb bytes.Buffer
+		err := run(args, &out, &errb)
+		if code := exitCode(err, &errb); code != 0 || errb.Len() != 0 {
+			t.Errorf("%v: exit %d, stderr %q; want 0 and nothing", args, code, errb.String())
+		}
+		if got, want := out.String(), "usage: vesta metrics [--since 24h]\nflags:\n"+
+			"  --since WINDOW  speeds over the last WINDOW: days as 7d or a duration as 12h (default 24h)\n"; got != want {
+			t.Errorf("%v: stdout = %q, want %q", args, got, want)
+		}
+	}
+	var out, errb bytes.Buffer
+	if err := run([]string{"audition", "save", "--help"}, &out, &errb); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "usage: vesta audition save ROLE CANDIDATE\n"; got != want {
+		t.Errorf("audition save --help: %q, want %q", got, want)
+	}
+	if err := run([]string{"help", "nope"}, &out, &errb); !errors.Is(err, errUsage) {
+		t.Errorf("help nope: err = %v, want a usage error", err)
+	}
+}
+
+func TestNoCommandIsAUsageMistakeOnStderr(t *testing.T) {
+	var out, errb bytes.Buffer
+	err := run(nil, &out, &errb)
+	if exitCode(err, io.Discard) != 2 || out.Len() != 0 || !strings.HasPrefix(errb.String(), "usage: vesta") {
+		t.Errorf("err %v, stdout %q, stderr %q", err, out.String(), errb.String())
+	}
+}
+
+func TestSubcommandMistakePrintsOnlyItsUsage(t *testing.T) {
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"audition", "save"}, "usage: vesta audition save ROLE CANDIDATE"},
+		{[]string{"audition", "ls", "extra"}, "usage: vesta audition ls"},
+		{[]string{"clients", "rm"}, "usage: vesta clients rm NAME"},
+		{[]string{"clients", "sync", "x"}, "usage: vesta clients sync"},
+		{[]string{"cookbook", "check", "x"}, "usage: vesta cookbook check"},
+		{[]string{"cookbook", "pin"}, "usage: vesta cookbook pin ID"},
+		{[]string{"host", "ls", "x"}, "usage: vesta host ls"},
+	}
+	for _, c := range cases {
+		var out, errb bytes.Buffer
+		err := run(c.args, &out, &errb)
+		if !errors.Is(err, errUsage) {
+			t.Errorf("%v: err = %v, want errUsage", c.args, err)
+			continue
+		}
+		var shown bytes.Buffer
+		exitCode(err, &shown)
+		if got := strings.TrimSpace(strings.TrimPrefix(shown.String(), "vesta: ")); got != c.want {
+			t.Errorf("%v: printed %q, want only %q", c.args, got, c.want)
+		}
+	}
+	// Without a subcommand, or with an unknown one, every form is shown, one per line.
+	var out, errb bytes.Buffer
+	err := run([]string{"clients"}, &out, &errb)
+	msg := err.Error()
+	for _, form := range []string{"clients add NAME", "clients rm NAME", "clients sync", "clients check"} {
+		if !strings.Contains(msg, "vesta "+form) {
+			t.Errorf("clients: %q lacks %q", msg, form)
+		}
+	}
+	for _, l := range strings.Split(msg, "\n") {
+		if len(l) > 100 {
+			t.Errorf("clients usage line is %d characters: %q", len(l), l)
+		}
+	}
+}
+
+func TestEveryCommandHelpIsOnlyItsOwnUsage(t *testing.T) {
+	for name, c := range commands {
+		var out, errb bytes.Buffer
+		if err := run([]string{name, "--help"}, &out, &errb); err != nil {
+			t.Errorf("%s --help: %v", name, err)
+		}
+		if got, want := out.String(), usageMessage(c.usageLines())+flagsText(name, "", true)+"\n"; got != want {
+			t.Errorf("%s --help: %q, want %q", name, got, want)
+		}
+		for _, l := range c.usageLines() {
+			if f := strings.Fields(l); f[0] != name {
+				t.Errorf("%s: usage line %q does not start with the command's name", name, l)
+			}
+		}
+	}
+}
+
+func TestExitCodeReportsWrappedUsageErrors(t *testing.T) {
+	var buf bytes.Buffer
+	if code := exitCode(fmt.Errorf("usage: vesta up MODEL: %w", errUsage), &buf); code != 2 {
+		t.Errorf("code = %d, want 2", code)
+	}
+	if !strings.Contains(buf.String(), "usage: vesta up MODEL") {
+		t.Errorf("stderr = %q, want the usage message", buf.String())
+	}
+	buf.Reset()
+	if code := exitCode(errUsage, &buf); code != 2 || buf.Len() != 0 {
+		t.Errorf("bare errUsage: code %d stderr %q, want 2 and nothing (usage already printed)", code, buf.String())
+	}
+	if code := exitCode(errors.New("boom"), &buf); code != 1 {
+		t.Errorf("code = %d, want 1", code)
+	}
+	if code := exitCode(nil, &buf); code != 0 {
+		t.Errorf("code = %d, want 0", code)
+	}
+}

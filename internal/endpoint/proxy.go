@@ -1,0 +1,472 @@
+package endpoint
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gtrias/vesta/internal/apierr"
+	"github.com/gtrias/vesta/internal/clients"
+	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/gtrias/vesta/internal/dialect"
+	"github.com/gtrias/vesta/internal/fit"
+	"github.com/gtrias/vesta/internal/telemetry"
+)
+
+// maxBody bounds a request body in bytes by default. A larger body is 413; Server.bodyLimit holds the live value.
+const maxBody = 64 << 20
+
+// maxPrealloc bounds the buffer a request's declared Content-Length reserves before any body byte has arrived.
+const maxPrealloc = 8 << 20
+
+// byteSize writes a body limit as whole MiB when it is one, else as bytes.
+func byteSize(n int64) string {
+	if n > 0 && n%(1<<20) == 0 {
+		return fmt.Sprintf("%d MiB", n>>20)
+	}
+	return fmt.Sprintf("%d bytes", n)
+}
+
+// applyFunc returns the changes a model's dialect makes to the request's members (the zero Edit keeps the request's
+// own) and the applied level.
+type applyFunc func(dialect.Dialect, map[string]any) (dialect.Edit, string, error)
+
+// proxy returns the handler for one API route. apply, when non-nil, returns the changes the model's dialect makes to
+// the request and the applied level; api labels the telemetry request.
+func (s *Server) proxy(api string, apply applyFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.stopping() {
+			notStarted(w, r)
+			w.Header().Set("Retry-After", "5")
+			writeError(w, r, http.StatusServiceUnavailable, "endpoint is shutting down")
+			return
+		}
+		started := time.Now()
+		client := clientFrom(r.Context())
+
+		rb, ok := s.readRequest(w, r)
+		if !ok {
+			return
+		}
+
+		model := rb.model
+		if model == "" {
+			writeErrorDetail(w, r, http.StatusBadRequest, "model is required", "", "model")
+			return
+		}
+		cands, pool, err := s.resolve(r.Context(), client, model, rb)
+		if err != nil {
+			s.writeResolveError(w, r, err, client, model)
+			return
+		}
+		label := clientLabel(client, r)
+		q := telemetry.Request{At: started, Host: s.deps.Host.Name, RequestID: requestIDFrom(r.Context()), Client: label, API: api, Pool: pool}
+		if p := cands[0].target.Peer; p != nil && pool == "" {
+			s.forwardPeer(w, r, *p, client, rb.raw, q)
+			return
+		}
+		if client.Harness == "peer" && pool == "" && !s.peerPoolOK(w, r, &q, cands[0], model) {
+			return
+		}
+		h, done := s.acquireMember(w, r, cands, client, rb, pool, label, apply, &q)
+		if done {
+			return
+		}
+		defer h.release()
+		if h.err != nil {
+			s.refuse(w, r, q, h.err)
+			return
+		}
+
+		out, err := rb.rewrite(h.st.Served, h.edit)
+		if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "re-encode body: "+err.Error())
+			return
+		}
+		q.Deployment = h.st.Name
+		s.forward(w, r, client, h.st, q, out)
+	}
+}
+
+// readRequest reads the request body as a JSON object. It answers the error itself and reports false when the body is
+// too big, unreadable or not an object.
+func (s *Server) readRequest(w http.ResponseWriter, r *http.Request) (*reqBody, bool) {
+	raw, err := s.readBody(w, r)
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, r, http.StatusRequestEntityTooLarge, "request body over "+byteSize(s.bodyLimit))
+			return nil, false
+		}
+		writeError(w, r, http.StatusBadRequest, "read body: "+err.Error())
+		return nil, false
+	}
+	rb, err := parseRequest(raw)
+	if err != nil {
+		writeError(w, r, http.StatusBadRequest, "body must be a JSON object")
+		return nil, false
+	}
+	return rb, true
+}
+
+// writeResolveError answers a request whose model did not resolve with the status that error maps to.
+func (s *Server) writeResolveError(w http.ResponseWriter, r *http.Request, err error, client clients.Client, model string) {
+	if client.Harness == "peer" {
+		w.Header().Set(notStartedHeader, "1") // resolving serves nothing
+	}
+	switch {
+	case errors.Is(err, cookbook.ErrAmbiguous), errors.Is(err, errNoVision):
+		writeError(w, r, http.StatusBadRequest, err.Error())
+	case errors.Is(err, cookbook.ErrNoRecipe) && client.Harness == "peer":
+		writeError(w, r, http.StatusNotFound, fmt.Sprintf("%q is not served by %s (its Cookbook may be behind %s's)",
+			model, s.deps.Host.Name, strings.TrimPrefix(client.Name, "peer-")))
+	case errors.Is(err, cookbook.ErrNoRecipe):
+		writeUnknownModel(w, r, model)
+	case errors.Is(err, deploy.ErrGPULost):
+		writeError(w, r, http.StatusServiceUnavailable, err.Error())
+	default:
+		writeError(w, r, http.StatusInternalServerError, err.Error())
+	}
+}
+
+// peerPoolOK fills q with what a peer forwarding a Pool's request says: which Pool and why. The peer may ask for the
+// member only if it holds the card here, so that a stale answer of ours to its GET /ps never makes us switch (ADR
+// 0012). It answers 409 and reports false when c's card is not the active one.
+func (s *Server) peerPoolOK(w http.ResponseWriter, r *http.Request, q *telemetry.Request, c candidate, model string) bool {
+	q.Pool, q.PoolReason = r.Header.Get(poolHeader), r.Header.Get(poolReasonHeader)
+	if r.Header.Get(ifActiveHeader) == "1" {
+		if st, ok := s.deps.Manager.Active(); !ok || st.Recipe != c.target.Offer.Recipe.ID {
+			w.Header().Set(notActiveHeader, "1")
+			writeError(w, r, http.StatusConflict, fmt.Sprintf("%s does not hold %s's card", model, s.deps.Host.Name))
+			return false
+		}
+	}
+	return true
+}
+
+// held is the member a request got: its Deployment's status, the release of the hold on it, the changes its Dialect
+// makes to the request and the error of its start.
+type held struct {
+	st      deploy.Status
+	release func()
+	edit    dialect.Edit
+	err     error
+}
+
+// acquireMember walks cands in order for the one that serves the request. A peer's member takes the request when
+// forwardPool does; a member here is applied to its Dialect and ensured, and a Pool moves on only from a member this
+// Host cannot start. It reports done when it has answered the request itself.
+func (s *Server) acquireMember(w http.ResponseWriter, r *http.Request, cands []candidate, client clients.Client,
+	rb *reqBody, pool, label string, apply applyFunc, q *telemetry.Request) (h held, done bool) {
+	h = held{release: func() {}}
+	tried := false           // a member here was tried: h.err is its start's
+	heldHere := false        // vesta free holds this Host's cards: no other member here can start either
+	var refused *peerRefusal // the first answer a peer gave without serving, for when no member takes the request
+	for _, c := range cands {
+		if p := c.target.Peer; p != nil {
+			served, refusal := s.forwardPool(w, r, c, *p, client, rb, pool)
+			if served {
+				return h, true
+			}
+			if refused == nil {
+				refused = refusal
+			}
+			continue
+		}
+		if heldHere {
+			continue
+		}
+		if tried {
+			h.release()
+		}
+		tried = true
+		q.Recipe, q.Effort = c.target.Offer.Recipe.ID, ""
+		if pool != "" {
+			q.PoolReason = c.reason
+		}
+		h.edit = dialect.Edit{}
+		if apply != nil {
+			edit, effort, err := apply(c.target.Offer.Dialect, rb.reads(dialect.Reads))
+			if err != nil {
+				writeError(w, r, http.StatusBadRequest, err.Error())
+				return h, true
+			}
+			q.Effort, h.edit = effort, edit
+		}
+		h.st, h.release, h.err = s.ensure(r.Context(), c.target.Offer.Recipe.ID, deploy.ClientCause(label))
+		// A Pool moves on only from a member this Host cannot start; waiting would not help either way. Held cards
+		// stop every member here, so only the peers' remain.
+		heldHere = errors.Is(h.err, deploy.ErrHeld)
+		if h.err == nil || !(heldHere || errors.Is(h.err, deploy.ErrNoRoom) || errors.Is(h.err, fit.ErrNotInstalled) ||
+			errors.Is(h.err, deploy.ErrGPULost)) {
+			break
+		}
+	}
+	if !tried {
+		// Nothing took the request: a peer's refusal tells the client why (that peer recorded it), else the Fleet had
+		// no Host for it.
+		if refused != nil {
+			refused.write(w)
+			return h, true
+		}
+		q.Status, q.Outcome = http.StatusServiceUnavailable, "error"
+		s.record(*q)
+		w.Header().Set("Retry-After", "30")
+		writeError(w, r, http.StatusServiceUnavailable, fmt.Sprintf("no Host of the Fleet took pool %q", pool))
+		return h, true
+	}
+	return h, false
+}
+
+// refuse records a request whose member did not start and answers it with the status that err maps to.
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request, q telemetry.Request, err error) {
+	status, retry := http.StatusServiceUnavailable, "5"
+	if code, ra, ok := apierr.Status(err); ok {
+		status, retry = code, ra
+	}
+	q.Status = status
+	q.Outcome = outcome(status, err, r.Context())
+	s.record(q)
+	notStarted(w, r)
+	if retry != "" {
+		w.Header().Set("Retry-After", retry)
+	}
+	writeError(w, r, status, err.Error())
+}
+
+// ensure starts or finds the Deployment for name and holds it until release, so no switch cuts off the request it
+// serves. Shutdown cancels the wait. The upstream request keeps only the request context, so a stream already
+// running still finishes.
+func (s *Server) ensure(ctx context.Context, name string, cause deploy.Cause) (deploy.Status, func(), error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-s.deps.Stopping:
+			cancel()
+		case <-done:
+		}
+	}()
+	return s.deps.Manager.Acquire(ctx, name, cause)
+}
+
+// stopping reports whether shutdown has begun.
+func (s *Server) stopping() bool {
+	select {
+	case <-s.deps.Stopping:
+		return true
+	default:
+		return false
+	}
+}
+
+// readBody reads the request body under the body limit and the body deadline. The deadline is cleared only after a
+// full read, so a timed-out read leaves the connection bounded while the server closes it.
+func (s *Server) readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(s.bodyTimeout))
+	// A declared length sizes the buffer once, so a large body is not copied again at every growth of io.ReadAll's.
+	// The size is capped: the length is a claim, not yet bytes.
+	var buf bytes.Buffer
+	if n := r.ContentLength; n > 0 {
+		buf.Grow(int(min(n, s.bodyLimit, maxPrealloc)) + bytes.MinRead)
+	}
+	if _, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, s.bodyLimit)); err != nil {
+		return nil, err
+	}
+	_ = rc.SetReadDeadline(time.Time{})
+	return buf.Bytes(), nil
+}
+
+// forward sends body to the Deployment and streams the response back, recording one telemetry Request. The engine
+// sees the caller's address in X-Forwarded-For, so it does not mistake this loopback call for a local one.
+func (s *Server) forward(w http.ResponseWriter, r *http.Request, client clients.Client, st deploy.Status, q telemetry.Request, body []byte) {
+	up, err := http.NewRequestWithContext(r.Context(), r.Method, st.URL+r.URL.Path, bytes.NewReader(body))
+	if err != nil {
+		q.Status = http.StatusInternalServerError
+		q.Outcome = "error"
+		s.record(q)
+		writeError(w, r, http.StatusInternalServerError, "build upstream request: "+err.Error())
+		return
+	}
+	up.Header = r.Header.Clone()
+	stripHop(up.Header)
+	up.Header.Del("Authorization")
+	up.Header.Del("x-api-key")
+	up.Header.Del("Content-Length")
+	up.Header.Del("Accept-Encoding")
+	up.Header.Set("Content-Type", "application/json")
+	setRequestID(up.Header, q.RequestID)
+	if st.Key != "" {
+		up.Header.Set("Authorization", "Bearer "+st.Key)
+	}
+	setForwardedFor(up.Header, r, client)
+
+	sent := time.Now() // TTFT is measured from the engine call, not from the handler start
+	res, err := s.upstream.Do(up)
+	if err != nil {
+		q.Status = http.StatusBadGateway
+		q.Outcome = outcome(0, err, r.Context())
+		s.record(q)
+		writeError(w, r, http.StatusBadGateway, "engine unreachable: "+err.Error())
+		return
+	}
+	defer res.Body.Close()
+
+	if q.Effort != "" {
+		w.Header().Set("X-Vesta-Effort", q.Effort)
+	}
+	copyResponseHeaders(w, res)
+
+	t := newTally(sent, q.API, res.Header.Get("Content-Type"))
+	copyErr := relay(w, res.Body, t.observe)
+	t.finish()
+	t.fill(&q)
+	q.Status = res.StatusCode
+	q.Outcome = outcome(res.StatusCode, copyErr, r.Context())
+	if q.Outcome == "ok" && t.failed {
+		q.Outcome = "error"
+	}
+	s.record(q)
+	if copyErr != nil && r.Context().Err() == nil {
+		// The engine cut the stream: a clean end would let the Harness take the truncated answer for a whole one.
+		// Aborting after the record, so the request is in telemetry.
+		slog.Warn("endpoint: engine stream ended early", "deployment", q.Deployment, "request_id", q.RequestID, "err", copyErr)
+		panic(http.ErrAbortHandler)
+	}
+}
+
+// relay streams src to w and flushes after every write, so tokens reach the caller as the engine makes them. observe,
+// when not nil, sees every chunk before it is written.
+func relay(w http.ResponseWriter, src io.Reader, observe func([]byte)) error {
+	ctl := http.NewResponseController(w)
+	buf := make([]byte, 32<<10)
+	for {
+		n, rerr := src.Read(buf)
+		if n > 0 {
+			if observe != nil {
+				observe(buf[:n])
+			}
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			_ = ctl.Flush()
+		}
+		if rerr == io.EOF {
+			return nil
+		}
+		if rerr != nil {
+			return rerr
+		}
+	}
+}
+
+// outcome classifies a finished call: cancelled when the client context is done, error for a failed copy or a status
+// of 400 or more, otherwise ok.
+func outcome(status int, copyErr error, ctx context.Context) string {
+	switch {
+	case copyErr != nil && ctx.Err() != nil:
+		return "cancelled"
+	case copyErr != nil:
+		return "error"
+	case status >= 400:
+		return "error"
+	case ctx.Err() != nil:
+		return "cancelled"
+	}
+	return "ok"
+}
+
+// record writes q to the store and fills its duration. A store failure is logged; the client already has its answer.
+func (s *Server) record(q telemetry.Request) {
+	q.DurationMS = time.Since(q.At).Milliseconds()
+	if err := s.deps.Store.AddRequest(q); err != nil {
+		slog.Error("endpoint: record request", "err", err)
+	}
+}
+
+// decodeObject parses a JSON object, keeping numbers exact.
+func decodeObject(raw []byte) (map[string]any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var body map[string]any
+	if err := dec.Decode(&body); err != nil {
+		return nil, err
+	}
+	if body == nil {
+		return nil, errors.New("not an object")
+	}
+	return body, nil
+}
+
+// callerIP is the address of the party that sent r to the engine: the connection's peer, or for an authenticated peer
+// Host the address it forwarded in X-Forwarded-For when that is a single valid IP. Any other caller's header is
+// never believed.
+func callerIP(r *http.Request, c clients.Client) string {
+	if c.Harness == "peer" {
+		if ip := net.ParseIP(strings.TrimSpace(r.Header.Get("X-Forwarded-For"))); ip != nil {
+			return ip.String()
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// setForwardedFor makes X-Forwarded-For on h the caller's address alone, replacing what the caller sent, and drops
+// the other headers that name a client address.
+func setForwardedFor(h http.Header, r *http.Request, c clients.Client) {
+	h.Del("Forwarded")
+	h.Del("X-Real-Ip")
+	h.Set("X-Forwarded-For", callerIP(r, c))
+}
+
+// hopHeaders are never forwarded in either direction (RFC 9110 §7.6.1). Expect goes too: vesta has already
+// answered it.
+var hopHeaders = []string{"Connection", "Keep-Alive", "Proxy-Authorization", "Proxy-Connection", "Te", "Trailer",
+	"Transfer-Encoding", "Upgrade", "Expect"}
+
+// stripHop removes the hop-by-hop headers from h, including any that its Connection header names.
+func stripHop(h http.Header) {
+	for _, v := range h.Values("Connection") {
+		for _, name := range strings.Split(v, ",") {
+			h.Del(strings.TrimSpace(name))
+		}
+	}
+	for _, name := range hopHeaders {
+		h.Del(name)
+	}
+}
+
+// copyResponseHeaders copies res's headers to w, less the hop-by-hop ones, and writes its status. The request id on w
+// stays: an id res carries that differs (the engine's own) is kept as X-Engine-Request-Id.
+func copyResponseHeaders(w http.ResponseWriter, res *http.Response) {
+	stripHop(res.Header)
+	h := w.Header()
+	engine := res.Header.Get(requestIDHeader)
+	if engine == "" {
+		engine = res.Header.Get(anthropicIDHeader)
+	}
+	res.Header.Del(requestIDHeader)
+	res.Header.Del(anthropicIDHeader)
+	for k, v := range res.Header {
+		h[k] = v
+	}
+	if engine != "" && engine != h.Get(requestIDHeader) && h.Get(engineRequestIDHeader) == "" {
+		h.Set(engineRequestIDHeader, engine)
+	}
+	w.WriteHeader(res.StatusCode)
+}

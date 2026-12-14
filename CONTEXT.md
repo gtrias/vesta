@@ -1,0 +1,276 @@
+# Vesta
+
+A personal control plane (formerly llamOS) for running local AI models on one's own machines: it knows the machines, the inference engines and
+the recipes that work on them, and owns the record of what ran and how it behaved. Recipe vocabulary follows
+[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry) so recipes move between the two without translation.
+
+## Language
+
+### Catalogue
+
+**Registry**:
+A public catalogue of cards, engine profiles, launches and proven recipes in local-ai-registry's format. Vesta only reads
+it and writes to it only when a person publishes a proven recipe. The default one is
+[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry); a Host may name others. Third-party launches
+in it are untrusted until the image allowlist passes.
+_Avoid_: hub, upstream catalogue
+
+**Cookbook**:
+The git repo of one owner (a person or a team), in the Registry's layout, holding what that owner's Hosts share: cards,
+engine profiles, recipes, drafts, launches, aliases, Pools and Plans, including what the Registry's schema cannot hold.
+It is private by default; `vesta cookbook init` creates one. It wins over the Registry when ids clash.
+_Avoid_: recipes repo, config repo
+
+**Card**:
+A GPU model with its memory and how a program recognises it (an RTX 5090 32 GB), not one physical board in one machine.
+_Avoid_: GPU model, SKU
+
+**Engine profile**:
+A template for starting one inference engine: how it is launched, its arguments, environment, port and the defaults a
+recipe may change; either a pinned container image or a native launch on the machine itself.
+_Avoid_: backend, server preset, engine config
+
+**Native engine profile**:
+An engine profile that runs directly on a Host rather than in a container, pinned by the digest of its launch, which
+includes the engine binary's hash (Basalt, a self-built llama.cpp). Its command may hold `${setting}` placeholders
+like a container template's arguments; that form is Vesta's, not yet the Registry's.
+_Avoid_: host profile (the registry's word, which clashes with Host)
+
+**Recipe**:
+Weights pinned to a commit, an engine profile, the settings that differ from its defaults, the card it targets, and its
+proofs. A recipe with a passing proof is proven; only proven recipes are published.
+_Avoid_: template, preset, formula, config
+
+**Draft**:
+A recipe with no passing proof yet: written or imported by hand, deployable, never published.
+_Avoid_: unproven recipe, WIP recipe
+
+**Adapter**:
+A LoRA adapter a recipe applies over its weights: other weights pinned to a commit and the file or directory in them
+to load. Only a container engine profile that says how to load one (its adapter arguments) runs it; Vesta's own
+extension of the recipe.
+_Avoid_: LoRA recipe, fine-tune (a fine-tune is its own weights)
+
+**Proof**:
+The record of one validation run of a recipe: when, on what, which gates it passed, and its measured speed.
+_Avoid_: benchmark, test result
+
+**Audition**:
+A blind comparison of a candidate model with the model a Role uses now, on that Role's own past requests or, for a Role
+that works as an agent, on tasks with checks; it records how often the candidate ties or wins, its speed, and the
+subscription quota it would save. Unlike a Proof, it says whether a model is good enough for a kind of work.
+_Avoid_: eval, benchmark, trial, tasting
+
+**Audition Sample**:
+One step a Role's model took in an omp session, kept with the conversation before it, so that a candidate can be
+asked for the same step and a judge can compare the two answers. Not a Hardware sample; the Go type is `audition.Sample`.
+_Avoid_: Sample on its own, case, example, test item
+
+**Audition verdict**:
+The judge's call on one pair of answers to an Audition Sample, the candidate's and the reference's, seen blind as A and
+B: the candidate wins, the reference wins or they tie. The last one on a pair counts. Not a Fit verdict; the Go type is
+`telemetry.Verdict`.
+_Avoid_: Verdict on its own, rating, score, vote
+
+**Exam**:
+Not built: the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
+commits, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
+family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
+for a local model). Unlike an Audition it judges whole tasks, not single steps. Go package `internal/exam`.
+_Avoid_: eval, benchmark, trial, tasting
+
+**Exercise**:
+One task of an Exam: a repo at a parent commit, the instructions (a merged PR's title and body) and a check, the tests
+the merge added or a judge against the merged diff. _Avoid_: case, test item
+
+**Attempt**:
+One run of one model on one Exercise in a clean checkout. _Avoid_: try, run
+
+**Probe**:
+The one-minute tool-call check that gates an Exam: scripted requests with tools, strict pass or fail. Not a Proof.
+_Avoid_: smoke test
+
+**Launch**:
+A start frozen exactly as it was validated: the fully rendered command, image or binary, inputs and environment.
+_Avoid_: command, run script
+
+### Running
+
+**Host**:
+One machine Vesta manages (alpaca, vicuna, guanaco), with its cards, RAM, disks and installed engines.
+_Avoid_: node, server, box, machine
+
+**Fleet**:
+The Hosts registered with each other; each serves every Host's models through its own endpoint, forwarding a request to
+the Host whose card the recipe targets.
+_Avoid_: cluster, swarm
+
+**Deployment**:
+One model in one engine process that Vesta runs on one Host through the Executor, with its state and its telemetry: a
+recipe, or a launch with no recipe behind it (an image or speech server).
+_Avoid_: instance, running model, service
+
+**Engine key**:
+The random key Vesta makes at every start of a Deployment whose engine profile names an `api_key`, tells the engine to
+require, and sends it itself (readiness probe, forwarded requests). It is not a Client's key: Clients never see it, and an
+engine that enforces it refuses every other caller on loopback.
+_Avoid_: engine password, backend token
+
+**Client**:
+A named consumer of a Host's inference endpoint (Claude Code, OpenWebUI, a script) or of its web UI (a paired browser,
+harness `web`), known by the key it alone uses. A `web` Client can use only the UI, and every other Client only the
+inference endpoint.
+_Avoid_: user, consumer, app
+
+**Harness**:
+An agent or chat program installed on a Host that uses the inference endpoints (omp, Pi, OpenCode, Codex, Claude Code);
+each installation is a Client with its own key, and Vesta owns only its own provider section in that program's config
+and the Roles the Cookbook claims.
+_Avoid_: agent, tool, frontend
+
+**Role**:
+A kind of work a Harness asks a model for under its own name (omp's `smol`, `task`, `plan`; Claude Code's haiku, sonnet
+and opus defaults); it points at a Pool, an Alias or a model of one of the Harness's own Plans. A Role the Cookbook
+claims points at the Pool of its name unless the Cookbook names another.
+_Avoid_: model slot, tier, task
+
+**Choice**:
+One claimed Role of one Harness, decided: the model the Harness uses now, the member of the Role's Pool that is
+recommended instead (with the members dropped on the way and why), and whether they differ. `vesta roles` shows it and
+`POST /v1/vesta/choose` answers it to omp's extension.
+_Avoid_: recommendation, selection, decision
+
+**Step**:
+One model call a Harness made for one of its Roles and reported to `POST /v1/vesta/report`, never its content: the
+Role, the Pool member the Choice named, the model the call went to and how it ended. A Step is what tells whether Vesta's
+Choice was right: the owner **overrode** it when the call went to a model they put in place of the Choice (omp's `/model`
+or `--model`, or `/vesta off`), and `vesta pools` counts overrides, cancels, retries and errors per member, and for each
+Role the share of its Steps that Vesta chose and the owner kept. Not a Request: a call to a Vesta model is both.
+_Avoid_: call, turn, message
+
+**Dialect**:
+How an engine expects reasoning effort, thinking on and off, and token limits to be asked for; the endpoint translates one
+convention into each engine's dialect so Harnesses never carry per-model quirks.
+_Avoid_: compat, wire format, quirks
+
+**Alias**:
+A short model name kept in the Cookbook that points at one recipe and means the same on every Host (`inkling`,
+`coder-3d`); endpoints answer to both the alias and the full recipe id, and telemetry always records the recipe.
+_Avoid_: model name, nickname
+
+**Default alias**:
+The alias the Cookbook names (`vesta/default.json`) as the model a client asks for when it is not told which: Claude
+Code's model and Codex's `vesta` profile.
+_Avoid_: primary model, default model
+
+**Offer**:
+One model as a Host's cards serve it: the recipe its name resolves to there, with that recipe's launch and Dialect. A
+Host's offers are its aliases that resolve on its cards; the endpoint's model list is those offers and its Pools, the
+web UI's models are those offers and nothing else, and every Harness section is those of them that chat and its Pools.
+_Avoid_: available model, served model, model entry
+
+**Pool**:
+A model name Vesta resolves at each request to one of an ordered list of members of one Capability that the Cookbook
+keeps for it, among those its Strategies keep; a member is an Alias, served by any Host of the Fleet, or a Provider's
+model through one Plan. The endpoint serves a Local member, or one whose Plan has a key (pay-per-token, Coding Plan); a
+subscription member is called only by a Harness that holds its Plan, which Vesta tells which model to use. `auto` is
+the default Pool. Unlike an Alias it names no recipe, so telemetry records the member the Pool resolved to.
+_Avoid_: router, route (forwarding to another Host), dynamic alias, auto model, role
+
+**Strategy**:
+A test that keeps only the members fit to answer. Built in part: Roles applies the Plan-held, ceiling and Pace tests
+(`internal/roles`) when it recommends a model per Harness. Not built: a test the endpoint applies to each request, such
+as a decision model's classification of it, and the Local test below. A Pool may have several; the member that answers
+is chosen among those all of them keep.
+_Avoid_: criterion, selector, filter, rule
+
+**Local**:
+Of a model: served by a Host of the Fleet, as opposed to a Provider. A Pool's local Strategy (not built) would keep
+only local members, wherever in the Fleet they run.
+_Avoid_: on-prem, self-hosted, this Host
+
+**Provider**:
+A company that serves models from its own cloud (Anthropic, OpenAI, Z.ai, Alibaba, OpenRouter). The Fleet is not one:
+its models are Local.
+_Avoid_: vendor, source, backend, cloud
+
+**Plan**:
+How one pays a Provider for its models: a subscription whose quota renews each window (Claude Max, Codex Plus), a
+Coding Plan with a key, or an API key paid per token. One Provider may have several Plans; a model's cost, quota and
+who may call it depend on the Plan it is called through, not on the model.
+_Avoid_: subscription (one kind of Plan), account, tier, billing
+
+**Pace**:
+Of a subscription Plan: how far the share of its quota already used is ahead of or behind the share of its window
+that has passed. Ahead, its models give way to others; behind, they go first, since quota left at the reset is lost.
+_Avoid_: burn rate, budget, usage
+
+**Surplus**:
+The quota of a subscription Plan that its Pace says will be left unused at the reset. A Pool member kept only on
+surplus (a stronger model than the Role needs) answers only while its Plan has one.
+_Avoid_: leftover, spare quota, excess
+
+**Capability**:
+A kind of work a Deployment serves: chat, embeddings, rerank, classification, image, speech-to-text or text-to-speech.
+Recipes and proofs exist for chat, embeddings and rerank only.
+_Avoid_: modality, model type
+
+**Executor**:
+The per-Host component that starts and stops Deployments and decides which of them holds a card at any moment, including
+giving the cards up to a game; Vesta reaches it only through its own interface, Berth being the first.
+_Avoid_: runner, broker, scheduler
+
+**Yield**:
+A systemd user unit of a Host that gives up the card to a Deployment: host.json lists it, and a start whose card is
+contested stops it when it is active. Vesta never starts it again.
+_Avoid_: preempt, kill, evict
+
+**Keep**:
+The card reserved for a Yield unit that is in use: while it lasts Vesta neither stops the unit nor starts a Deployment (a
+start gets a 409 that names the unit), and a Pool moves on to its next member. It ends when released or at the time given
+with it, and survives a restart; `vesta keep` and the pin under "Outside vesta" in the web UI make and end it.
+_Avoid_: pin (the button's word), lock, reservation, hold (that is `vesta free`)
+
+**Fit**:
+Whether a recipe can run on a Host and with what: installed there (its weights in the Store or adopted, its native
+engine built as its launch pins, its container image pulled), and the card memory, RAM and disk it needs, stated with
+their source: measured on our own Hosts, taken from the registry's proofs, or estimated, in that order of trust.
+Installed is a fact of the Host, with no source. A start, the Models view and `vesta install` all ask the Host's Fit.
+_Avoid_: requirements check, VRAM estimate, readiness (Ready is a Deployment state)
+
+**Fit verdict**:
+A recipe's Fit on one Host, read once: which of its weights or its engine are not installed there, why the Host lacks the
+RAM or disk it needs, and why the card cannot host it. A start, the Models view and `vesta install` each read it. Not an
+Audition verdict; the Go type is `fit.Verdict`.
+_Avoid_: Verdict on its own, check result, readiness
+
+### Telemetry
+
+**Event**:
+A change in a Deployment's life (requested, ready, drained, stopped, failed) with its cause and the resources it held.
+_Avoid_: log line, status change
+
+**Request record**:
+The measurements of one inference request (tokens, time to first token, prefill and decode speed, draft acceptance,
+client, outcome, and the Pool it asked for with why the Pool chose its model), never its content.
+_Avoid_: request log, trace
+
+**Hardware sample**:
+One reading of a Host's hardware (card memory used and total, the active Deployment's share, load, power, temperature,
+RAM used and total) taken while a Deployment is active. Not an Audition Sample; the Go type is `telemetry.Sample`.
+_Avoid_: Sample on its own, metric, datapoint
+
+**Transcript**:
+Not built: Vesta keeps no request or response bodies. The full content of a request and its response, kept only for a
+Deployment that has it switched on.
+_Avoid_: conversation log, request body log
+
+### Storage
+
+**Store**:
+The one directory on a Host where Vesta keeps weights it fetched, each under its repo at a commit.
+_Avoid_: model dir, cache, library
+
+**Adopted weights**:
+Weights Vesta knows and uses where they already were, outside the Store, until they are moved into it.
+_Avoid_: external models, legacy models

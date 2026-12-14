@@ -1,0 +1,47 @@
+name: docs
+
+# The docs site is generated from README.md, CONTEXT.md, docs/adr and skills/vesta/SKILL.md, takes its design tokens
+# from the landing page (site/index.html) and checks the CLI reference against cmd/vesta: any of them can break it.
+# This only builds; nothing is published (scripts/docscheck.sh).
+on:
+  pull_request:
+    paths:
+      - docs-site/**
+      - README.md
+      - CONTEXT.md
+      - docs/adr/**
+      - skills/**
+      - cmd/vesta/**
+      - scripts/docscheck.sh
+      - scripts/landing/config.json
+      - site/index.html
+      - .github/workflows/docs.yml
+  push:
+    branches: [main]
+    paths:
+      - docs-site/**
+      - README.md
+      - CONTEXT.md
+      - docs/adr/**
+      - skills/**
+      - cmd/vesta/**
+      - site/index.html
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: scripts/docscheck.sh

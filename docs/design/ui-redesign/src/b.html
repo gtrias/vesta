@@ -1,0 +1,1941 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vesta</title>
+<!--
+  VESTA WEB UI · DIRECTION B "BASALT" · static mockup
+  Open with ?screen=ID&theme=dark|light (default telemetry, dark).
+
+  Design decisions
+  - Tokens: one accent, persimmon, tuned per theme for AA text:
+      dark  bg #070b14 (ink-tinted near-black), text #f4efe2 (ivory), accent text #ff7a2e (7.5:1), accent fill #fd5b08 with ink text (6:1)
+      light bg #f6f0df (ivory), text #071d46 (ink), accent text and fill #b23c00 (5.2:1), ivory text on the fill (5.7:1)
+    Accent is spent only on signal: live figures, the measured dot, primary actions, focus, Replay, changed Draft values.
+    State lamps stay green / amber / red and always sit next to a word.
+    Model colours are fixed and never orange: coder-3d sand, inkling magenta, atlas teal, glimmer violet, colossus olive,
+    other processes grey. Each model keeps its colour in every view and on every Host.
+  - Type: system stacks only. Display = heavy system sans (800, tight tracking) for view titles and model names.
+    Body = system sans 15px / 500. Labels and table headers = tracked mono uppercase 11px (Basalt).
+    Hero figures = 40-56px tabular numerals in the accent with a small mono unit.
+  - From Basalt: dark ground with topographic contour lines (drawn by JS with marching squares, orange at ~9 %,
+    fading under the rail, tables and readouts), mono uppercase labels, big orange tok/s per model row,
+    borderless ranked table with hairlines, an orange underlined "Replay" text button per row, the Replay dialog
+    with a fixed-answer note, open sections separated by hairlines instead of boxed cards.
+  - Kept from DESIGN.md: sidebar of state and actions beside a 1440-centred main column; VRAM meter as the signature
+    gauge; filled dot = measured by Vesta, hollow ring = lab proof, each with a source line; lamp + word for state;
+    44px touch targets (48px CTA); tabular figures for live numbers; mono for commands and argv; flat surfaces,
+    no shadows except the floating dialog and the host menu; banners are full tinted boxes, no stripes;
+    Draft fields keep "changed" markers with the default underneath; motion 150-200ms, off under reduced motion.
+  - Departures from DESIGN.md: accent hue changes from Phosphor Blue to persimmon; labels move to mono uppercase
+    (Basalt), except readout keys that are model aliases, which keep their case; cards give way to hairline sections.
+    Body text is 15px (dense instrument panel) rather than the 16px baseline.
+-->
+<style>
+/* OD-LAYOUT-PRIMITIVES v1: structure only: display, flex/grid, overflow, wrapping, ratio, geometry.
+   Put this @layer first; product CSS outside the layer wins ordinary layout rules.
+   Native hidden and closed-dialog states take precedence over component display rules. */
+@layer od-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+
+  .od-icon { display: inline-block; inline-size: var(--od-icon-size, 1em); block-size: var(--od-icon-size, 1em); flex: none; }
+
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+/* /OD-LAYOUT-PRIMITIVES v1 */
+
+/* ---------- tokens ---------- */
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", "Noto Sans", sans-serif;
+  --font-display: "Helvetica Neue", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px;
+  --r-xs: 3px; --r-sm: 4px; --r-md: 6px;
+  --tap: 44px;
+  --rail-w: 300px;
+  --dur: 180ms; --dur-out: 120ms; --ease: cubic-bezier(.2, 0, 0, 1); --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --fig: clamp(36px, 3.4vw, 48px);
+  --fig-hero: clamp(40px, 4vw, 56px);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #070b14; --bg-2: #0d1322; --bg-3: #111a2c;
+  --veil: rgba(7, 11, 20, .84); --veil-2: rgba(7, 11, 20, .6);
+  --ink: #f4efe2; --ink-2: #cbc7bb; --ink-3: #9aa1b0; --ink-4: #828a9a;
+  --line: rgba(244, 239, 226, .12); --line-2: rgba(244, 239, 226, .07); --line-3: rgba(244, 239, 226, .2);
+  --tint: rgba(244, 239, 226, .04); --tint-2: rgba(244, 239, 226, .08);
+  --accent: #ff7a2e; --accent-fill: #fd5b08; --accent-fill-hover: #ff6d1f; --on-accent: #0a0f1c;
+  --accent-tint: rgba(253, 91, 8, .16); --accent-line: rgba(255, 122, 46, .55);
+  --topo: #fd5b08; --topo-op: .09;
+  --ok: #4cd38a; --warn: #f6bd3b; --bad: #ff6a5c;
+  --warn-tint: rgba(246, 189, 59, .1); --warn-line: rgba(246, 189, 59, .38);
+  --bad-tint: rgba(255, 106, 92, .1); --bad-line: rgba(255, 106, 92, .42); --bad-text: #ff8a7e;
+  --m-coder: #dcc79a; --m-inkling: #ec5fa0; --m-atlas: #3bbfb4; --m-glimmer: #9d8dff; --m-colossus: #a8b860; --m-other: #5f6779;
+  --area-op: .5;
+  --backdrop: rgba(2, 4, 10, .7);
+  --shadow-float: 0 24px 64px rgba(0, 0, 0, .55), 0 0 0 1px rgba(244, 239, 226, .1);
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f0df; --bg-2: #fbf7ec; --bg-3: #fffdf6;
+  --veil: rgba(246, 240, 223, .86); --veil-2: rgba(246, 240, 223, .62);
+  --ink: #071d46; --ink-2: #26375c; --ink-3: #4c5671; --ink-4: #5b647c;
+  --line: rgba(7, 29, 70, .16); --line-2: rgba(7, 29, 70, .09); --line-3: rgba(7, 29, 70, .28);
+  --tint: rgba(7, 29, 70, .035); --tint-2: rgba(7, 29, 70, .07);
+  --accent: #b23c00; --accent-fill: #b23c00; --accent-fill-hover: #9c3400; --on-accent: #fffaf0;
+  --accent-tint: rgba(178, 60, 0, .1); --accent-line: rgba(178, 60, 0, .55);
+  --topo: #c2410c; --topo-op: .1;
+  --ok: #11784a; --warn: #8a5a00; --bad: #bb2a1c;
+  --warn-tint: rgba(196, 132, 0, .12); --warn-line: rgba(138, 90, 0, .4);
+  --bad-tint: rgba(187, 42, 28, .08); --bad-line: rgba(187, 42, 28, .4); --bad-text: #a8231a;
+  --m-coder: #a07a2c; --m-inkling: #c2306f; --m-atlas: #0f8077; --m-glimmer: #5a49d6; --m-colossus: #66751f; --m-other: #9097a6;
+  --area-op: .42;
+  --backdrop: rgba(7, 29, 70, .36);
+  --shadow-float: 0 24px 64px rgba(7, 29, 70, .22), 0 0 0 1px rgba(7, 29, 70, .14);
+}
+
+/* ---------- base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+  font: 500 15px/1.5 var(--font-sans); letter-spacing: .005em;
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3, p, dl, dd, figure { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: var(--accent-tint); }
+code, .mono { font-family: var(--font-mono); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+code.cmd {
+  font-size: 13px; padding: 1px 6px; border-radius: var(--r-xs);
+  background: var(--tint-2); color: var(--ink); white-space: nowrap;
+}
+
+/* contour background */
+#topo {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; color: var(--topo);
+  -webkit-mask-image: radial-gradient(120% 90% at 72% 30%, #000 0%, #000 45%, rgba(0,0,0,.35) 100%);
+          mask-image: radial-gradient(120% 90% at 72% 30%, #000 0%, #000 45%, rgba(0,0,0,.35) 100%);
+}
+#topo svg { width: 100%; height: 100%; display: block; }
+#topo .lv { fill: none; stroke: currentColor; stroke-width: 1; opacity: calc(var(--topo-op) * .7); vector-effect: non-scaling-stroke; }
+#topo .lv.ix { stroke-width: 1.4; opacity: calc(var(--topo-op) * 1.25); }
+
+/* ---------- type ---------- */
+.lbl {
+  font: 600 11px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
+}
+.lbl.keep { text-transform: none; letter-spacing: .02em; font-size: 12px; }
+.h-view { font: 800 clamp(30px, 3vw, 38px)/1.05 var(--font-display); letter-spacing: -.028em; }
+.h-sec { font: 800 21px/1.2 var(--font-display); letter-spacing: -.015em; }
+.h-sub { font: 750 17px/1.25 var(--font-display); letter-spacing: -.01em; }
+.meta { font: 500 13px/1.45 var(--font-mono); color: var(--ink-3); }
+.muted { color: var(--ink-3); }
+.prose { max-width: 68ch; color: var(--ink-2); }
+.fig {
+  font: 700 var(--fig)/1 var(--font-sans); letter-spacing: -.03em; color: var(--accent);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fig.hero { font-size: var(--fig-hero); }
+.fig.md { font-size: 28px; }
+.fig.sm { font-size: 22px; letter-spacing: -.02em; }
+.fig small, .val small {
+  font: 500 12px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-3); margin-left: 6px;
+}
+.fig.plain { color: var(--ink); }
+
+/* source marks: filled dot = measured by Vesta, hollow ring = lab proof */
+.src { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; vertical-align: middle; }
+.src.dot { background: var(--accent); }
+.src.ring { border: 1.5px solid var(--ink-3); background: transparent; }
+.src-line { display: flex; align-items: center; gap: 8px; font: 500 12px/1.4 var(--font-mono); color: var(--ink-3); }
+
+/* lamps: colour plus a word */
+.lamp { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.lamp i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink-4)); flex: none; }
+.lamp.ok i { background: var(--ok); }
+.lamp.warn i { background: var(--warn); }
+.lamp.bad i { background: var(--bad); }
+.lamp.idle i { background: transparent; border: 1.5px solid var(--ink-4); }
+.lamp.bad { color: var(--bad-text); }
+
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); flex: none; }
+.mdl { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+/* tags */
+.tag {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 2px 8px;
+  font: 600 11px/1.3 var(--font-mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r-xs); white-space: nowrap;
+}
+.tag.alias { background: var(--tint-2); color: var(--ink); text-transform: none; letter-spacing: .02em; }
+.tag.draft { border-style: dashed; border-color: var(--line-3); }
+.tag.warn { background: var(--warn-tint); border-color: var(--warn-line); color: var(--ink); }
+.tag.warn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+.tag.host { text-transform: none; letter-spacing: .02em; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- controls ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--tap); min-width: 64px; padding: 0 16px;
+  font: 650 14px/1 var(--font-sans); letter-spacing: .01em; color: var(--ink);
+  background: var(--veil-2); border: 1px solid var(--line-3); border-radius: var(--r-sm);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+  white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.btn-quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn-danger { background: transparent; border-color: transparent; color: var(--bad-text); }
+.btn-cta {
+  width: 100%; min-height: 48px; border-radius: var(--r-sm); font-size: 16px; font-weight: 700;
+  background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent);
+}
+.btn-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap);
+  padding: 0; background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--ink-2);
+  --od-icon-size: 18px;
+}
+.btn-icon .od-icon { transition: transform var(--dur) var(--ease); }
+.btn-icon[aria-expanded="true"] .od-icon { transform: rotate(180deg); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: var(--tint-2); border-color: var(--ink-4); }
+  .btn-primary:hover:not(:disabled), .btn-cta:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); color: var(--on-accent); }
+  .btn-quiet:hover:not(:disabled) { color: var(--ink); background: var(--tint-2); border-color: transparent; }
+  .btn-danger:hover:not(:disabled) { background: var(--bad-tint); border-color: transparent; }
+  .btn-icon:hover { color: var(--ink); background: var(--tint-2); }
+  .linkbtn:hover { text-decoration-thickness: 2px; color: var(--ink); text-decoration-color: var(--accent); }
+}
+.linkbtn {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 4px;
+  background: none; border: 0; color: var(--accent);
+  font: 600 14px/1 var(--font-sans); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px;
+  white-space: nowrap;
+}
+
+/* tabs (segmented, Basalt style: mono labels, accent underline) */
+.tabs { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--line); }
+.tab {
+  min-height: var(--tap); padding: 0 14px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  font: 600 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease); white-space: nowrap;
+}
+.tab[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+@media (hover: hover) { .tab:hover { color: var(--ink); } }
+
+/* small segmented (theme) */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 2px; gap: 2px; }
+.seg-b {
+  min-height: 40px; background: none; border: 0; border-radius: 3px;
+  font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.seg-b[aria-pressed="true"] { background: var(--tint-2); color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg-wrap { padding: 2px 0; }
+.seg-wrap .seg-b { min-height: 44px; }
+
+/* inputs */
+.input {
+  display: flex; align-items: center; min-height: 48px; border: 1px solid var(--line-3); border-radius: var(--r-sm);
+  background: var(--bg-3); transition: border-color var(--dur) var(--ease);
+}
+.input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+.input input, .input select {
+  flex: 1; min-width: 0; height: 46px; padding: 0 12px; background: transparent; border: 0; outline: none;
+  font: 500 16px/1 var(--font-mono); color: var(--ink); appearance: none; -webkit-appearance: none;
+}
+.input .unit { padding: 0 12px; font: 500 12px/1 var(--font-mono); color: var(--ink-3); white-space: nowrap; }
+.input .ico { padding-left: 12px; color: var(--ink-3); --od-icon-size: 16px; display: inline-flex; }
+.input select { cursor: pointer; padding-right: 0; }
+.input option { background: var(--bg-2); color: var(--ink); }
+
+/* ---------- shell ---------- */
+.app {
+  position: relative; z-index: 1; display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  max-width: 1440px; margin: 0 auto; min-height: 100vh;
+}
+.rail {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 24px 32px;
+  background: var(--veil); border-right: 1px solid var(--line);
+}
+.col { min-width: 0; padding: 0 40px 64px; }
+.bare { position: relative; z-index: 1; }
+
+.rail-head { display: grid; gap: 10px; padding-bottom: 20px; }
+.brand { justify-content: space-between; }
+.wordmark { font: 850 28px/1 var(--font-display); letter-spacing: -.045em; }
+.live { display: inline-flex; align-items: center; gap: 7px; font: 500 12px/1 var(--font-mono); color: var(--ink-2); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(76, 211, 138, .16); }
+.live.bad i { background: var(--bad); box-shadow: none; }
+.hostline { font: 500 12px/1.4 var(--font-mono); color: var(--ink-3); }
+.hostline b { color: var(--ink); font-weight: 600; }
+
+.rail-toggle { display: none; }
+.rail-body { display: grid; gap: 0; }
+.rail-sec { padding: 20px 0; border-top: 1px solid var(--line); }
+.rail-sec > .lbl { margin-bottom: 8px; }
+
+.gauge .fig { margin-top: 6px; }
+.bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: var(--tint-2); margin: 14px 0 10px; }
+.bar > span { display: block; height: 100%; transition: flex-basis 200ms var(--ease); }
+.bar .b-vesta { background: var(--accent-fill); }
+.bar .b-other { background: var(--m-other); }
+.bar .b-free { background: transparent; }
+.bar.slim { height: 6px; margin: 8px 0 0; }
+.gauge-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 12px/1.5 var(--font-mono); color: var(--ink-2); }
+.gauge-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gauge-legend .k { width: 8px; height: 8px; border-radius: 1px; }
+.gauge .src-line { margin-top: 10px; }
+
+.dep { border-bottom: 1px solid var(--line-2); }
+.dep:last-child { border-bottom: 0; }
+.dep-row { display: flex; align-items: center; gap: 8px; min-height: 60px; }
+.dep-name { font: 750 16px/1.2 var(--font-display); letter-spacing: -.01em; }
+.dep-row .od-field { gap: 4px; }
+.dep-detail { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding: 0 0 14px 18px; font: 500 12px/1.5 var(--font-mono); }
+.dep-detail dt { color: var(--ink-3); }
+.dep-detail dd { color: var(--ink-2); overflow-wrap: anywhere; }
+.reason {
+  margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--bad-line); background: var(--bad-tint); border-radius: var(--r-sm);
+  font-size: 14px; line-height: 1.5; color: var(--ink);
+}
+.reason b { display: block; color: var(--bad-text); font: 600 11px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+.note { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.cta-wrap { display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid var(--line); }
+.cta-wrap .note { text-align: center; }
+.rail-foot { padding-top: 20px; }
+.rail-foot .btn { width: 100%; justify-content: flex-start; --od-icon-size: 18px; }
+.ro-note {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 20px;
+  border: 1px solid var(--line-3); border-radius: var(--r-sm); color: var(--ink-2); --od-icon-size: 16px;
+}
+.ro-note .od-icon { margin-top: 2px; }
+
+/* top bar */
+.topbar {
+  position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;
+  padding: 18px 0 18px; border-bottom: 1px solid var(--line);
+}
+.switcher { position: relative; }
+.hostbtn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 12px 0 14px;
+  background: var(--veil); border: 1px solid var(--line-3); border-radius: var(--r-sm); --od-icon-size: 16px;
+}
+.hostbtn .hn { font: 750 16px/1 var(--font-display); letter-spacing: -.01em; }
+.hostbtn .sub { font: 500 12px/1 var(--font-mono); color: var(--ink-3); }
+.hostbtn[aria-expanded="true"] { border-color: var(--accent); }
+.hostbtn[aria-expanded="true"] .od-icon { transform: rotate(180deg); }
+.pill { font: 600 10px/1 var(--font-mono); letter-spacing: .12em; padding: 4px 6px; border: 1px solid var(--line-3); border-radius: 2px; color: var(--ink-2); }
+.dotlamp { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.dotlamp.down { background: var(--bad); }
+.dotlamp.fleet { background: transparent; border: 1.5px solid var(--ink-3); border-radius: 2px; }
+.topbar .tabs { border-bottom: 0; }
+.topbar .win { margin-left: auto; }
+.pop {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; width: 340px; padding: 8px;
+  background: var(--bg-2); border-radius: var(--r-md); box-shadow: var(--shadow-float);
+  animation: pop-in var(--dur) var(--ease);
+}
+.pop .lbl { padding: 10px 10px 6px; }
+.pop-item {
+  display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+  padding: 8px 10px; background: none; border: 0; border-radius: var(--r-sm); text-align: left;
+}
+.pop-item .od-field { gap: 2px; }
+.pop-item .nm { font: 700 15px/1.2 var(--font-display); }
+.pop-item .ds { font: 500 12px/1.35 var(--font-mono); color: var(--ink-3); }
+.pop-item[aria-current="true"] { background: var(--tint-2); }
+.pop-item .chk { color: var(--accent); --od-icon-size: 16px; }
+.pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+@media (hover: hover) { .pop-item:hover { background: var(--tint-2); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- main column ---------- */
+.view { padding-top: 28px; }
+.view-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-bottom: 24px; }
+.view-head .od-stack { --od-gap: 8px; }
+.sec { padding: 28px 0 32px; border-top: 1px solid var(--line); }
+.sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+.sec-head .od-stack { --od-gap: 6px; }
+.veil { background: var(--veil); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.key { display: inline-flex; align-items: center; gap: 7px; font: 500 12px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+.key svg { flex: none; }
+
+/* banners */
+.banner {
+  display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; margin-top: 24px;
+  border: 1px solid var(--warn-line); background: var(--warn-tint); border-radius: var(--r-sm); --od-icon-size: 20px;
+}
+.banner .od-icon { color: var(--warn); margin-top: 1px; }
+.banner strong { display: block; font: 700 15px/1.35 var(--font-sans); }
+.banner p { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+.banner.info { border-color: var(--line-3); background: var(--veil); }
+.banner.info .od-icon { color: var(--ink-3); }
+
+/* readouts */
+.readouts {
+  display: grid; grid-template-columns: minmax(220px, auto) minmax(0, 1fr); gap: 20px 40px; align-items: center;
+  padding: 20px 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); margin-bottom: 20px;
+}
+.ro-hero { --od-gap: 6px; }
+.ro-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; }
+.ro { --od-gap: 4px; }
+.val { font: 650 21px/1.15 var(--font-sans); letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.val small { margin-left: 4px; }
+
+/* charts */
+.chart { position: relative; width: 100%; min-height: 160px; }
+.chart svg { display: block; }
+.chart .g { stroke: var(--line-2); stroke-width: 1; }
+.chart .base { stroke: var(--line); stroke-width: 1; }
+.chart .ax { fill: var(--ink-3); font: 500 11px var(--font-mono); }
+.chart .cap { stroke: var(--ink-3); stroke-width: 1.25; stroke-dasharray: 5 5; fill: none; }
+.chart .cap-t { fill: var(--ink-2); font: 600 11px var(--font-mono); }
+.chart .hair { stroke: var(--ink-2); stroke-width: 1; }
+.chart .now { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart .now-t { fill: var(--accent); font: 600 10px var(--font-mono); letter-spacing: .1em; }
+.chart-read { margin-top: 10px; font: 500 12px/1.5 var(--font-mono); color: var(--ink-2); min-height: 18px; }
+.chart-read b { color: var(--ink); font-weight: 600; }
+.events { margin-top: 14px; }
+.chart-cap { margin-bottom: 8px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.speed-ro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; padding: 20px 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); margin-bottom: 24px; }
+.speed-ro .od-stat { --od-gap: 8px; }
+.speed-ro .sub { font: 500 13px/1.4 var(--font-mono); color: var(--ink-2); }
+.speed-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
+
+/* tables */
+.tbl-wrap { background: var(--veil-2); }
+.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tbl th {
+  font: 600 11px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
+  text-align: left; padding: 0 12px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: bottom;
+}
+.tbl td { padding: 10px 12px; height: 56px; border-bottom: 1px solid var(--line-2); vertical-align: middle; color: var(--ink-2); }
+.tbl th:first-child, .tbl td:first-child { padding-left: 0; }
+.tbl th:last-child, .tbl td:last-child { padding-right: 0; }
+.tbl .num { text-align: right; white-space: nowrap; }
+.tbl .strong { color: var(--ink); font-weight: 600; }
+.tbl .mono { font-size: 13px; }
+.tbl .client { max-width: 200px; }
+.tbl tr.group td { height: auto; padding-top: 22px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.tbl tr.sel td { background: var(--tint); }
+.tbl .acts { display: flex; justify-content: flex-end; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.out-ok, .out-bad, .out-idle { white-space: nowrap; }
+.foot-note { margin-top: 12px; font-size: 13px; color: var(--ink-3); }
+
+/* ranked list */
+.rank td { height: 84px; }
+.rank .rk { font: 600 12px/1 var(--font-mono); color: var(--ink-4); width: 44px; }
+.rank .nm { font: 800 19px/1.2 var(--font-display); letter-spacing: -.015em; color: var(--ink); }
+.rank .nmbtn { background: none; border: 0; padding: 0; min-height: var(--tap); display: inline-flex; align-items: center; gap: 10px; text-align: left; }
+.rank .nmline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.aibar { display: inline-block; width: 64px; height: 4px; background: var(--tint-2); border-radius: 2px; overflow: hidden; vertical-align: middle; margin-right: 10px; }
+.aibar span { display: block; height: 100%; background: var(--ink-2); }
+.ai { font: 600 16px/1 var(--font-mono); color: var(--ink); white-space: nowrap; }
+.speedcell { display: grid; gap: 6px; }
+.none { font: 500 12px/1.4 var(--font-mono); color: var(--ink-4); }
+.rank tr.dim .nm { color: var(--ink-3); }
+
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; margin-bottom: 8px; }
+.filters .field { width: min(320px, 100%); }
+.field { display: grid; gap: 6px; }
+
+/* model detail */
+.detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.detail-head h2 { font: 800 clamp(28px, 2.6vw, 34px)/1.05 var(--font-display); letter-spacing: -.028em; display: flex; align-items: center; gap: 12px; }
+.detail-head h2 .sw { width: 14px; height: 14px; }
+.lead { font-size: 17px; color: var(--ink); margin-top: 10px; }
+.strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 40px; padding: 22px 0; margin: 22px 0 8px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.strip .od-stat { --od-gap: 8px; }
+details.about { border-bottom: 1px solid var(--line-2); }
+details.about summary {
+  display: flex; align-items: center; gap: 10px; min-height: var(--tap); cursor: pointer; list-style: none;
+  font: 600 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); --od-icon-size: 16px;
+}
+details.about summary::-webkit-details-marker { display: none; }
+details.about[open] summary .od-icon { transform: rotate(90deg); }
+details.about summary .od-icon { transition: transform var(--dur) var(--ease); }
+details.about .prose { padding: 4px 0 18px; }
+.src-legend { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 4px; }
+.recipe-nm { font: 750 16px/1.2 var(--font-display); color: var(--ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.recipe-cell { display: grid; gap: 6px; }
+.recipe-sub { font: 500 12px/1.4 var(--font-mono); color: var(--ink-3); }
+.numcell { display: grid; gap: 4px; justify-items: end; }
+.numcell .fig { font-size: 26px; letter-spacing: -.02em; }
+.numcell .val { font-size: 18px; }
+.numcell .src-line { justify-content: flex-end; }
+
+/* replay dialog */
+.replay {
+  width: min(780px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); padding: 0;
+  background: var(--bg-2); color: var(--ink); border: 0; border-radius: var(--r-md); box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+.replay[open] { display: flex; flex-direction: column; animation: pop-in 200ms var(--ease); }
+.replay::backdrop { background: var(--backdrop); }
+.rp-head { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+.rp-head .lbl { color: var(--ink-2); }
+.rp-meter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 32px; padding: 18px 20px; border-bottom: 1px solid var(--line-2); }
+.rp-meter .od-stat { --od-gap: 6px; }
+.rp-out { flex: 1; min-height: 200px; overflow-y: auto; padding: 20px; font-size: 15px; line-height: 1.6; }
+.rp-out p { max-width: 68ch; color: var(--ink); }
+.rp-out p + pre, .rp-out pre + p { margin-top: 14px; }
+.rp-out pre {
+  margin: 0; padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm);
+  font: 400 13px/1.65 var(--font-mono); color: var(--ink); overflow-x: auto; white-space: pre;
+}
+.caret { display: inline-block; width: .55em; height: 1.15em; margin-left: 1px; background: var(--accent); vertical-align: text-bottom; animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.rp-note { display: flex; gap: 10px; align-items: flex-start; padding: 14px 20px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--ink-2); background: var(--tint); }
+.rp-note .src { margin-top: 5px; }
+.rp-status { font: 500 12px/1.4 var(--font-mono); color: var(--ink-3); }
+
+/* draft editor */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 500 12px/1.4 var(--font-mono); color: var(--ink-3); }
+.crumbs button { background: none; border: 0; min-height: var(--tap); padding: 0; color: var(--ink-2); text-decoration: underline; text-underline-offset: 4px; font: inherit; }
+.draft-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px 48px; align-items: start; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 24px; }
+.dfield { display: grid; gap: 8px; align-content: start; }
+.dfield .lblrow { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.chg-mark { display: none; align-items: center; gap: 6px; font: 600 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.chg-mark::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.dfield.changed .chg-mark { display: inline-flex; }
+.dfield.changed .input { border-color: var(--accent-line); }
+.dfield .defrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); font: 500 12px/1.4 var(--font-mono); color: var(--ink-3); }
+.dfield .help { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.dfield .err { font-size: 13px; color: var(--bad-text); }
+.dfield.invalid .input { border-color: var(--bad-line); box-shadow: 0 0 0 3px var(--bad-tint); }
+.argv {
+  margin: 0; padding: 18px; background: var(--bg-3); border: 1px solid var(--line); border-radius: var(--r-sm);
+  font: 400 13px/1.75 var(--font-mono); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.argv .bin { color: var(--ink); font-weight: 600; }
+.argv .chg { background: var(--accent-tint); color: var(--accent); border-radius: 2px; padding: 1px 3px; font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 24px; margin-top: 28px; border-top: 1px solid var(--line); }
+.actions .spacer { flex: 1; }
+.status { font: 500 13px/1.4 var(--font-mono); color: var(--ink-2); min-height: 20px; margin-top: 12px; }
+
+/* fleet */
+.hosts { border-top: 1px solid var(--line-2); }
+.host-row {
+  display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(220px, 1.3fr) minmax(160px, 1fr) auto; gap: 16px 32px; align-items: center;
+  padding: 20px 0; border-bottom: 1px solid var(--line-2);
+}
+.host-row .hname { font: 800 22px/1.1 var(--font-display); letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.host-row .od-stat { --od-gap: 6px; }
+.host-row.down .msg { grid-column: 2 / 4; color: var(--ink-2); font-size: 14px; }
+
+/* centred states */
+.center {
+  min-height: 62vh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 14px; padding: 48px 16px;
+}
+.center h2 { font: 800 clamp(26px, 3vw, 34px)/1.1 var(--font-display); letter-spacing: -.025em; }
+.center p { max-width: 52ch; color: var(--ink-2); }
+.empty {
+  padding: 48px 24px; text-align: center; display: grid; justify-items: center; gap: 10px;
+  border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); background: var(--veil-2);
+}
+.empty h3 { font: 800 19px/1.2 var(--font-display); letter-spacing: -.01em; }
+.empty p { max-width: 56ch; color: var(--ink-2); font-size: 14px; }
+.empty .lbl { color: var(--ink-4); }
+.rail-empty { padding: 20px 0; border-top: 1px solid var(--line); }
+.rail-empty h3 { font: 800 16px/1.2 var(--font-display); margin-bottom: 6px; }
+
+/* pairing */
+.pair { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
+.pair .wordmark { font-size: clamp(56px, 8vw, 88px); }
+.pair .msg { display: inline-flex; align-items: center; gap: 12px; font: 600 17px/1.4 var(--font-sans); }
+.pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s var(--ease) infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+.pair .hint { max-width: 44ch; color: var(--ink-2); }
+.pair .steps { display: grid; gap: 8px; margin-top: 12px; padding: 16px 20px; background: var(--veil); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+  .col { padding: 0 28px 56px; }
+  .ro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draft-grid { grid-template-columns: 1fr; }
+  .host-row { grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.2fr) auto; }
+  .host-row .last { display: none; }
+}
+@media (max-width: 1023px) {
+  .readouts { grid-template-columns: 1fr; }
+  .ro-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .speed-charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 859px) {
+  .app { grid-template-columns: 1fr; }
+  .rail { position: relative; height: auto; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 20px 24px 24px; }
+  .rail-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
+  .rail-body > .gauge { grid-column: 1; }
+  .rail-body > .deps, .rail-body > .outside { grid-column: 2; }
+  .rail-body > .cta-wrap, .rail-body > .rail-foot, .rail-body > .ro-note, .rail-body > .rail-empty { grid-column: 1 / -1; }
+  .rail-head { grid-template-columns: 1fr auto; align-items: center; }
+  .rail-head .brand { grid-column: 1 / -1; }
+  .col { padding: 0 24px 56px; }
+  .topbar .win { margin-left: 0; }
+  .pop { width: min(360px, calc(100vw - 48px)); }
+}
+@media (max-width: 760px) {
+  .tbl.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tbl.stack, .tbl.stack tbody { display: block; }
+  .tbl.stack tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 16px 0; border-bottom: 1px solid var(--line-2); }
+  .tbl.stack td { display: block; height: auto; padding: 0; border: 0; text-align: left; }
+  .tbl.stack td::before { content: attr(data-label); display: block; margin-bottom: 4px; font: 600 10px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+  .tbl.stack td[data-label=""]::before { display: none; }
+  .tbl.stack td.wide { grid-column: 1 / -1; }
+  .tbl.stack .num { text-align: left; }
+  .tbl.stack .acts { justify-content: flex-start; flex-wrap: wrap; }
+  .tbl.stack .numcell { justify-items: start; }
+  .tbl.stack .numcell .src-line { justify-content: flex-start; }
+  .tbl.stack tr.group { display: block; padding: 22px 0 8px; border-bottom: 1px solid var(--line); }
+  .tbl.stack tr.group td::before { display: none; }
+  .tbl.stack .client { max-width: none; }
+  .rank.stack .rk { display: none; }
+  .strip { grid-template-columns: 1fr; gap: 16px; }
+  .fields { grid-template-columns: 1fr; }
+  .host-row { grid-template-columns: 1fr; gap: 12px; }
+  .host-row.down .msg { grid-column: 1; }
+}
+@media (max-width: 559px) {
+  :root { --fig: 38px; --fig-hero: 44px; }
+  .col { padding: 0 16px 48px; }
+  .rail { padding: 16px 16px 12px; }
+  .rail-head { padding-bottom: 12px; grid-template-columns: 1fr; }
+  .rail-toggle {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; width: 100%; min-height: 64px;
+    padding: 12px 0; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; --od-icon-size: 20px;
+  }
+  .rail-toggle .fig { font-size: 30px; }
+  .rail-toggle .bar { grid-column: 1 / -1; margin: 4px 0 0; }
+  .rail-toggle .od-icon { transition: transform var(--dur) var(--ease); color: var(--ink-2); }
+  .rail-toggle[aria-expanded="true"] .od-icon { transform: rotate(180deg); }
+  .rail:not(.open) .rail-body { display: none; }
+  .rail-body { grid-template-columns: 1fr; }
+  .rail-body > * { grid-column: 1 / -1 !important; }
+  .rail-body > .gauge { display: none; }
+  .view { padding-top: 20px; }
+  .ro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .speed-ro { grid-template-columns: 1fr; }
+  .topbar { gap: 10px 12px; padding: 12px 0; }
+  .topbar .tabs { width: 100%; overflow-x: auto; }
+  .topbar .tab { flex: 1; padding: 0 8px; }
+  .topbar .win { width: 100%; }
+  .replay { width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+  .rp-head { padding-left: 16px; }
+  .rp-out, .rp-meter { padding-left: 16px; padding-right: 16px; }
+  .actions .spacer { display: none; }
+  .actions .btn { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="topo" aria-hidden="true"></div>
+
+<div id="app" class="app">
+  <aside id="rail" class="rail" aria-label="Host state and actions"></aside>
+  <div class="col">
+    <header id="topbar" class="topbar"></header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<div id="bare" class="bare" hidden></div>
+
+<!-- ============ one section per screen (templates) ============ -->
+
+<template id="t-telemetry">
+  <section class="view" aria-labelledby="h-view">
+    <div data-slot="banner"></div>
+    <div class="view-head">
+      <div class="od-stack">
+        <p class="lbl" data-slot="eyebrow">alpaca · this host</p>
+        <h1 id="h-view" class="h-view">Telemetry</h1>
+      </div>
+      <p class="meta" data-slot="hostmeta"></p>
+    </div>
+
+    <section class="sec" aria-labelledby="h-vram">
+      <div class="sec-head">
+        <div class="od-stack"><p class="lbl">GiB · last <span data-slot="win">1 h</span></p><h2 id="h-vram" class="h-sec">VRAM over time</h2></div>
+        <div class="legend" data-slot="vram-legend"></div>
+      </div>
+      <div class="readouts veil" data-slot="readouts"></div>
+      <div class="chart" data-chart="vram"></div>
+      <p class="chart-read" data-slot="vram-read" aria-live="polite"></p>
+      <div class="legend events" data-slot="events"></div>
+    </section>
+
+    <section class="sec" aria-labelledby="h-speed">
+      <div class="sec-head">
+        <div class="od-stack"><p class="lbl">Latest request per model</p><h2 id="h-speed" class="h-sec">Speed per request</h2></div>
+        <div class="legend" data-slot="speed-legend"></div>
+      </div>
+      <div data-slot="speed"></div>
+    </section>
+
+    <section class="sec" aria-labelledby="h-req">
+      <div class="sec-head">
+        <div class="od-stack"><p class="lbl">Finished requests</p><h2 id="h-req" class="h-sec">Recent requests</h2></div>
+        <p class="meta" data-slot="req-count"></p>
+      </div>
+      <div data-slot="requests"></div>
+    </section>
+  </section>
+</template>
+
+<template id="t-models">
+  <section class="view" aria-labelledby="h-view">
+    <div class="view-head">
+      <div class="od-stack">
+        <p class="lbl">5 models · your Fleet</p>
+        <h1 id="h-view" class="h-view">Models</h1>
+      </div>
+      <p class="meta">Only this Host and vicuna answer. <code class="cmd">vesta host add NAME</code> adds another.</p>
+    </div>
+    <section class="sec" aria-labelledby="h-rank">
+      <h2 id="h-rank" class="lbl" style="margin-bottom:14px">Ranked list</h2>
+      <div class="filters">
+        <div class="tabs" role="group" aria-label="Sort models" data-slot="sort"></div>
+        <div class="field">
+          <label class="lbl" for="mfilter">Filter</label>
+          <div class="input"><span class="ico"></span><input id="mfilter" type="search" placeholder="Filter 5 models" autocomplete="off"></div>
+        </div>
+      </div>
+      <p class="note" style="margin:12px 0 8px" data-slot="sortnote"></p>
+      <div class="tbl-wrap">
+        <table class="tbl rank stack">
+          <thead><tr><th scope="col"><span class="lbl">#</span></th><th scope="col">Model</th><th scope="col">Intelligence</th><th scope="col">Best speed</th><th scope="col"><span class="sr">Replay</span></th></tr></thead>
+          <tbody data-slot="rank"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" aria-labelledby="h-detail">
+      <div class="detail-head">
+        <div>
+          <p class="lbl">Inkling family · released 1 Jul 2026</p>
+          <h2 id="h-detail" style="margin-top:8px"><span class="sw" style="--c:var(--m-inkling)"></span>Inkling-2-Mini</h2>
+          <p class="lead">Everyday assistant work with images</p>
+        </div>
+        <div class="tags"><span class="tag">Reasoning</span><span class="tag">Vision</span></div>
+      </div>
+      <div class="strip">
+        <div class="od-stat">
+          <span class="lbl">Intelligence</span>
+          <span class="fig plain md">Not rated</span>
+          <span class="note">Not rated by Artificial Analysis</span>
+        </div>
+        <div class="od-stat">
+          <span class="lbl">Best speed</span>
+          <span class="fig hero">95.0<small>tok/s</small></span>
+          <span class="src-line"><span class="src ring" role="img" aria-label="Lab proof"></span>Lab proof, RTX 3090 · reported 20 Nov</span>
+        </div>
+        <div class="od-stat">
+          <span class="lbl">Adoption</span>
+          <span class="fig plain md">2<small>cards</small></span>
+          <span class="note">2 proofs in the Registry, latest 20 Nov 2026</span>
+        </div>
+      </div>
+      <details class="about">
+        <summary><span class="ico-slot" data-icon="chevR"></span>About this model</summary>
+        <p class="prose">A small reasoning model from the Inkling family that reads images as well as text. It suits everyday assistant work: questions about screenshots, documents and photos, short drafts and summaries. Recipes for it run at 128k or 256k context.</p>
+      </details>
+    </section>
+
+    <section class="sec" aria-labelledby="h-recipes">
+      <div class="sec-head">
+        <div class="od-stack"><p class="lbl">3 Recipes on 2 Hosts</p><h2 id="h-recipes" class="h-sec">Recipes on your Fleet</h2></div>
+      </div>
+      <div class="src-legend">
+        <span class="src-line"><span class="src dot" role="img" aria-label="Measured by Vesta"></span>Measured by Vesta: requests your Fleet served, last 30 days</span>
+        <span class="src-line"><span class="src ring" role="img" aria-label="Lab proof"></span>Lab proof on this card, from the Registry</span>
+      </div>
+      <p class="note" style="margin-bottom:16px">Prompts differ, so the two are not strictly comparable.</p>
+      <div class="tbl-wrap">
+        <table class="tbl stack">
+          <thead><tr><th scope="col">Recipe</th><th scope="col" class="num">Decode t/s</th><th scope="col" class="num">Prefill t/s</th><th scope="col" class="num">VRAM</th><th scope="col">State</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+          <tbody data-slot="recipes"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+</template>
+
+<template id="t-draft">
+  <section class="view" aria-labelledby="h-view">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <button type="button" data-act="go" data-v="models">Models</button><span>/</span>
+      <button type="button" data-act="go" data-v="models">Inkling-2-Mini</button><span>/</span>
+      <span>alpaca · 256k</span>
+    </nav>
+    <div class="view-head" style="padding-top:8px">
+      <div class="od-stack">
+        <p class="lbl">Draft of Recipe 256k on alpaca</p>
+        <h1 id="h-view" class="h-view">Edit Draft</h1>
+        <div class="tags"><span class="tag draft">Draft</span><span class="tag alias">inkling</span><span class="tag">Stopped</span></div>
+      </div>
+      <p class="meta" style="max-width:46ch">A Draft is an editable copy of the Recipe. The Recipe stays as it is; the Draft is what starts when you press Start.</p>
+    </div>
+    <div class="sec">
+      <div class="draft-grid">
+        <section aria-labelledby="h-fields">
+          <div class="sec-head"><div class="od-stack"><p class="lbl">2 changed from the defaults</p><h2 id="h-fields" class="h-sec">Settings</h2></div></div>
+          <div class="fields" data-slot="fields"></div>
+        </section>
+        <section aria-labelledby="h-argv">
+          <div class="sec-head"><div class="od-stack"><p class="lbl">Updates as you type</p><h2 id="h-argv" class="h-sec">Command line</h2></div></div>
+          <pre class="argv" data-slot="argv" aria-live="off"></pre>
+          <p class="src-line" style="margin-top:12px"><span class="src dot" role="img" aria-label="Measured by Vesta"></span>Last start used 18 of 32 GB at 262144 context, measured by Vesta 12 Dec</p>
+          <p class="note" style="margin-top:6px">Changed values are marked in the accent colour.</p>
+        </section>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" data-act="draft-save">Save Draft</button>
+        <button type="button" class="btn" data-act="draft-start">Save and start</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-quiet" data-act="draft-reset">Reset all</button>
+        <button type="button" class="btn btn-danger" data-act="draft-delete">Delete</button>
+      </div>
+      <p class="status" role="status" data-slot="dstatus"></p>
+    </div>
+  </section>
+</template>
+
+<template id="t-roles">
+  <section class="view" aria-labelledby="h-view">
+    <div class="view-head">
+      <div class="od-stack"><p class="lbl">Plans and claimed Roles</p><h1 id="h-view" class="h-view">Roles</h1></div>
+      <p class="meta" style="max-width:52ch">A Plan maps a Role to Recipes on Hosts. A Client claims a Role and gets whichever Recipe the Plan picks.</p>
+    </div>
+    <section class="sec" aria-labelledby="h-plans">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">From <code class="cmd">vesta/plans.json</code></p><h2 id="h-plans" class="h-sec">Plans</h2></div><p class="meta" data-slot="plans-count"></p></div>
+      <div data-slot="plans"></div>
+    </section>
+    <section class="sec" aria-labelledby="h-roles">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">From <code class="cmd">vesta/roles.json</code></p><h2 id="h-roles" class="h-sec">Roles</h2></div><p class="meta" data-slot="roles-count"></p></div>
+      <div data-slot="roles"></div>
+    </section>
+  </section>
+</template>
+
+<template id="t-fleet">
+  <section class="view" aria-labelledby="h-view">
+    <div class="view-head">
+      <div class="od-stack"><p class="lbl">3 Hosts · 2 answering</p><h1 id="h-view" class="h-view">Fleet</h1></div>
+      <p class="meta">Each Host reports for itself. Numbers below are measured by Vesta on that Host.</p>
+    </div>
+    <section class="sec" aria-labelledby="h-hosts">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">VRAM now</p><h2 id="h-hosts" class="h-sec">Hosts</h2></div></div>
+      <div class="hosts" data-slot="hosts"></div>
+    </section>
+    <section class="sec" aria-labelledby="h-fspeed">
+      <div class="sec-head">
+        <div class="od-stack"><p class="lbl">Decode tokens/s · all Hosts · last <span data-slot="win">1 h</span></p><h2 id="h-fspeed" class="h-sec">Speed across the Fleet</h2></div>
+        <div class="legend" data-slot="fleet-legend"></div>
+      </div>
+      <div class="chart" data-chart="fleet"></div>
+    </section>
+    <section class="sec" aria-labelledby="h-freq">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">Finished requests · all Hosts</p><h2 id="h-freq" class="h-sec">Recent requests</h2></div><p class="meta">8 shown</p></div>
+      <div data-slot="requests"></div>
+    </section>
+  </section>
+</template>
+
+<template id="t-host-down">
+  <section class="view" aria-labelledby="h-view">
+    <div class="center">
+      <span class="lamp bad"><i></i>Down</span>
+      <h1 id="h-view" class="h-view" style="font-size:clamp(28px,3vw,36px)">guanaco is not answering</h1>
+      <p>No answer from guanaco: connection refused. Last seen 14 min ago.</p>
+      <p class="note">When it answers again this page fills in by itself. To check from the Host itself, run <code class="cmd">vesta host check</code> on guanaco.</p>
+      <div style="margin-top:10px"><button type="button" class="btn btn-primary" data-act="go" data-v="telemetry"><span data-icon="back"></span>Back to alpaca</button></div>
+    </div>
+  </section>
+</template>
+
+<template id="t-clients">
+  <section class="view" aria-labelledby="h-view">
+    <div class="view-head">
+      <div class="od-stack"><p class="lbl">Paired with alpaca</p><h1 id="h-view" class="h-view">Clients</h1></div>
+      <p class="meta" style="max-width:50ch">Browsers and Harnesses that hold a key for this Host. Revoking a key signs that Client out at once.</p>
+    </div>
+    <section class="sec" aria-labelledby="h-clients">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">5 keys</p><h2 id="h-clients" class="h-sec">Paired Clients</h2></div></div>
+      <div data-slot="clients"></div>
+      <p class="foot-note">Pair another browser: on the host, run <code class="cmd">vesta ui pair NAME</code> and open the link it prints.</p>
+      <p class="status" role="status" data-slot="cstatus"></p>
+    </section>
+  </section>
+</template>
+
+<template id="t-empty-models">
+  <section class="view" aria-labelledby="h-view">
+    <div class="view-head">
+      <div class="od-stack"><p class="lbl">0 models · your Fleet</p><h1 id="h-view" class="h-view">Models</h1></div>
+      <p class="meta">Only this Host. <code class="cmd">vesta host add NAME</code> adds another.</p>
+    </div>
+    <div class="empty">
+      <p class="lbl">Ranked list</p>
+      <h3>No models</h3>
+      <p>No recipe in the Cookbook or the Registry runs on your Fleet's cards. Run <code class="cmd">vesta host check</code> on a Host to see what is missing.</p>
+    </div>
+  </section>
+</template>
+
+<template id="t-empty-roles">
+  <section class="view" aria-labelledby="h-view">
+    <div class="view-head">
+      <div class="od-stack"><p class="lbl">Plans and claimed Roles</p><h1 id="h-view" class="h-view">Roles</h1></div>
+      <p class="meta" style="max-width:52ch">A Plan maps a Role to Recipes on Hosts. A Client claims a Role and gets whichever Recipe the Plan picks.</p>
+    </div>
+    <section class="sec" aria-labelledby="h-plans">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">0 Plans</p><h2 id="h-plans" class="h-sec">Plans</h2></div></div>
+      <div class="empty">
+        <h3>No Plans declared</h3>
+        <p>Plans live in <code class="cmd">vesta/plans.json</code> on this Host. Add one there and it appears here.</p>
+      </div>
+    </section>
+    <section class="sec" aria-labelledby="h-roles">
+      <div class="sec-head"><div class="od-stack"><p class="lbl">0 Roles</p><h2 id="h-roles" class="h-sec">Roles</h2></div></div>
+      <div class="empty">
+        <h3>No Roles claimed</h3>
+        <p>Clients claim Roles in <code class="cmd">vesta/roles.json</code>. Until one does, nothing is routed by Role.</p>
+      </div>
+    </section>
+  </section>
+</template>
+
+<template id="t-pair">
+  <main class="pair" aria-labelledby="h-pair">
+    <h1 id="h-pair" class="wordmark">vesta</h1>
+    <p class="msg" role="status"><span class="pulse" aria-hidden="true"></span>Pairing this browser…</p>
+    <p class="hint">On the host, run <code class="cmd">vesta ui pair NAME</code> and open the link it prints.</p>
+    <div class="steps">
+      <span class="lbl">Example</span>
+      <code class="mono" style="font-size:14px">vesta ui pair laptop</code>
+    </div>
+  </main>
+</template>
+
+<!-- Replay dialog -->
+<dialog id="replay" class="replay" aria-labelledby="rp-title" aria-describedby="rp-note">
+  <div class="rp-head">
+    <div class="od-fill od-stack" style="--od-gap:2px">
+      <span class="lbl">Replay</span>
+      <h2 id="rp-title" class="h-sub">Inkling-2-Mini · 256k on alpaca</h2>
+    </div>
+    <button type="button" class="btn" data-act="rp-again"><span data-icon="replay"></span>Replay again</button>
+    <button type="button" class="btn-icon" data-act="rp-close" aria-label="Close replay"><span data-icon="x"></span></button>
+  </div>
+  <div class="rp-meter">
+    <div class="od-stat">
+      <span class="lbl">Live</span>
+      <span class="fig hero"><span id="rp-rate">0.0</span><small>tok/s</small></span>
+    </div>
+    <div class="od-stat">
+      <span class="lbl">Tokens</span>
+      <span class="val"><span id="rp-tok">0</span><small id="rp-tot">of 0</small></span>
+    </div>
+    <div class="od-stat">
+      <span class="lbl">TTFT</span>
+      <span class="val" id="rp-ttft">0.34<small>s</small></span>
+    </div>
+    <p class="rp-status od-fill" id="rp-status" role="status"></p>
+  </div>
+  <div class="rp-out" id="rp-out"></div>
+  <p class="rp-note" id="rp-note"><span class="src dot" id="rp-src" role="img" aria-label="Measured by Vesta"></span><span id="rp-note-t"></span></p>
+</dialog>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const Q = new URLSearchParams(location.search);
+
+const ICONS = {
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  chevR: '<path d="M9 6l6 6-6 6"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3v1H7v-1l3-3-1-6z"/><path d="M12 14v6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  replay: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  alert: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5v.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  lock: '<rect x="5.5" y="11" width="13" height="9" rx="1.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c1.8.8 3 2.9 3 5.7"/>',
+  grid: '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>'
+};
+const icon = (n, label) => `<svg class="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${ICONS[n]}</svg>`;
+const hydrateIcons = root => $$('[data-icon]', root).forEach(el => { el.outerHTML = icon(el.dataset.icon); });
+
+const MODEL = {
+  'coder-3d': { name: 'Coder 3D', c: '--m-coder' },
+  'inkling': { name: 'Inkling-2-Mini', c: '--m-inkling' },
+  'atlas': { name: 'Atlas 120B', c: '--m-atlas' },
+  'glimmer': { name: 'Glimmer 9B', c: '--m-glimmer' },
+  'colossus': { name: 'Colossus 400B', c: '--m-colossus' },
+  'other': { name: 'Other processes', c: '--m-other' }
+};
+const sw = id => `<span class="sw" style="--c:var(${MODEL[id].c})"></span>`;
+const mdl = id => `<span class="mdl">${sw(id)}${esc(id)}</span>`;
+const lamp = (k, w) => `<span class="lamp ${k}"><i></i>${esc(w)}</span>`;
+const src = k => k === 'dot'
+  ? '<span class="src dot" role="img" aria-label="Measured by Vesta"></span>'
+  : '<span class="src ring" role="img" aria-label="Lab proof"></span>';
+
+/* seeded noise so charts are stable */
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const on = (t, a, b, r = .8) => ss(a, a + r, t) * (1 - ss(b, b + r, t));
+
+/* ---------- theme ---------- */
+let themePref = (Q.get('theme') === 'light' || Q.get('theme') === 'dark') ? Q.get('theme') : 'dark';
+const mqLight = matchMedia('(prefers-color-scheme: light)');
+function applyTheme() {
+  const t = themePref === 'auto' ? (mqLight.matches ? 'light' : 'dark') : themePref;
+  document.documentElement.dataset.theme = t;
+  $$('[data-act="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === themePref)));
+}
+mqLight.addEventListener && mqLight.addEventListener('change', () => themePref === 'auto' && applyTheme());
+
+/* ---------- contour background (marching squares) ---------- */
+function drawTopo() {
+  const W = 1600, H = 1000, S = 16, nx = W / S + 1, ny = Math.ceil(H / S) + 1;
+  const hills = [[260, 220, 250, 1], [880, 120, 300, .8], [1320, 600, 360, 1.1], [560, 760, 280, .9], [1520, 140, 190, .6], [60, 860, 240, .75], [1050, 1000, 240, .6], [760, 420, 160, .35]];
+  const f = (x, y) => {
+    let v = 0;
+    for (const [cx, cy, r, a] of hills) { const dx = x - cx, dy = y - cy; v += a * Math.exp(-(dx * dx + dy * dy) / (2 * r * r)); }
+    return v + .1 * Math.sin(x / 150 + y / 270) + .07 * Math.cos(y / 115 - x / 330);
+  };
+  const g = new Float32Array(nx * ny); let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = f(i * S, j * S); g[j * nx + i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+  const N = 26, TABLE = { 1: [[3, 2]], 2: [[2, 1]], 3: [[3, 1]], 4: [[0, 1]], 5: [[3, 0], [2, 1]], 6: [[0, 2]], 7: [[3, 0]], 8: [[3, 0]], 9: [[0, 2]], 10: [[0, 1], [3, 2]], 11: [[0, 1]], 12: [[3, 1]], 13: [[2, 1]], 14: [[3, 2]] };
+  let out = '';
+  for (let k = 1; k < N; k++) {
+    const L = lo + (hi - lo) * k / N; let d = '';
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = g[j * nx + i], b = g[j * nx + i + 1], c = g[(j + 1) * nx + i + 1], dd = g[(j + 1) * nx + i];
+      const idx = (a > L ? 8 : 0) | (b > L ? 4 : 0) | (c > L ? 2 : 0) | (dd > L ? 1 : 0);
+      const segs = TABLE[idx]; if (!segs) continue;
+      const x0 = i * S, y0 = j * S;
+      const pt = e => {
+        if (e === 0) return [x0 + S * (L - a) / (b - a), y0];
+        if (e === 1) return [x0 + S, y0 + S * (L - b) / (c - b)];
+        if (e === 2) return [x0 + S * (L - dd) / (c - dd), y0 + S];
+        return [x0, y0 + S * (L - a) / (dd - a)];
+      };
+      for (const [e1, e2] of segs) { const p = pt(e1), q = pt(e2); d += `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`; }
+    }
+    out += `<path class="lv${k % 5 === 0 ? ' ix' : ''}" d="${d}"/>`;
+  }
+  $('#topo').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" focusable="false">${out}</svg>`;
+}
+
+/* ---------- data ---------- */
+const ALPACA_VRAM = { used: '20.1', total: '32.0', vesta: 18.0, other: 2.1, free: 11.9 };
+const VICUNA_VRAM = { used: '1.4', total: '24.0', vesta: 0, other: 1.4, free: 22.6 };
+
+const DEPS = {
+  atlas: { recipe: 'atlas/64k', port: '8401', last: '11 Dec, 21:12' },
+  'coder-3d': { recipe: 'coder-3d/64k', port: '8402', last: '13 Dec, 00:05' },
+  inkling: { recipe: 'inkling/256k (Draft)', port: '8403', last: '13 Dec, 00:44' }
+};
+
+const REQ_ALPACA = [
+  ['13 Dec, 00:44', 'omp', 'inkling', 'auto · most context', '852 / 0 / 228', '64.0', '0.34 s', 'ok'],
+  ['13 Dec, 00:44', 'omp', 'inkling', 'auto · already loaded', '839 / 0 / 221', '63.0', '0.33 s', 'ok'],
+  ['13 Dec, 00:43', 'dev-browser', 'inkling', '', '640 / 0 / 12', '', '', 'Cancelled'],
+  ['13 Dec, 00:43', 'dev-browser', 'inkling', '', '0 / 0 / 0', '', '', 'Error 500'],
+  ['13 Dec, 00:43', 'harness-with-a-very-long-name', 'inkling', '', '0 / 0 / 0', '', '', 'Error 409'],
+  ['13 Dec, 00:03', 'dev-browser', 'coder-3d', '', '982 / 0 / 298', '74.0', '0.45 s', 'ok'],
+  ['13 Dec, 00:02', 'dev-browser', 'coder-3d', '', '969 / 0 / 291', '73.0', '0.44 s', 'ok'],
+  ['13 Dec, 00:01', 'dev-browser', 'coder-3d', '', '956 / 0 / 284', '72.0', '0.43 s', 'ok']
+];
+const REQ_FLEET = [
+  ['13 Dec, 00:44', 'alpaca', 'omp', 'inkling', 'auto · most context', '852 / 0 / 228', '64.0', '0.34 s', 'ok'],
+  ['13 Dec, 00:44', 'alpaca', 'omp', 'inkling', 'auto · already loaded', '839 / 0 / 221', '63.0', '0.33 s', 'ok'],
+  ['13 Dec, 00:43', 'alpaca', 'dev-browser', 'inkling', '', '640 / 0 / 12', '', '', 'Cancelled'],
+  ['13 Dec, 00:43', 'alpaca', 'dev-browser', 'inkling', '', '0 / 0 / 0', '', '', 'Error 500'],
+  ['13 Dec, 00:43', 'alpaca', 'harness-with-a-very-long-name', 'inkling', '', '0 / 0 / 0', '', '', 'Error 409'],
+  ['13 Dec, 00:31', 'vicuna', 'omp', 'inkling', 'auto · fastest', '1,204 / 512 / 340', '93.0', '0.29 s', 'ok'],
+  ['13 Dec, 00:30', 'vicuna', 'omp', 'inkling', 'auto · fastest', '1,180 / 512 / 318', '94.0', '0.28 s', 'ok'],
+  ['13 Dec, 00:03', 'alpaca', 'dev-browser', 'coder-3d', '', '982 / 0 / 298', '74.0', '0.45 s', 'ok']
+];
+const REQ_VICUNA = REQ_FLEET.filter(r => r[1] === 'vicuna').map(r => [r[0], r[2], r[3], r[4], r[5], r[6], r[7], r[8]]);
+
+const RANK = [
+  { id: 'atlas', ai: 38.2, tags: [['2-bit', 'warn', 'Sub-4-bit quantization: answers may lose quality']], speed: null, used: 3 },
+  { id: 'glimmer', ai: 21.5, speed: null, used: 1 },
+  { id: 'coder-3d', ai: 12.4, speed: { v: 74.0, k: 'dot', line: 'Measured by Vesta, alpaca · 15 answers, 13 Dec' }, used: 15, replay: 'm-coder' },
+  { id: 'inkling', ai: null, speed: { v: 95.0, k: 'ring', line: 'Lab proof, RTX 3090 · reported 20 Nov' }, used: 12, replay: 'm-inkling', sel: true },
+  { id: 'colossus', ai: null, nofit: true, speed: null, used: 0 }
+];
+
+const REPLAYS = {
+  'r-256k': { title: 'Inkling-2-Mini · 256k on alpaca', rate: 69.0, ttft: 0.34, k: 'dot',
+    note: 'Replayed at 69.0 tok/s, measured by Vesta on alpaca from 62 answers, 12 Dec. A fixed answer shown at that speed, not live model output.' },
+  'r-128k-a': { title: 'Inkling-2-Mini · 128k on alpaca', rate: 210.0, ttft: null, k: 'ring',
+    note: 'Replayed at 210.0 tok/s, lab proof from the Registry, 1 run, 20 Nov. The proof has no time to first token, so the answer starts at once. A fixed answer shown at that speed, not live model output.' },
+  'r-128k-v': { title: 'Inkling-2-Mini · 128k on vicuna', rate: 95.0, ttft: null, k: 'ring',
+    note: 'Replayed at 95.0 tok/s, lab proof reported for an RTX 3090, 20 Nov. The proof has no time to first token, so the answer starts at once. A fixed answer shown at that speed, not live model output.' },
+  'm-coder': { title: 'Coder 3D · 64k on alpaca', rate: 74.0, ttft: 0.45, k: 'dot',
+    note: 'Replayed at 74.0 tok/s, measured by Vesta on alpaca from 15 answers, 13 Dec. A fixed answer shown at that speed, not live model output.' },
+  'm-inkling': { title: 'Inkling-2-Mini · best speed', rate: 95.0, ttft: null, k: 'ring',
+    note: 'Replayed at 95.0 tok/s, lab proof reported for an RTX 3090, 20 Nov. The proof has no time to first token, so the answer starts at once. A fixed answer shown at that speed, not live model output.' }
+};
+
+const ANSWER = [
+  { k: 'p', t: 'Split the log by client first, then take the median of each group. A median is steadier than a mean when a few requests stall behind a long prefill, so one slow answer does not drag a whole client down.' },
+  { k: 'code', t: 'from statistics import median\n\n\ndef speed_by_client(rows):\n    """Median decode tok/s per client, slowest first."""\n    groups = {}\n    for row in rows:\n        if row["outcome"] != "OK":\n            continue\n        groups.setdefault(row["client"], []).append(row["tok_s"])\n    return sorted(\n        ((client, median(v)) for client, v in groups.items()),\n        key=lambda item: item[1],\n    )' },
+  { k: 'p', t: 'Requests that were cancelled or ended in an error carry no decode speed, so the loop skips them instead of counting them as zero. Sort the other way if you want the fastest clients on top.' }
+];
+
+/* ---------- rail ---------- */
+const STATE = {
+  stopped: ['idle', 'Stopped'], paused: ['warn', 'Paused'], failed: ['bad', 'Failed to start'],
+  loading: ['warn', 'Loading'], ready: ['ok', 'Ready']
+};
+function gaugeBits(v) {
+  if (!v) return { fig: '<span class="fig plain">No answer</span>', bar: '<div class="bar" aria-hidden="true"></div>' };
+  const tot = parseFloat(v.total);
+  return {
+    fig: `<span class="fig">${v.used}<small>/ ${v.total} GiB</small></span>`,
+    bar: `<div class="bar" role="img" aria-label="vesta ${v.vesta.toFixed(1)} GiB, other ${v.other.toFixed(1)} GiB, free ${v.free.toFixed(1)} GiB of ${v.total}">
+      <span class="b-vesta" style="flex-basis:${v.vesta / tot * 100}%"></span><span class="b-other" style="flex-basis:${v.other / tot * 100}%"></span><span class="b-free" style="flex:1"></span></div>`
+  };
+}
+function railHTML(o) {
+  const v = o.vram, gb = gaugeBits(v);
+  const deps = o.deps.map(d => depHTML(d, o)).join('');
+  return `
+  <div class="rail-head">
+    <div class="od-row brand">
+      <span class="wordmark">vesta</span>
+      ${o.down ? '<span class="live bad"><i></i>No answer</span>' : '<span class="live"><i></i>Live · 0 s</span>'}
+    </div>
+    <p class="hostline"><b>${esc(o.host)}</b> · ${esc(o.gpu)}</p>
+    <div class="seg" role="group" aria-label="Theme">
+      ${['auto', 'dark', 'light'].map(t => `<button type="button" class="seg-b" data-act="theme" data-v="${t}" aria-pressed="${t === themePref}">${t}</button>`).join('')}
+    </div>
+  </div>
+  <button type="button" class="rail-toggle" data-act="rail" aria-expanded="false" aria-controls="rail-body">
+    <span class="od-stat" style="--od-gap:4px"><span class="lbl">VRAM now · ${esc(o.host)}</span>${gb.fig}</span>
+    <span class="od-row" style="--od-gap:6px"><span class="lbl">${o.deps.length ? 'Deployments' : 'Details'}</span>${icon('chev')}</span>
+    ${gb.bar}
+  </button>
+  <div class="rail-body" id="rail-body">
+    <section class="rail-sec gauge" aria-label="VRAM now">
+      <span class="lbl">VRAM now</span>
+      ${gb.fig}
+      ${gb.bar}
+      ${v ? `<div class="gauge-legend">
+        <span><i class="k" style="background:var(--accent-fill)"></i>vesta ${v.vesta.toFixed(1)} GiB</span>
+        <span><i class="k" style="background:var(--m-other)"></i>other ${v.other.toFixed(1)} GiB</span>
+        <span><i class="k" style="border:1px solid var(--line-3)"></i>free ${v.free.toFixed(1)} GiB</span>
+      </div>
+      <p class="src-line">${src('dot')}Measured by Vesta · 0 s ago</p>` : `<p class="note" style="margin-top:8px">Last seen 14 min ago.</p>`}
+    </section>
+    ${o.readonly ? `<p class="ro-note">${icon('lock')}<span>Read-only. Showing ${esc(o.host)}, a peer. Start and stop its Deployments on ${esc(o.host)}.</span></p>` : ''}
+    ${o.empty ? `<div class="rail-empty"><h3>Nothing is configured</h3><p class="note">This Host has no models to run. Run <code class="cmd">vesta host check</code> on it to see what is missing.</p></div>` : ''}
+    ${o.deps.length ? `<section class="rail-sec deps" aria-labelledby="h-deps"><h2 id="h-deps" class="lbl">Deployments</h2>${deps}</section>` : ''}
+    ${o.outside ? `<section class="rail-sec outside" aria-labelledby="h-out">
+      <h2 id="h-out" class="lbl">Outside vesta</h2>
+      <div class="dep-row">
+        <span class="sw" style="--c:var(--m-other)"></span>
+        <div class="od-field od-fill"><span class="dep-name">${esc(o.outside.name)}</span>${o.outside.state === 'running' ? lamp('ok', 'Running') : lamp('idle', 'Stopped')}</div>
+        <button type="button" class="btn" data-act="pin" aria-pressed="false" ${o.readonly ? 'disabled' : ''}>${icon('pin')}<span>Pin</span></button>
+      </div>
+      <p class="note">vesta stops this when a model needs the card</p>
+    </section>` : ''}
+    ${o.cta ? `<div class="cta-wrap">
+      <button type="button" class="btn btn-cta" data-act="cta" ${o.readonly ? 'disabled' : ''}>${esc(o.cta.label)}</button>
+      <p class="note" data-slot="cta-note" role="status">${esc(o.cta.note)}</p>
+    </div>` : ''}
+    ${o.down ? '' : `<nav class="rail-foot" aria-label="More"><button type="button" class="btn btn-quiet" data-act="go" data-v="clients" ${o.clients ? 'aria-current="page"' : ''}>${icon('users')}Paired Clients</button></nav>`}
+  </div>`;
+}
+function depHTML(d, o) {
+  const st = STATE[d.state], info = d.info || DEPS[d.id] || {};
+  return `<div class="dep" data-dep="${d.id}">
+    <div class="dep-row">
+      ${sw(d.id)}
+      <div class="od-field od-fill"><span class="dep-name">${esc(d.id)}</span>${lamp(st[0], st[1])}</div>
+      <button type="button" class="btn-icon" data-act="dep-toggle" aria-expanded="${!!d.open}" aria-controls="dd-${d.id}" aria-label="Details for ${d.id}">${icon('chev')}</button>
+      <button type="button" class="btn" data-act="start" ${o.readonly || d.state === 'paused' ? 'disabled' : ''}>${d.state === 'ready' ? 'Stop' : 'Start'}</button>
+    </div>
+    ${d.reason ? `<div class="reason" role="alert"><b>Start failed</b>${esc(d.reason)}</div>` : ''}
+    <dl class="dep-detail" id="dd-${d.id}" ${d.open ? '' : 'hidden'}>
+      <dt>Recipe</dt><dd>${esc(info.recipe || '')}</dd>
+      <dt>Port</dt><dd>${esc(info.port || '')}</dd>
+      <dt>Last ready</dt><dd>${esc(info.last || '')}</dd>
+    </dl>
+  </div>`;
+}
+
+/* ---------- top bar ---------- */
+function topHTML(o) {
+  const hostItem = (id, nm, ds, kind, cur) => `<button type="button" class="pop-item" role="menuitemradio" aria-checked="${cur}" aria-current="${cur}" data-act="host" data-v="${id}">
+      <span class="dotlamp ${kind}"></span>
+      <span class="od-field"><span class="nm">${nm}</span><span class="ds">${ds}</span></span>
+      ${cur ? `<span class="chk">${icon('check')}</span>` : '<span></span>'}
+    </button>`;
+  const views = [['telemetry', 'Telemetry'], ['models', 'Models'], ['roles', 'Roles']];
+  return `
+  <div class="switcher">
+    <button type="button" class="hostbtn" data-act="switcher" aria-haspopup="menu" aria-expanded="${!!o.open}" aria-controls="hostmenu">
+      <span class="dotlamp ${o.kind || ''}"></span>
+      <span class="hn">${esc(o.host)}</span>
+      ${o.badge ? `<span class="pill">${esc(o.badge)}</span>` : ''}
+      <span class="sub">${esc(o.sub)}</span>
+      ${icon('chev')}
+    </button>
+    <div class="pop" id="hostmenu" role="menu" aria-label="Choose Host" ${o.open ? '' : 'hidden'}>
+      ${hostItem('fleet', 'Fleet', '3 Hosts · 2 answering', 'fleet', o.host === 'Fleet')}
+      <hr>
+      <p class="lbl">Hosts</p>
+      ${hostItem('alpaca', 'alpaca <span class="pill">DEV</span>', 'This Host · RTX 5090 32 GB · up', '', o.host === 'alpaca')}
+      ${hostItem('vicuna', 'vicuna', 'Peer · RTX 3090 24 GB · up', '', o.host === 'vicuna')}
+      ${hostItem('guanaco', 'guanaco', 'Down · no answer for 14 min', 'down', o.host === 'guanaco')}
+    </div>
+  </div>
+  <div class="tabs" role="group" aria-label="View">
+    ${views.map(([id, l]) => `<button type="button" class="tab" data-act="view" data-v="${id}" aria-pressed="${o.view === id}">${l}</button>`).join('')}
+  </div>
+  ${o.win ? `<div class="tabs win" role="group" aria-label="Time window">
+    ${['1 h', '24 h', '7 d'].map(w => `<button type="button" class="tab" data-act="win" data-v="${w}" aria-pressed="${w === '1 h'}">${w}</button>`).join('')}
+  </div>` : ''}`;
+}
+
+/* ---------- tables ---------- */
+function outcome(o) {
+  if (o === 'ok') return lamp('ok', 'OK');
+  if (o.startsWith('Error')) return lamp('bad', o);
+  return lamp('idle', o);
+}
+const dash = '<span class="muted" aria-label="none">–</span>';
+function reqTable(rows, withHost) {
+  return `<div class="tbl-wrap"><table class="tbl stack">
+    <thead><tr><th scope="col">Time</th>${withHost ? '<th scope="col">Host</th>' : ''}<th scope="col">Client</th><th scope="col">Model</th><th scope="col">Pool</th><th scope="col" class="num">Tokens in / cached / out</th><th scope="col" class="num">tok/s</th><th scope="col" class="num">TTFT</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>${rows.map(r => {
+      const [time, host, client, model, pool, tok, tps, ttft, out] = withHost ? r : [r[0], null, ...r.slice(1)];
+      return `<tr>
+        <td data-label="Time" class="od-nowrap">${time}</td>
+        ${withHost ? `<td data-label="Host" class="strong">${host}</td>` : ''}
+        <td data-label="Client" class="client"><button type="button" class="linkbtn" style="color:var(--ink-2);text-decoration:none;padding:0;max-width:100%" title="${esc(client)}" data-act="reveal"><span class="od-truncate">${esc(client)}</span></button></td>
+        <td data-label="Model">${mdl(model)}</td>
+        <td data-label="Pool">${pool ? `<span class="tag host">${esc(pool)}</span>` : dash}</td>
+        <td data-label="Tokens in / cached / out" class="num">${tok}</td>
+        <td data-label="tok/s" class="num strong">${tps || dash}</td>
+        <td data-label="TTFT" class="num">${ttft || dash}</td>
+        <td data-label="Outcome">${outcome(out)}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>
+    <p class="foot-note">Shows up to 20 recent requests. Tap a truncated Client name to see it in full.</p>`;
+}
+
+/* ---------- charts ---------- */
+const X0 = -12, X1 = 45;
+const tlabel = t => t === 0 ? '13 Dec' : (t < 0 ? `23:${String(60 + t).padStart(2, '0')}` : `00:${String(t).padStart(2, '0')}`);
+const TS = []; for (let t = X0; t <= X1 + 1e-9; t += .25) TS.push(+t.toFixed(2));
+
+function seriesAlpaca() {
+  const r = rng(7);
+  const coder = TS.map(t => 9.0 * on(t, -9.6, 5));
+  const ink = TS.map(t => 18.0 * on(t, 10, 16) + 18.0 * on(t, 27, 99));
+  const other = TS.map(t => 2.1 + .06 * Math.sin(t * 1.3) + (r() - .5) * .05 + 11.4 * on(t, 16.3, 24, 1));
+  return { series: [['coder-3d', coder], ['inkling', ink], ['other', other]], cap: 32, ticks: [0, 8, 16, 24, 32],
+    events: [[-10.4, 'start'], [-9.5, 'ready'], [5, 'drain'], [9.2, 'start'], [10.1, 'ready'], [16, 'game'], [16.2, 'drain'], [24, 'gameend'], [24.6, 'start'], [25.2, 'fail'], [26.2, 'start'], [27.1, 'ready']] };
+}
+function seriesVicuna() {
+  const r = rng(11);
+  const ink = TS.map(t => 21.6 * on(t, -8, 31.5));
+  const other = TS.map(t => 1.4 + (r() - .5) * .04);
+  return { series: [['inkling', ink], ['other', other]], cap: 24, ticks: [0, 6, 12, 18, 24],
+    events: [[-8.8, 'start'], [-7.9, 'ready'], [31.5, 'drain']] };
+}
+const EVT = {
+  start: { label: 'Start requested', svg: (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="var(--bg)" stroke="var(--ink-2)" stroke-width="1.5"/>` },
+  ready: { label: 'Ready', svg: (x, y) => `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--ok)"/>` },
+  drain: { label: 'Drained or stopped', svg: (x, y) => `<path d="M${x} ${y - 5}L${x + 5} ${y}L${x} ${y + 5}L${x - 5} ${y}Z" fill="var(--ink-3)"/>` },
+  game: { label: 'Game started', svg: (x, y) => `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="var(--warn)"/>` },
+  gameend: { label: 'Game ended', svg: (x, y) => `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="none" stroke="var(--warn)" stroke-width="1.5"/>` },
+  fail: { label: 'Failure', svg: (x, y) => `<path d="M${x} ${y - 5.5}L${x + 5.5} ${y + 4.5}L${x - 5.5} ${y + 4.5}Z" fill="var(--bad)"/>` }
+};
+const evtKey = k => `<span class="key"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${EVT[k].svg(7, 7)}</svg>${EVT[k].label}</span>`;
+
+function xAxis(x, W, top, bottom, H, step) {
+  let s = '';
+  for (let t = -10; t <= X1; t += step) {
+    s += `<line class="g" x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${bottom}"/>`;
+    s += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="middle">${tlabel(t)}</text>`;
+  }
+  return s;
+}
+
+function drawVram(el, cfg) {
+  const W = Math.max(300, el.clientWidth), narrow = W < 600, H = narrow ? 230 : 280;
+  const m = { l: 34, r: narrow ? 10 : 64, t: 14, b: 50 };
+  const pb = H - m.b, x = t => m.l + (t - X0) / (X1 - X0) * (W - m.l - m.r), y = v => pb - v / cfg.cap * (pb - m.t);
+  const step = narrow ? 10 : 5;
+  let s = xAxis(x, W, m.t, pb, H, step);
+  cfg.ticks.forEach(v => { s += `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`; });
+  let cum = TS.map(() => 0);
+  cfg.series.forEach(([id, vals]) => {
+    const top = TS.map((t, i) => `${x(t).toFixed(1)} ${y(cum[i] + vals[i]).toFixed(1)}`);
+    const bot = TS.map((t, i) => `${x(t).toFixed(1)} ${y(cum[i]).toFixed(1)}`).reverse();
+    s += `<path d="M${top.join('L')}L${bot.join('L')}Z" fill="var(${MODEL[id].c})" fill-opacity="var(--area-op)"/>`;
+    let d = '', pen = false;
+    TS.forEach((t, i) => { if (vals[i] > .05) { d += `${pen ? 'L' : 'M'}${x(t).toFixed(1)} ${y(cum[i] + vals[i]).toFixed(1)}`; pen = true; } else pen = false; });
+    s += `<path d="${d}" fill="none" stroke="var(${MODEL[id].c})" stroke-width="1.6" stroke-linejoin="round"/>`;
+    cum = cum.map((c, i) => c + vals[i]);
+  });
+  s += `<line class="cap" x1="${m.l}" x2="${W - m.r}" y1="${y(cfg.cap)}" y2="${y(cfg.cap)}"/>`;
+  s += narrow ? `<text class="cap-t" x="${W - m.r}" y="${y(cfg.cap) - 5}" text-anchor="end">card ${cfg.cap}.0</text>`
+              : `<text class="cap-t" x="${W - m.r + 8}" y="${y(cfg.cap) + 4}">card ${cfg.cap}.0</text>`;
+  s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${pb}" y2="${pb}"/>`;
+  const lane = pb + 16;
+  cfg.events.forEach(([t, k]) => { s += `<g><title>${EVT[k].label}, ${tlabel(Math.round(t))}</title>${EVT[k].svg(x(t).toFixed(1), lane)}</g>`; });
+  s += `<line class="now" x1="${x(X1)}" x2="${x(X1)}" y1="${m.t}" y2="${pb}"/>`;
+  s += `<line class="hair" id="vhair" x1="0" x2="0" y1="${m.t}" y2="${pb}" visibility="hidden"/>`;
+  s += `<rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${pb - m.t}" fill="transparent" style="cursor:crosshair"/>`;
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Stacked VRAM use in GiB over the last hour, card holds ${cfg.cap}.0 GiB">${s}</svg>`;
+
+  const read = el.parentElement.querySelector('[data-slot="vram-read"]');
+  const fmt = i => {
+    const parts = cfg.series.map(([id, v]) => `${id === 'other' ? 'Other processes' : id} <b>${v[i].toFixed(1)}</b>`);
+    const tot = cfg.series.reduce((a, [, v]) => a + v[i], 0);
+    const t = TS[i], mm = Math.round(t);
+    return `${i === TS.length - 1 ? 'Now' : tlabel(mm)} · ${parts.join(' · ')} · used <b>${tot.toFixed(1)}</b> of ${cfg.cap}.0 GiB`;
+  };
+  if (read) read.innerHTML = fmt(TS.length - 1);
+  const hit = el.querySelector('.hit'), hair = el.querySelector('#vhair'), svg = el.querySelector('svg');
+  let pinned = false;
+  const move = e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (W / r.width);
+    const t = X0 + (px - m.l) / (W - m.l - m.r) * (X1 - X0);
+    const i = Math.max(0, Math.min(TS.length - 1, Math.round((t - X0) / .25)));
+    hair.setAttribute('x1', x(TS[i])); hair.setAttribute('x2', x(TS[i])); hair.setAttribute('visibility', 'visible');
+    if (read) read.innerHTML = fmt(i);
+  };
+  hit.addEventListener('pointermove', e => { if (!pinned) move(e); });
+  hit.addEventListener('pointerdown', e => { pinned = !pinned; move(e); });
+  hit.addEventListener('pointerleave', () => { if (!pinned) { hair.setAttribute('visibility', 'hidden'); if (read) read.innerHTML = fmt(TS.length - 1); } });
+}
+
+function speedData() {
+  const r = rng(3), coder = [], ink = [];
+  for (let i = 0; i <= 14; i++) coder.push([-11 + i, 60 + i + (r() - .5) * .3, .31 + .01 * i]);
+  for (let i = 0; i < 12; i++) ink.push([10 + i * .5, 62 + i * .6 + (r() - .5) * .8, .28 + i * .008 + (r() - .5) * .01]);
+  for (let i = 0; i < 18; i++) { const t = 27 + i; ink.push([t, 63.5 + 2.6 * Math.sin(i / 2.4) + (r() - .5) * 1.2 + i * .1, .3 + .035 * Math.sin(i / 2.7) + (r() - .5) * .02]); }
+  ink.push([44, 64.0, .34]); ink.push([44.4, 63.0, .33]);
+  return { coder, ink };
+}
+function drawDots(el, cfg) {
+  const W = Math.max(280, el.clientWidth), narrow = W < 560, H = cfg.h || (narrow ? 180 : 200);
+  const m = { l: 40, r: 12, t: 10, b: 30 }, pb = H - m.b;
+  const x = t => m.l + (t - X0) / (X1 - X0) * (W - m.l - m.r);
+  const yv = cfg.log
+    ? v => pb - (Math.log10(v) - Math.log10(cfg.min)) / (Math.log10(cfg.max) - Math.log10(cfg.min)) * (pb - m.t)
+    : v => pb - (v - cfg.min) / (cfg.max - cfg.min) * (pb - m.t);
+  let s = xAxis(x, W, m.t, pb, H, narrow ? 15 : (W < 800 ? 10 : 5));
+  cfg.ticks.forEach(v => { s += `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${yv(v)}" y2="${yv(v)}"/><text class="ax" x="${m.l - 8}" y="${yv(v) + 4}" text-anchor="end">${v}</text>`; });
+  s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${pb}" y2="${pb}"/>`;
+  cfg.series.forEach(se => {
+    se.pts.forEach(p => {
+      const cx = x(p[0]).toFixed(1), cy = yv(p[se.i]).toFixed(1);
+      s += se.shape === 'sq'
+        ? `<rect x="${cx - 3.2}" y="${cy - 3.2}" width="6.4" height="6.4" fill="var(${MODEL[se.id].c})"/>`
+        : `<circle cx="${cx}" cy="${cy}" r="3.4" fill="var(${MODEL[se.id].c})"/>`;
+    });
+  });
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.label)}">${s}</svg>`;
+}
+
+const CHARTS = new Map();
+function drawAll() { CHARTS.forEach((fn, el) => { if (el.isConnected) fn(el); else CHARTS.delete(el); }); }
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawAll, 120); });
+
+/* ---------- screen fillers ---------- */
+function fillTelemetry(root, o) {
+  const slot = n => root.querySelector(`[data-slot="${n}"]`);
+  slot('eyebrow').textContent = o.peer ? 'vicuna · peer' : 'alpaca · this host';
+  slot('hostmeta').textContent = o.peer ? 'RTX 3090 24 GB · 32 GiB RAM' : 'RTX 5090 32 GB · 64 GiB RAM';
+  if (o.banner) slot('banner').innerHTML = o.banner;
+  const data = o.peer ? seriesVicuna() : seriesAlpaca();
+  slot('vram-legend').innerHTML = data.series.map(([id]) => `<span class="key">${sw(id)}${id === 'other' ? 'Other processes' : id}</span>`).join('');
+  const ro = o.peer
+    ? { used: '1.4', total: '24.0', items: [['Models', '0.0', 'GiB'], ['Other', '1.4', 'GiB'], ['Free', '22.6', 'GiB'], ['GPU power', '31', 'W'], ['Temp', '38', '°C'], ['Load', '0', '%'], ['Host RAM', '9.8', '/ 32.0 GiB']] }
+    : { used: '20.1', total: '32.0', items: [['Models', '18.0', 'GiB'], ['Other', '2.1', 'GiB'], ['Free', '11.9', 'GiB'], ['GPU power', '190', 'W'], ['Temp', '55', '°C'], ['Load', '40', '%'], ['Host RAM', '22.0', '/ 64.0 GiB']] };
+  slot('readouts').innerHTML = `
+    <div class="ro-hero od-stat"><span class="lbl">Used</span><span class="fig hero">${ro.used}<small>/ ${ro.total} GiB</small></span><span class="src-line">${src('dot')}Measured by Vesta · 0 s ago</span></div>
+    <div class="ro-grid">${ro.items.map(([k, v, u]) => `<div class="ro od-stat"><span class="lbl">${k}</span><span class="val">${v}<small>${u}</small></span></div>`).join('')}</div>`;
+  const ev = [...new Set(data.events.map(e => e[1]))];
+  const allEv = ['start', 'ready', 'drain', 'game', 'gameend', 'fail'];
+  slot('events').innerHTML = allEv.filter(k => ev.includes(k) || !o.peer).map(evtKey).join('');
+  const vel = root.querySelector('[data-chart="vram"]');
+  CHARTS.set(vel, el => drawVram(el, data));
+
+  if (o.emptyReq) {
+    const msg = '<div class="empty"><h3>No requests yet</h3><p>Requests through this host appear here as they finish.</p></div>';
+    slot('speed').innerHTML = msg; slot('requests').innerHTML = msg; slot('req-count').textContent = '0 shown';
+    return;
+  }
+  if (o.peer) {
+    slot('speed-legend').innerHTML = `<span class="key">${sw('inkling')}inkling</span>`;
+    slot('speed').innerHTML = `<div class="speed-ro"><div class="od-stat">
+      <span class="lbl keep">${mdl('inkling')}</span><span class="fig hero">93.0<small>tok/s</small></span><span class="sub">TTFT 0.29 s</span>
+      <span class="src-line">${src('dot')}Measured by Vesta on vicuna · latest request 00:31</span></div></div>`;
+    slot('requests').innerHTML = reqTable(REQ_VICUNA, false); slot('req-count').textContent = '2 shown';
+    return;
+  }
+  slot('speed-legend').innerHTML = ['coder-3d', 'inkling'].map(id => `<span class="key">${sw(id)}${id}</span>`).join('');
+  slot('speed').innerHTML = `
+    <div class="speed-ro">
+      <div class="od-stat"><span class="lbl keep">${mdl('coder-3d')}</span><span class="fig hero">74.0<small>tok/s</small></span><span class="sub">TTFT 0.45 s</span><span class="src-line">${src('dot')}Measured by Vesta · 13 Dec, 00:03</span></div>
+      <div class="od-stat"><span class="lbl keep">${mdl('inkling')}</span><span class="fig hero">64.0<small>tok/s</small></span><span class="sub">TTFT 0.34 s</span><span class="src-line">${src('dot')}Measured by Vesta · 13 Dec, 00:44</span></div>
+    </div>
+    <div class="speed-charts">
+      <figure><figcaption class="chart-cap"><span class="lbl">Decode · tokens/s</span></figcaption><div class="chart" data-chart="decode"></div></figure>
+      <figure><figcaption class="chart-cap"><span class="lbl">Time to first token · s · log scale</span></figcaption><div class="chart" data-chart="ttft"></div></figure>
+    </div>`;
+  const sd = speedData();
+  const series = i => [{ id: 'coder-3d', pts: sd.coder, i }, { id: 'inkling', pts: sd.ink, i }];
+  CHARTS.set(root.querySelector('[data-chart="decode"]'), el => drawDots(el, { series: series(1), min: 60, max: 95, ticks: [60, 70, 80, 90], label: 'Decode tokens per second per request, 60 to 95' }));
+  CHARTS.set(root.querySelector('[data-chart="ttft"]'), el => drawDots(el, { series: series(2), min: .1, max: 1, log: true, ticks: [.1, .2, .5, 1], label: 'Time to first token per request in seconds, log scale' }));
+  slot('requests').innerHTML = reqTable(REQ_ALPACA, false);
+  slot('req-count').textContent = '8 shown';
+}
+
+let sortMode = 'smart';
+function rankRows(filter) {
+  let list = RANK.slice();
+  const val = r => sortMode === 'smart' ? (r.ai ?? -1) : sortMode === 'fast' ? (r.speed ? r.speed.v : -1) : r.used;
+  list.sort((a, b) => ((a.nofit ? 1 : 0) - (b.nofit ? 1 : 0)) || (val(b) - val(a)));
+  const f = (filter || '').trim().toLowerCase();
+  if (f) list = list.filter(r => MODEL[r.id].name.toLowerCase().includes(f) || r.id.includes(f));
+  if (!list.length) return `<tr><td colspan="5" class="wide" data-label=""><div class="empty" style="border:0"><h3>No model matches “${esc(filter)}”</h3><p>Clear the filter to see all 5 models.</p></div></td></tr>`;
+  return list.map((r, i) => `<tr class="${r.sel ? 'sel' : ''} ${r.nofit ? 'dim' : ''}">
+    <td class="rk" data-label="">${String(i + 1).padStart(2, '0')}</td>
+    <td class="wide" data-label="">
+      <div class="nmline">${sw(r.id)}<span class="nm">${esc(MODEL[r.id].name)}</span>${(r.tags || []).map(t => `<span class="tag ${t[1]}" title="${esc(t[2])}">${esc(t[0])}</span>`).join('')}${r.sel ? '<span class="tag alias">Shown below</span>' : ''}</div>
+    </td>
+    <td data-label="Intelligence">${r.ai != null ? `<span class="aibar" aria-hidden="true"><span style="width:${r.ai / 40 * 100}%"></span></span><span class="ai">${r.ai.toFixed(1)}</span>` : r.nofit ? '<span class="tag warn" title="No Host on your Fleet has enough VRAM for any Recipe of this model">Does not fit</span>' : '<span class="none">Not rated</span>'}</td>
+    <td data-label="Best speed">${r.speed ? `<div class="speedcell"><span class="fig">${r.speed.v.toFixed(1)}<small>tok/s</small></span><span class="src-line">${src(r.speed.k)}${esc(r.speed.line)}</span></div>` : `<span class="none">${r.nofit ? 'Cannot run on your Fleet' : 'Not measured yet'}</span>`}</td>
+    <td class="num" data-label="">${r.replay ? `<button type="button" class="linkbtn" data-act="replay" data-v="${r.replay}" data-rid="rank-${r.id}">Replay</button>` : ''}</td>
+  </tr>`).join('');
+}
+const SORTNOTE = {
+  smart: 'Artificial Analysis Intelligence Index, highest first. Unrated models are last. Models your Fleet cannot run are last.',
+  fast: 'Best decode speed on your Fleet, fastest first. Measured by Vesta (dot) or lab proof (ring). Models with no number are last.',
+  used: 'Most requests on your Fleet in the last 30 days first.'
+};
+function fillModels(root) {
+  const slot = n => root.querySelector(`[data-slot="${n}"]`);
+  const renderSort = () => {
+    slot('sort').innerHTML = [['smart', 'Smartest'], ['fast', 'Fastest'], ['used', 'Most used']].map(([k, l]) => `<button type="button" class="tab" data-act="sort" data-v="${k}" aria-pressed="${k === sortMode}">${l}</button>`).join('');
+    slot('sortnote').textContent = SORTNOTE[sortMode];
+    slot('rank').innerHTML = rankRows($('#mfilter', root).value);
+  };
+  root._renderSort = renderSort;
+  root.querySelector('.input .ico').innerHTML = icon('search');
+  $('#mfilter', root).addEventListener('input', () => { slot('rank').innerHTML = rankRows($('#mfilter', root).value); });
+  renderSort();
+  slot('recipes').innerHTML = `
+    <tr class="group"><td colspan="6" data-label=""><span class="od-row" style="--od-gap:10px"><span class="h-sub">alpaca</span><span class="pill">DEV</span><span class="tag host">This Host</span><span class="meta">RTX 5090 · 32 GB · 2 Recipes</span></span></td></tr>
+    <tr>
+      <td class="wide" data-label=""><div class="recipe-cell"><span class="recipe-nm">256k <span class="tag alias">inkling</span><span class="tag draft">Draft</span></span><span class="recipe-sub">Draft of 256k · Settings changed</span></div></td>
+      <td class="num" data-label="Decode t/s"><div class="numcell"><span class="fig">69.0<small>tok/s</small></span><span class="src-line">${src('dot')}62 answers · 12 Dec</span></div></td>
+      <td class="num" data-label="Prefill t/s">${dash}</td>
+      <td class="num" data-label="VRAM"><span class="val" style="font-size:16px">18<small>of 32 GB</small></span></td>
+      <td data-label="State">${lamp('idle', 'Stopped')}</td>
+      <td class="wide" data-label=""><div class="acts"><button type="button" class="linkbtn" data-act="replay" data-v="r-256k" data-rid="rec-256k">Replay</button><button type="button" class="btn btn-quiet" data-act="go" data-v="draft">Edit</button><button type="button" class="btn btn-primary" data-act="start-recipe">Start</button></div></td>
+    </tr>
+    <tr>
+      <td class="wide" data-label=""><div class="recipe-cell"><span class="recipe-nm">128k <span class="meta">2×</span></span><span class="recipe-sub">Proven · Frozen</span></div></td>
+      <td class="num" data-label="Decode t/s"><div class="numcell"><span class="fig">210.0<small>tok/s</small></span><span class="src-line">${src('ring')}1 run · 20 Nov</span></div></td>
+      <td class="num" data-label="Prefill t/s"><div class="numcell"><span class="val">2,520</span><span class="src-line">${src('ring')}lab</span></div></td>
+      <td class="num" data-label="VRAM"><span class="val" style="font-size:16px">32<small>GB</small></span></td>
+      <td data-label="State"><span class="tag warn" title="This Recipe splits the model over two RTX 5090 cards; alpaca has one">Needs 2 cards</span></td>
+      <td class="wide" data-label=""><div class="acts"><button type="button" class="linkbtn" data-act="replay" data-v="r-128k-a" data-rid="rec-128k-a">Replay</button></div></td>
+    </tr>
+    <tr class="group"><td colspan="6" data-label=""><span class="od-row" style="--od-gap:10px"><span class="h-sub">vicuna</span><span class="tag host">Peer</span><span class="meta">RTX 3090 · 24 GB · 1 Recipe</span></span></td></tr>
+    <tr>
+      <td class="wide" data-label=""><div class="recipe-cell"><span class="recipe-nm">128k</span><span class="recipe-sub">Reported · Frozen</span></div></td>
+      <td class="num" data-label="Decode t/s"><div class="numcell"><span class="fig">95.0<small>tok/s</small></span><span class="src-line">${src('ring')}reported 20 Nov</span></div></td>
+      <td class="num" data-label="Prefill t/s"><div class="numcell"><span class="val">1,140</span><span class="src-line">${src('ring')}lab</span></div></td>
+      <td class="num" data-label="VRAM"><span class="val" style="font-size:16px">24<small>GB</small></span></td>
+      <td data-label="State">${lamp('idle', 'Not running')}</td>
+      <td class="wide" data-label=""><div class="acts"><button type="button" class="linkbtn" data-act="replay" data-v="r-128k-v" data-rid="rec-128k-v">Replay</button><button type="button" class="btn btn-quiet" data-act="host" data-v="vicuna">Show on vicuna</button></div></td>
+    </tr>`;
+}
+
+/* Draft editor */
+const DFIELDS = [
+  { id: 'ctx', label: 'Context size', flags: ['--ctx-size'], type: 'number', unit: 'tokens', def: '131072', min: 512, max: 1048576, help: 'Tokens the model can hold at once. A larger context needs more VRAM.' },
+  { id: 'cache', label: 'Cache type', flags: ['--cache-type-k', '--cache-type-v'], type: 'select', options: ['f16', 'q8_0', 'q4_0'], def: 'f16', help: 'q8_0 halves the cache VRAM at a small quality cost.' },
+  { id: 'batch', label: 'Batch size', flags: ['--batch-size'], type: 'number', unit: 'tokens', def: '2048', min: 32, max: 16384, help: 'Prompt tokens handed to the GPU per step.' },
+  { id: 'ubatch', label: 'Micro-batch size', flags: ['--ubatch-size'], type: 'number', unit: 'tokens', def: '512', min: 32, max: 8192, help: 'Smaller steps inside a batch. Lower it if prefill runs out of VRAM.' },
+  { id: 'ngl', label: 'GPU layers', flags: ['--n-gpu-layers'], type: 'number', unit: 'layers', def: '99', min: 0, max: 999, help: '99 puts every layer on the card.' },
+  { id: 'fa', label: 'Flash attention', flags: ['--flash-attn'], type: 'select', options: ['on', 'off', 'auto'], def: 'on', help: 'Faster prefill and a smaller cache on this card.' }
+];
+const DSAVED = { ctx: '262144', cache: 'q8_0', batch: '2048', ubatch: '512', ngl: '99', fa: 'on' };
+let dvals = Object.assign({}, DSAVED);
+function fillDraft(root) {
+  const slot = n => root.querySelector(`[data-slot="${n}"]`);
+  slot('fields').innerHTML = DFIELDS.map(f => `
+    <div class="dfield" data-f="${f.id}">
+      <div class="lblrow"><label class="lbl" for="f-${f.id}">${f.label}</label><span class="chg-mark">Changed</span></div>
+      <div class="input">
+        ${f.type === 'select'
+          ? `<select id="f-${f.id}" data-field="${f.id}" aria-describedby="h-${f.id} d-${f.id}">${f.options.map(o => `<option value="${o}">${o}</option>`).join('')}</select><span class="unit">${icon('chev')}</span>`
+          : `<input id="f-${f.id}" data-field="${f.id}" type="text" inputmode="numeric" aria-describedby="h-${f.id} d-${f.id} e-${f.id}"><span class="unit">${f.unit}</span>`}
+      </div>
+      <p class="err" id="e-${f.id}" hidden></p>
+      <div class="defrow"><span id="d-${f.id}">Default ${f.def}</span><button type="button" class="btn btn-quiet" data-act="field-reset" data-v="${f.id}" aria-label="Reset ${f.label} to ${f.def}">Reset</button></div>
+      <p class="help" id="h-${f.id}">${f.help}</p>
+    </div>`).join('');
+  DFIELDS.forEach(f => { $(`#f-${f.id}`, root).value = dvals[f.id]; });
+  syncDraft(root);
+}
+function syncDraft(root) {
+  root = root || $('#main');
+  let changed = 0;
+  DFIELDS.forEach(f => {
+    const wrap = root.querySelector(`[data-f="${f.id}"]`); if (!wrap) return;
+    const ch = String(dvals[f.id]) !== f.def; if (ch) changed++;
+    wrap.classList.toggle('changed', ch);
+    const rb = wrap.querySelector('[data-act="field-reset"]'); rb.disabled = !ch;
+  });
+  const lb = root.querySelector('#h-fields'); if (lb) lb.parentElement.querySelector('.lbl').textContent = `${changed} changed from the defaults`;
+  const tok = (t, ch, cls) => `<span class="${ch ? 'chg' : ''} ${cls || ''}">${esc(t)}</span>`;
+  const lines = [tok('llama-server', false, 'bin') + ' \\', `  --model /srv/models/inkling-2-mini-q4_k_m.gguf \\`, `  --alias inkling \\`];
+  DFIELDS.forEach(f => f.flags.forEach(fl => {
+    const ch = String(dvals[f.id]) !== f.def;
+    lines.push(`  ${tok(fl, ch)} ${tok(dvals[f.id] === '' ? '?' : dvals[f.id], ch)} \\`);
+  }));
+  lines.push('  --host 127.0.0.1 --port 8403');
+  const pre = root.querySelector('[data-slot="argv"]'); if (pre) pre.innerHTML = lines.join('\n');
+}
+function validateField(root, f) {
+  if (f.type !== 'number') return true;
+  const v = dvals[f.id], n = Number(v), err = root.querySelector(`#e-${f.id}`), wrap = root.querySelector(`[data-f="${f.id}"]`);
+  const ok = /^\d+$/.test(v) && n >= f.min && n <= f.max;
+  wrap.classList.toggle('invalid', !ok);
+  err.hidden = ok;
+  err.textContent = ok ? '' : `${f.label} must be a whole number from ${f.min} to ${f.max}. The default is ${f.def}.`;
+  $(`#f-${f.id}`, root).setAttribute('aria-invalid', String(!ok));
+  return ok;
+}
+
+function fillRoles(root) {
+  const slot = n => root.querySelector(`[data-slot="${n}"]`);
+  const plans = [
+    ['daily', 'chat', [['alpaca', 'inkling 256k'], ['vicuna', 'inkling 128k']], ['ok', 'Ready']],
+    ['deep-work', 'coder', [['alpaca', 'coder-3d 64k']], ['warn', 'Waiting for the GPU']],
+    ['vision', 'vision', [['vicuna', 'inkling 128k']], ['idle', 'Not claimed']]
+  ];
+  slot('plans-count').textContent = `${plans.length} Plans`;
+  slot('plans').innerHTML = `<div class="tbl-wrap"><table class="tbl stack">
+    <thead><tr><th scope="col">Plan</th><th scope="col">Role</th><th scope="col">Hosts and Recipes</th><th scope="col">State</th></tr></thead>
+    <tbody>${plans.map(([p, r, hosts, st]) => `<tr>
+      <td data-label="Plan"><span class="h-sub">${p}</span></td>
+      <td data-label="Role"><code class="cmd">${r}</code></td>
+      <td data-label="Hosts and Recipes" class="wide"><div class="tags">${hosts.map(([h, rc]) => `<span class="tag host"><b style="color:var(--ink)">${h}</b>&nbsp;${rc}</span>`).join('')}</div></td>
+      <td data-label="State">${lamp(st[0], st[1])}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+  const roles = [['chat', 'daily', 'omp', 'inkling on alpaca'], ['coder', 'deep-work', 'dev-browser', 'coder-3d on alpaca']];
+  slot('roles-count').textContent = `${roles.length} claimed`;
+  slot('roles').innerHTML = `<div class="tbl-wrap"><table class="tbl stack">
+    <thead><tr><th scope="col">Role</th><th scope="col">Plan</th><th scope="col">Client</th><th scope="col">Gets now</th></tr></thead>
+    <tbody>${roles.map(([r, p, c, g]) => `<tr>
+      <td data-label="Role"><code class="cmd">${r}</code></td>
+      <td data-label="Plan" class="strong">${p}</td>
+      <td data-label="Client">${c}</td>
+      <td data-label="Gets now">${g}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+function fillFleet(root) {
+  const slot = n => root.querySelector(`[data-slot="${n}"]`);
+  const host = (name, badges, gpu, v, last, act) => {
+    const gb = gaugeBits(v);
+    return `<div class="host-row">
+      <div class="od-stat"><span class="hname">${name}${badges}</span><span class="meta">${gpu}</span>${lamp('ok', 'Up')}</div>
+      <div class="od-stat"><span class="lbl">VRAM now</span><span class="fig md">${v.used}<small>/ ${v.total} GiB</small></span>${gb.bar.replace('class="bar"', 'class="bar slim"')}<span class="src-line">${src('dot')}Measured by Vesta · 0 s ago</span></div>
+      <div class="od-stat last"><span class="lbl">Latest request</span>${last}</div>
+      <div>${act}</div>
+    </div>`;
+  };
+  slot('hosts').innerHTML =
+    host('alpaca', '<span class="pill">DEV</span><span class="tag host">This Host</span>', 'RTX 5090 32 GB · 64 GiB RAM', ALPACA_VRAM,
+      `<span class="val">64.0<small>tok/s</small></span><span class="meta">${mdl('inkling')} · 00:44</span>`, '<button type="button" class="btn" data-act="host" data-v="alpaca">Open alpaca</button>') +
+    host('vicuna', '<span class="tag host">Peer</span>', 'RTX 3090 24 GB · 32 GiB RAM', VICUNA_VRAM,
+      `<span class="val">93.0<small>tok/s</small></span><span class="meta">${mdl('inkling')} · 00:31</span>`, '<button type="button" class="btn" data-act="host" data-v="vicuna">Open vicuna</button>') +
+    `<div class="host-row down">
+      <div class="od-stat"><span class="hname">guanaco</span><span class="meta">Last seen 14 min ago</span>${lamp('bad', 'Down')}</div>
+      <p class="msg">No answer from guanaco: connection refused. Last seen 14 min ago.</p>
+      <div><button type="button" class="btn" data-act="host" data-v="guanaco">Details</button></div>
+    </div>`;
+  slot('fleet-legend').innerHTML = ['coder-3d', 'inkling'].map(id => `<span class="key">${sw(id)}${id}</span>`).join('') +
+    '<span class="key"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--ink-2)"/></svg>alpaca</span>' +
+    '<span class="key"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" fill="var(--ink-2)"/></svg>vicuna</span>';
+  const sd = speedData(), r = rng(19), vic = [];
+  for (let i = 0; i < 20; i++) vic.push([-7 + i * 2, 90.5 + 2.5 * Math.sin(i / 2) + (r() - .5) * 1.5]);
+  vic.push([30, 94.0]); vic.push([31, 93.0]);
+  CHARTS.set(root.querySelector('[data-chart="fleet"]'), el => drawDots(el, {
+    series: [{ id: 'coder-3d', pts: sd.coder, i: 1 }, { id: 'inkling', pts: sd.ink, i: 1 }, { id: 'inkling', pts: vic, i: 1, shape: 'sq' }],
+    min: 55, max: 100, ticks: [60, 70, 80, 90, 100], h: 240, label: 'Decode tokens per second per request on alpaca (circles) and vicuna (squares)'
+  }));
+  slot('requests').innerHTML = reqTable(REQ_FLEET, true);
+}
+
+function fillClients(root) {
+  const rows = [
+    ['laptop', 'Browser', 'now', 'ed25519:9f3a…c21e', true],
+    ['steamdeck', 'Browser', '2 h ago', 'ed25519:41bd…07aa'],
+    ['phone', 'Browser', '3 d ago', 'ed25519:c8e2…9b14'],
+    ['omp', 'Harness', '1 min ago', 'ed25519:7d0e…aa31'],
+    ['dev-browser', 'Harness', '1 min ago', 'ed25519:2b6c…5f80']
+  ];
+  root.querySelector('[data-slot="clients"]').innerHTML = `<div class="tbl-wrap"><table class="tbl stack">
+    <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Last seen</th><th scope="col">Key</th><th scope="col"><span class="sr">Revoke</span></th></tr></thead>
+    <tbody>${rows.map(([n, k, s, key, me]) => `<tr data-client="${n}">
+      <td data-label="Name" class="wide"><span class="od-row" style="--od-gap:10px"><span class="h-sub">${n}</span>${me ? '<span class="tag alias">This browser</span>' : ''}</span></td>
+      <td data-label="Kind">${k}</td>
+      <td data-label="Last seen">${s === 'now' ? lamp('ok', 'Now') : s}</td>
+      <td data-label="Key"><code class="mono" style="font-size:13px;color:var(--ink-2)">${key}</code></td>
+      <td data-label="" class="num"><button type="button" class="btn btn-danger" data-act="revoke" data-v="${n}" ${me ? 'data-me="1"' : ''}>Revoke</button></td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- screens ---------- */
+const DEF_DEPS = () => [{ id: 'atlas', state: 'stopped' }, { id: 'coder-3d', state: 'stopped' }, { id: 'inkling', state: 'stopped' }];
+const RAIL_ALPACA = (x = {}) => Object.assign({
+  host: 'alpaca', gpu: 'RTX 5090 32 GB · 64 GiB RAM', vram: ALPACA_VRAM, deps: DEF_DEPS(),
+  outside: { name: 'idol-demo', state: 'running' }, cta: { label: 'Free the GPU', note: 'Nothing is running.' }
+}, x);
+const TOP = (x = {}) => Object.assign({ host: 'alpaca', badge: 'DEV', sub: 'This Host', view: 'telemetry', win: true }, x);
+
+const SCREENS = {
+  telemetry: { title: 'Telemetry', tpl: 't-telemetry', rail: RAIL_ALPACA(), top: TOP(), fill: r => fillTelemetry(r, {}) },
+  'host-switcher': { title: 'Telemetry', tpl: 't-telemetry', rail: RAIL_ALPACA(), top: TOP({ open: true }), fill: r => fillTelemetry(r, {}) },
+  claimed: {
+    title: 'Telemetry', tpl: 't-telemetry',
+    rail: RAIL_ALPACA({ deps: DEF_DEPS().map(d => Object.assign(d, { state: 'paused' })), cta: { label: 'Release the GPU', note: 'A game holds the card. vesta starts nothing until it is released.' } }),
+    top: TOP(),
+    fill: r => fillTelemetry(r, { banner: `<div class="banner" role="status">${icon('alert')}<div><strong>A game is using the GPU: Deployments are paused</strong><p>vesta starts nothing while the game holds the card. Release the GPU in the panel when you are done playing.</p></div></div>` })
+  },
+  'start-failed': {
+    title: 'Telemetry', tpl: 't-telemetry',
+    rail: RAIL_ALPACA({ deps: [{ id: 'atlas', state: 'stopped' }, { id: 'coder-3d', state: 'stopped' }, { id: 'inkling', state: 'failed', reason: 'inkling failed to start: not enough VRAM free (needs 18.0 GiB, 11.9 free). Next: vesta free, then start again.' }] }),
+    top: TOP(), fill: r => fillTelemetry(r, {})
+  },
+  peer: {
+    title: 'vicuna', tpl: 't-telemetry',
+    rail: { host: 'vicuna', gpu: 'RTX 3090 24 GB · 32 GiB RAM', vram: VICUNA_VRAM, deps: [{ id: 'inkling', state: 'stopped', info: { recipe: 'inkling/128k', port: '8403', last: '13 Dec, 00:31' } }], readonly: true, cta: null, outside: null },
+    top: TOP({ host: 'vicuna', badge: '', sub: 'Peer' }),
+    fill: r => fillTelemetry(r, { peer: true, banner: `<div class="banner info" role="status">${icon('lock')}<div><strong>Showing vicuna, a peer</strong><p>Read-only. Numbers here are measured by Vesta on vicuna. Start and stop its Deployments on vicuna itself.</p></div></div>` })
+  },
+  'host-down': {
+    title: 'guanaco', tpl: 't-host-down',
+    rail: { host: 'guanaco', gpu: 'not answering', vram: null, deps: [], down: true, cta: null, outside: null },
+    top: TOP({ host: 'guanaco', badge: '', sub: 'Down', kind: 'down', view: null, win: false })
+  },
+  models: { title: 'Models', tpl: 't-models', rail: RAIL_ALPACA(), top: TOP({ view: 'models', win: false }), fill: fillModels },
+  replay: { title: 'Replay', tpl: 't-models', rail: RAIL_ALPACA(), top: TOP({ view: 'models', win: false }), fill: fillModels,
+    after: () => openReplay('r-256k', $('[data-rid="rec-256k"]'), .42) },
+  draft: { title: 'Edit Draft', tpl: 't-draft', rail: RAIL_ALPACA(), top: TOP({ view: 'models', win: false }), fill: fillDraft },
+  roles: { title: 'Roles', tpl: 't-roles', rail: RAIL_ALPACA(), top: TOP({ view: 'roles', win: false }), fill: fillRoles },
+  fleet: { title: 'Fleet', tpl: 't-fleet', rail: RAIL_ALPACA(), top: TOP({ host: 'Fleet', badge: '', sub: '3 Hosts', kind: 'fleet', view: 'telemetry', win: true }), fill: fillFleet },
+  clients: { title: 'Clients', tpl: 't-clients', rail: RAIL_ALPACA({ clients: true }), top: TOP({ view: null, win: false }), fill: fillClients },
+  pair: { title: 'Pairing', tpl: 't-pair', bare: true },
+  'empty-telemetry': { title: 'Telemetry', tpl: 't-telemetry', rail: RAIL_ALPACA(), top: TOP(), fill: r => fillTelemetry(r, { emptyReq: true }) },
+  'empty-models': {
+    title: 'Models', tpl: 't-empty-models',
+    rail: RAIL_ALPACA({ vram: { used: '0.0', total: '32.0', vesta: 0, other: 0, free: 32 }, deps: [], empty: true, outside: { name: 'idol-demo', state: 'stopped' } }),
+    top: TOP({ view: 'models', win: false })
+  },
+  'empty-roles': { title: 'Roles', tpl: 't-empty-roles', rail: RAIL_ALPACA(), top: TOP({ view: 'roles', win: false }) }
+};
+
+let current = 'telemetry';
+function render(id, focusMain) {
+  if (!SCREENS[id]) id = 'telemetry';
+  current = id;
+  const S = SCREENS[id];
+  const dlg = $('#replay'); if (dlg.open) dlg.close();
+  CHARTS.clear();
+  const app = $('#app'), bare = $('#bare');
+  const frag = document.getElementById(S.tpl).content.cloneNode(true);
+  if (S.bare) {
+    app.hidden = true; bare.hidden = false; bare.replaceChildren(frag);
+  } else {
+    app.hidden = false; bare.hidden = true;
+    $('#rail').innerHTML = railHTML(S.rail);
+    $('#rail').classList.remove('open');
+    $('#topbar').innerHTML = topHTML(S.top);
+    const main = $('#main'); main.replaceChildren(frag);
+    hydrateIcons(main);
+    S.fill && S.fill(main);
+    hydrateIcons(main);
+  }
+  applyTheme();
+  drawAll();
+  document.title = `vesta · ${S.title}`;
+  try { const u = new URL(location.href); u.searchParams.set('screen', id); history.replaceState(null, '', u); } catch (e) { /* sandboxed preview: URL stays as is */ }
+  if (focusMain) { const m = $('#main'); m && !S.bare && m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  S.after && S.after();
+}
+const go = id => render(id, true);
+
+/* ---------- replay ---------- */
+const TOKS = []; // [segIndex, text]
+ANSWER.forEach((seg, si) => {
+  const parts = seg.t.match(/\s*(?:[A-Za-z_]+|\d+|[^\sA-Za-z_\d])/g) || [];
+  let tail = seg.t.length - parts.join('').length;
+  parts.forEach(p => TOKS.push([si, p]));
+  if (tail > 0) TOKS[TOKS.length - 1][1] += seg.t.slice(-tail);
+});
+const RP = { raf: 0, trigger: null, key: null };
+const out = $('#rp-out');
+const segEls = ANSWER.map(s => { const el = document.createElement(s.k === 'code' ? 'pre' : 'p'); if (s.k === 'code') el.setAttribute('aria-label', 'Code'); out.appendChild(el); return el; });
+const caret = document.createElement('span'); caret.className = 'caret'; caret.setAttribute('aria-hidden', 'true');
+function showTokens(n) {
+  const txt = ANSWER.map(() => '');
+  for (let i = 0; i < n; i++) txt[TOKS[i][0]] += TOKS[i][1];
+  const active = n === 0 ? 0 : TOKS[Math.min(n, TOKS.length) - 1][0];
+  segEls.forEach((el, i) => {
+    el.hidden = !txt[i] && i !== active;
+    if (i === active && n < TOKS.length) el.replaceChildren(document.createTextNode(txt[i]), caret);
+    else el.textContent = txt[i];
+  });
+  $('#rp-tok').textContent = n;
+}
+function playReplay(r, frac) {
+  cancelAnimationFrame(RP.raf);
+  const total = TOKS.length, rate = r.rate, ttft = r.ttft || 0;
+  $('#rp-tot').textContent = `of ${total}`;
+  const status = $('#rp-status'), rateEl = $('#rp-rate');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    showTokens(total); rateEl.textContent = rate.toFixed(1);
+    status.textContent = 'Shown in full because reduced motion is on.';
+    return;
+  }
+  const startTok = Math.floor(total * (frac || 0));
+  const t0 = performance.now() - (startTok ? (ttft + startTok / rate) * 1000 : 0);
+  status.textContent = ttft ? `Waiting ${ttft.toFixed(2)} s for the first token` : 'Typing';
+  const step = now => {
+    const el = (now - t0) / 1000;
+    if (el < ttft) {
+      showTokens(0); rateEl.textContent = '0.0';
+      status.textContent = `Waiting for the first token · ${el.toFixed(2)} s of ${ttft.toFixed(2)} s`;
+      RP.raf = requestAnimationFrame(step); return;
+    }
+    const dt = el - ttft, n = Math.min(total, Math.floor(dt * rate) + 1);
+    showTokens(n);
+    rateEl.textContent = (dt > .25 ? Math.min(rate * 1.02, (n - 1) / dt) : rate).toFixed(1);
+    status.textContent = `Typing · ${dt.toFixed(1)} s`;
+    if (n < total) RP.raf = requestAnimationFrame(step);
+    else { rateEl.textContent = rate.toFixed(1); status.textContent = `Done · ${total} tokens in ${(ttft + total / rate).toFixed(1)} s`; }
+  };
+  RP.raf = requestAnimationFrame(step);
+}
+function openReplay(key, trigger, frac) {
+  const r = REPLAYS[key]; if (!r) return;
+  RP.key = key; RP.trigger = trigger ? trigger.dataset.rid : null;
+  $('#rp-title').textContent = r.title;
+  $('#rp-note-t').textContent = r.note;
+  const s = $('#rp-src'); s.className = `src ${r.k}`; s.setAttribute('aria-label', r.k === 'dot' ? 'Measured by Vesta' : 'Lab proof');
+  $('#rp-ttft').innerHTML = r.ttft ? `${r.ttft.toFixed(2)}<small>s</small>` : '<span class="none">not in proof</span>';
+  const dlg = $('#replay');
+  if (!dlg.open) dlg.showModal();
+  requestAnimationFrame(() => $('[data-act="rp-again"]', dlg).focus());
+  playReplay(r, frac || 0);
+}
+$('#replay').addEventListener('close', () => {
+  cancelAnimationFrame(RP.raf);
+  const t = RP.trigger && document.querySelector(`[data-rid="${RP.trigger}"]`);
+  (t || document.querySelector('[data-act="replay"]') || $('#main')).focus();
+});
+$('#replay').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+/* ---------- events (delegated) ---------- */
+const HOST_SCREEN = { fleet: 'fleet', alpaca: 'telemetry', vicuna: 'peer', guanaco: 'host-down' };
+function closeMenu(focusBtn) {
+  const b = $('[data-act="switcher"]'), p = $('#hostmenu');
+  if (!b || !p || p.hidden) return;
+  p.hidden = true; b.setAttribute('aria-expanded', 'false'); if (focusBtn) b.focus();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t || t.disabled) { if (!e.target.closest('.switcher')) closeMenu(false); return; }
+  const v = t.dataset.v, act = t.dataset.act;
+  if (act !== 'switcher' && !t.closest('.pop')) closeMenu(false);
+  switch (act) {
+    case 'theme': themePref = v; applyTheme(); drawAll(); break;
+    case 'rail': { const r = $('#rail'), o = !r.classList.contains('open'); r.classList.toggle('open', o); t.setAttribute('aria-expanded', String(o)); break; }
+    case 'switcher': {
+      const p = $('#hostmenu'), open = p.hidden; p.hidden = !open; t.setAttribute('aria-expanded', String(open));
+      if (open) { const cur = p.querySelector('[aria-current="true"]') || p.querySelector('.pop-item'); cur && cur.focus(); }
+      break;
+    }
+    case 'host': go(HOST_SCREEN[v] || 'telemetry'); break;
+    case 'view': go(v); break;
+    case 'go': go(v); break;
+    case 'win': {
+      $$('[data-act="win"]').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+      $$('[data-slot="win"]').forEach(s => { s.textContent = v; });
+      break;
+    }
+    case 'dep-toggle': {
+      const d = document.getElementById(t.getAttribute('aria-controls')), o = t.getAttribute('aria-expanded') !== 'true';
+      d.hidden = !o; t.setAttribute('aria-expanded', String(o)); break;
+    }
+    case 'start': {
+      const dep = t.closest('.dep'), lampEl = dep.querySelector('.lamp'), reason = dep.querySelector('.reason');
+      if (t.textContent.trim() === 'Stop') { lampEl.outerHTML = lamp('idle', 'Stopped'); t.textContent = 'Start'; break; }
+      if (reason) reason.remove();
+      lampEl.outerHTML = lamp('warn', 'Loading'); t.disabled = true;
+      setTimeout(() => { const l = dep.querySelector('.lamp'); if (l) l.outerHTML = lamp('ok', 'Ready'); t.disabled = false; t.textContent = 'Stop'; }, 1400);
+      break;
+    }
+    case 'pin': {
+      const p = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(p));
+      t.querySelector('span').textContent = p ? 'Pinned' : 'Pin'; break;
+    }
+    case 'cta': {
+      const n = $('[data-slot="cta-note"]');
+      if (t.textContent === 'Release the GPU') { n.textContent = 'Asked the game to release the card. Deployments resume when it does.'; break; }
+      n.textContent = 'Stopping idol-demo…';
+      setTimeout(() => {
+        const row = $('.outside .lamp'); if (row) row.outerHTML = lamp('idle', 'Stopped');
+        n.textContent = 'The GPU is free. Nothing is running.';
+      }, 900);
+      break;
+    }
+    case 'sort': sortMode = v; $('#main')._renderSort && $('#main')._renderSort(); break;
+    case 'replay': openReplay(v, t, 0); break;
+    case 'rp-again': playReplay(REPLAYS[RP.key], 0); break;
+    case 'rp-close': $('#replay').close(); break;
+    case 'start-recipe': t.textContent = 'Starting…'; t.disabled = true; setTimeout(() => { t.textContent = 'Start'; t.disabled = false; }, 1400); break;
+    case 'reveal': { const s = t.querySelector('.od-truncate'); s.classList.toggle('od-truncate'); break; }
+    case 'field-reset': {
+      const f = DFIELDS.find(x => x.id === v); dvals[v] = f.def; $(`#f-${v}`).value = f.def; validateField($('#main'), f); syncDraft();
+      $('[data-slot="dstatus"]').textContent = `${f.label} reset to ${f.def}. Not saved yet.`;
+      $(`#f-${v}`).focus();
+      break;
+    }
+    case 'draft-reset': {
+      DFIELDS.forEach(f => { dvals[f.id] = f.def; $(`#f-${f.id}`).value = f.def; validateField($('#main'), f); });
+      syncDraft(); $('[data-slot="dstatus"]').textContent = 'All settings reset to their defaults. Not saved yet.'; break;
+    }
+    case 'draft-save': case 'draft-start': {
+      const bad = DFIELDS.filter(f => !validateField($('#main'), f));
+      const st = $('[data-slot="dstatus"]');
+      if (bad.length) { st.textContent = `Fix ${bad.map(f => f.label).join(', ')} before saving.`; $(`#f-${bad[0].id}`).focus(); break; }
+      Object.assign(DSAVED, dvals);
+      st.textContent = act === 'draft-save' ? 'Draft saved.' : 'Draft saved. Starting inkling on alpaca…';
+      break;
+    }
+    case 'draft-delete': {
+      const st = $('[data-slot="dstatus"]');
+      if (t.dataset.confirm) { st.textContent = 'Draft deleted. The Recipe 256k is unchanged.'; t.textContent = 'Delete'; delete t.dataset.confirm; t.disabled = true; break; }
+      t.dataset.confirm = '1'; t.textContent = 'Confirm delete'; st.textContent = 'Press Confirm delete to remove this Draft. The Recipe stays.'; break;
+    }
+    case 'revoke': {
+      const st = $('[data-slot="cstatus"]');
+      if (!t.dataset.confirm) {
+        t.dataset.confirm = '1'; t.textContent = 'Confirm revoke';
+        st.textContent = t.dataset.me ? 'This is the browser you are using. Revoking signs it out; pair it again with vesta ui pair.' : `Press Confirm revoke to sign ${v} out.`;
+        break;
+      }
+      const row = t.closest('tr'); row.querySelector('[data-label="Last seen"]').innerHTML = lamp('idle', 'Revoked');
+      t.textContent = 'Revoked'; t.disabled = true; st.textContent = `${v} is revoked.`;
+      break;
+    }
+  }
+});
+document.addEventListener('input', e => {
+  const f = e.target.dataset && e.target.dataset.field; if (!f) return;
+  dvals[f] = e.target.value.trim(); syncDraft();
+  const fd = DFIELDS.find(x => x.id === f); if (fd.type === 'select') validateField($('#main'), fd);
+  else if ($(`[data-f="${f}"]`).classList.contains('invalid')) validateField($('#main'), fd);
+});
+document.addEventListener('focusout', e => {
+  const f = e.target.dataset && e.target.dataset.field; if (!f) return;
+  validateField($('#main'), DFIELDS.find(x => x.id === f));
+});
+document.addEventListener('keydown', e => {
+  const p = $('#hostmenu');
+  if (e.key === 'Escape' && p && !p.hidden) { closeMenu(true); e.preventDefault(); return; }
+  if (p && !p.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    const items = $$('.pop-item', p), i = items.indexOf(document.activeElement);
+    const n = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[n].focus(); e.preventDefault();
+  }
+});
+
+/* ---------- boot ---------- */
+hydrateIcons($('#replay'));
+applyTheme();
+drawTopo();
+render(Q.get('screen') || 'telemetry', false);
+})();
+</script>
+</body>
+</html>

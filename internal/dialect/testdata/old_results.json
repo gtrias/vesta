@@ -1,0 +1,3880 @@
+{
+ "basalt/chat/chat all fields": {
+  "out": {
+   "chat_template_kwargs": {
+    "z": [
+     1,
+     2
+    ]
+   },
+   "model": "m",
+   "reasoning": {
+    "summary": "s"
+   },
+   "reasoning_budget": 50,
+   "reasoning_effort": "xhigh",
+   "tools": [
+    {
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "basalt/chat/chat bool false": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat bool true": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got bool"
+ },
+ "basalt/chat/chat budget fraction": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got 1.5"
+ },
+ "basalt/chat/chat budget large": {
+  "out": {
+   "reasoning_budget": 20000,
+   "reasoning_effort": "high"
+  },
+  "applied": "high"
+ },
+ "basalt/chat/chat budget medium": {
+  "out": {
+   "reasoning_budget": 4096,
+   "reasoning_effort": "medium"
+  },
+  "applied": "medium"
+ },
+ "basalt/chat/chat budget negative": {
+  "out": {
+   "reasoning_budget": -1,
+   "reasoning_effort": "xhigh"
+  },
+  "applied": "xhigh"
+ },
+ "basalt/chat/chat budget null": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat budget small": {
+  "out": {
+   "reasoning_budget": 1000,
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat budget string": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got string"
+ },
+ "basalt/chat/chat budget with effort": {
+  "out": {
+   "reasoning_budget": 100,
+   "reasoning_effort": "high"
+  },
+  "applied": "high"
+ },
+ "basalt/chat/chat budget zero": {
+  "out": {
+   "messages": [],
+   "reasoning_budget": 0,
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat empty": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "basalt/chat/chat kwargs effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "x": 1
+   },
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat kwargs empty": {
+  "out": {
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat kwargs enable_thinking false": {
+  "out": {
+   "chat_template_kwargs": {
+    "k": "v"
+   },
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat kwargs enable_thinking false and level": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat kwargs enable_thinking true": {
+  "out": {
+   "reasoning_effort": "high"
+  },
+  "applied": "high"
+ },
+ "basalt/chat/chat kwargs enable_thinking zero": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat kwargs minimal": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat kwargs not object": {
+  "out": {
+   "chat_template_kwargs": "x",
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat kwargs only effort": {
+  "out": {
+   "reasoning_effort": "medium"
+  },
+  "applied": "medium"
+ },
+ "basalt/chat/chat kwargs other keys": {
+  "out": {
+   "chat_template_kwargs": {
+    "preserve_thinking": true
+   },
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat low": {
+  "out": {
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat max spelling": {
+  "out": {
+   "reasoning_effort": "xhigh"
+  },
+  "applied": "xhigh"
+ },
+ "basalt/chat/chat medium": {
+  "out": {
+   "reasoning_effort": "medium"
+  },
+  "applied": "medium"
+ },
+ "basalt/chat/chat minimal": {
+  "out": {
+   "model": "m",
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat none": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat number effort": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got json.Number"
+ },
+ "basalt/chat/chat plain": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat reasoning not object": {
+  "out": {
+   "reasoning": "high",
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat reasoning.effort": {
+  "out": {
+   "messages": [],
+   "reasoning": {
+    "summary": "auto"
+   },
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat reasoning.effort false": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat reasoning.effort only": {
+  "out": {
+   "reasoning_effort": "high"
+  },
+  "applied": "high"
+ },
+ "basalt/chat/chat reasoning.enabled false": {
+  "out": {
+   "reasoning_effort": "none"
+  },
+  "applied": "none"
+ },
+ "basalt/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/chat/chat stray members": {
+  "out": {
+   "messages": [
+    {
+     "content": "\u003ca \u0026 b\u003e",
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "reasoning_effort": "medium",
+   "stream": true,
+   "temperature": 0.2,
+   "tools": [
+    {
+     "function": {
+      "name": "f",
+      "parameters": {
+       "type": "object"
+      }
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "medium"
+ },
+ "basalt/chat/chat top-level effort": {
+  "out": {
+   "messages": [],
+   "model": "m",
+   "reasoning_effort": "high"
+  },
+  "applied": "high"
+ },
+ "basalt/chat/chat top-level empty falls to reasoning.effort": {
+  "out": {
+   "reasoning_effort": "medium"
+  },
+  "applied": "medium"
+ },
+ "basalt/chat/chat top-level wins over reasoning.effort": {
+  "out": {
+   "reasoning": {
+    "summary": "x"
+   },
+   "reasoning_effort": "low"
+  },
+  "applied": "low"
+ },
+ "basalt/chat/chat unknown effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "basalt/chat/chat xhigh": {
+  "out": {
+   "reasoning_effort": "xhigh"
+  },
+  "applied": "xhigh"
+ },
+ "basalt/messages/messages effort over budget": {
+  "out": {
+   "output_config": {
+    "effort": "xhigh"
+   },
+   "thinking": {
+    "budget_tokens": 100
+   }
+  },
+  "applied": "xhigh"
+ },
+ "basalt/messages/messages empty": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "basalt/messages/messages output_config effort": {
+  "out": {
+   "messages": [],
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "basalt/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages output_config max": {
+  "out": {
+   "output_config": {
+    "effort": "xhigh",
+    "format": "json"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "basalt/messages/messages output_config minimal": {
+  "out": {
+   "output_config": {
+    "effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "basalt/messages/messages output_config no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages output_config not object": {
+  "out": {
+   "output_config": {
+    "effort": "medium"
+   },
+   "thinking": {
+    "budget_tokens": 5000
+   }
+  },
+  "applied": "medium"
+ },
+ "basalt/messages/messages output_config null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages plain": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages stray members": {
+  "out": {
+   "max_tokens": 9,
+   "messages": [
+    {
+     "content": [
+      {
+       "text": "\u003cx\u003e",
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "output_config": {
+    "effort": "medium"
+   },
+   "system": [
+    {
+     "text": "é",
+     "type": "text"
+    }
+   ],
+   "thinking": {
+    "budget_tokens": 3000,
+    "type": "enabled"
+   },
+   "tools": [
+    {
+     "input_schema": {
+      "properties": {
+       "a": {},
+       "b": {}
+      },
+      "type": "object"
+     },
+     "name": "t"
+    }
+   ]
+  },
+  "applied": "medium"
+ },
+ "basalt/messages/messages thinking budget high": {
+  "out": {
+   "output_config": {
+    "effort": "high"
+   },
+   "thinking": {
+    "budget_tokens": 32000,
+    "type": "enabled"
+   }
+  },
+  "applied": "high"
+ },
+ "basalt/messages/messages thinking budget medium": {
+  "out": {
+   "output_config": {
+    "effort": "medium"
+   },
+   "thinking": {
+    "budget_tokens": 5000,
+    "type": "enabled"
+   }
+  },
+  "applied": "medium"
+ },
+ "basalt/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages thinking disabled": {
+  "out": {
+   "output_config": {
+    "effort": "none"
+   },
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "basalt/messages/messages thinking disabled only": {
+  "out": {
+   "output_config": {
+    "effort": "none"
+   },
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "basalt/messages/messages thinking enabled budget": {
+  "out": {
+   "messages": [],
+   "output_config": {
+    "effort": "low"
+   },
+   "thinking": {
+    "budget_tokens": 1024,
+    "type": "enabled"
+   }
+  },
+  "applied": "low"
+ },
+ "basalt/messages/messages thinking no budget": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/messages/messages thinking not object": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses effort": {
+  "out": {
+   "input": [],
+   "reasoning": {
+    "effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "basalt/responses/responses effort bad": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "basalt/responses/responses effort empty": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses effort false": {
+  "out": {
+   "reasoning": {
+    "effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "basalt/responses/responses effort medium": {
+  "out": {
+   "reasoning": {
+    "context": "all_turns",
+    "effort": "medium",
+    "summary": "auto"
+   }
+  },
+  "applied": "medium"
+ },
+ "basalt/responses/responses effort minimal": {
+  "out": {
+   "reasoning": {
+    "effort": "none",
+    "summary": "auto"
+   }
+  },
+  "applied": "none"
+ },
+ "basalt/responses/responses effort none": {
+  "out": {
+   "reasoning": {
+    "effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "basalt/responses/responses effort null": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses empty": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses kwargs not object": {
+  "out": {
+   "chat_template_kwargs": 5,
+   "reasoning": {
+    "effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "basalt/responses/responses no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses plain": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses reasoning empty": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "basalt/responses/responses stray members": {
+  "out": {
+   "input": [
+    {
+     "content": "hi",
+     "role": "user"
+    }
+   ],
+   "instructions": "\u003ci\u003e",
+   "model": "m",
+   "reasoning": {
+    "effort": "high"
+   },
+   "stream": false,
+   "tools": [
+    {
+     "name": "f",
+     "parameters": {
+      "a": 2,
+      "z": 1
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "high"
+ },
+ "basalt/responses/responses with kwargs": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "q": 1
+   },
+   "reasoning": {
+    "effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat all fields": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh",
+    "z": [
+     1,
+     2
+    ]
+   },
+   "model": "m",
+   "reasoning": {
+    "summary": "s"
+   },
+   "tools": [
+    {
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-inkling/chat/chat bool false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat bool true": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got bool"
+ },
+ "llamacpp-inkling/chat/chat budget fraction": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got 1.5"
+ },
+ "llamacpp-inkling/chat/chat budget large": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/chat/chat budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/chat/chat budget negative": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-inkling/chat/chat budget null": {
+  "out": {
+   "messages": []
+  },
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat budget small": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat budget string": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got string"
+ },
+ "llamacpp-inkling/chat/chat budget with effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/chat/chat budget zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "messages": []
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-inkling/chat/chat kwargs effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low",
+    "x": 1
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat kwargs empty": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat kwargs enable_thinking false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "k": "v",
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat kwargs enable_thinking false and level": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat kwargs enable_thinking true": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/chat/chat kwargs enable_thinking zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat kwargs minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "minimal"
+   }
+  },
+  "applied": "minimal"
+ },
+ "llamacpp-inkling/chat/chat kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat kwargs only effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/chat/chat kwargs other keys": {
+  "out": {
+   "chat_template_kwargs": {
+    "preserve_thinking": true,
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat low": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat max spelling": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-inkling/chat/chat medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/chat/chat minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "minimal"
+   },
+   "model": "m"
+  },
+  "applied": "minimal"
+ },
+ "llamacpp-inkling/chat/chat none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat number effort": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got json.Number"
+ },
+ "llamacpp-inkling/chat/chat plain": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat reasoning not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": "high"
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "messages": [],
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat reasoning.effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat reasoning.effort only": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/chat/chat reasoning.enabled false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/chat/chat stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "messages": [
+    {
+     "content": "\u003ca \u0026 b\u003e",
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "stream": true,
+   "temperature": 0.2,
+   "tools": [
+    {
+     "function": {
+      "name": "f",
+      "parameters": {
+       "type": "object"
+      }
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/chat/chat top-level effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "messages": [],
+   "model": "m"
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/chat/chat top-level empty falls to reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/chat/chat top-level wins over reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {
+    "summary": "x"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/chat/chat unknown effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-inkling/chat/chat xhigh": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-inkling/messages/messages effort over budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {},
+   "thinking": {
+    "budget_tokens": 100
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-inkling/messages/messages empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-inkling/messages/messages output_config effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "messages": [],
+   "output_config": {}
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages output_config max": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {
+    "format": "json"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-inkling/messages/messages output_config minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "minimal"
+   },
+   "output_config": {}
+  },
+  "applied": "minimal"
+ },
+ "llamacpp-inkling/messages/messages output_config no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages output_config not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "output_config": "x",
+   "thinking": {
+    "budget_tokens": 5000
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/messages/messages output_config null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages plain": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "max_tokens": 9,
+   "messages": [
+    {
+     "content": [
+      {
+       "text": "\u003cx\u003e",
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "system": [
+    {
+     "text": "é",
+     "type": "text"
+    }
+   ],
+   "thinking": {
+    "budget_tokens": 3000,
+    "type": "enabled"
+   },
+   "tools": [
+    {
+     "input_schema": {
+      "properties": {
+       "a": {},
+       "b": {}
+      },
+      "type": "object"
+     },
+     "name": "t"
+    }
+   ]
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/messages/messages thinking budget high": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "thinking": {
+    "budget_tokens": 32000,
+    "type": "enabled"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/messages/messages thinking budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "thinking": {
+    "budget_tokens": 5000,
+    "type": "enabled"
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages thinking disabled": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "output_config": {},
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/messages/messages thinking disabled only": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/messages/messages thinking enabled budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "messages": [],
+   "thinking": {
+    "budget_tokens": 1024,
+    "type": "enabled"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/messages/messages thinking no budget": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/messages/messages thinking not object": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "input": [],
+   "reasoning": {}
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/responses/responses effort bad": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-inkling/responses/responses effort empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/responses/responses effort medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "reasoning": {
+    "context": "all_turns",
+    "summary": "auto"
+   }
+  },
+  "applied": "medium"
+ },
+ "llamacpp-inkling/responses/responses effort minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "minimal"
+   },
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "minimal"
+ },
+ "llamacpp-inkling/responses/responses effort none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "llamacpp-inkling/responses/responses effort null": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {}
+  },
+  "applied": "low"
+ },
+ "llamacpp-inkling/responses/responses no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses plain": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses reasoning empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-inkling/responses/responses stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "input": [
+    {
+     "content": "hi",
+     "role": "user"
+    }
+   ],
+   "instructions": "\u003ci\u003e",
+   "model": "m",
+   "reasoning": {},
+   "stream": false,
+   "tools": [
+    {
+     "name": "f",
+     "parameters": {
+      "a": 2,
+      "z": 1
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "high"
+ },
+ "llamacpp-inkling/responses/responses with kwargs": {
+  "out": {
+   "chat_template_kwargs": {
+    "q": 1,
+    "reasoning_effort": "low"
+   },
+   "reasoning": {}
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat all fields": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh",
+    "z": [
+     1,
+     2
+    ]
+   },
+   "model": "m",
+   "reasoning": {
+    "summary": "s"
+   },
+   "tools": [
+    {
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-qwen4/chat/chat bool false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat bool true": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got bool"
+ },
+ "llamacpp-qwen4/chat/chat budget fraction": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got 1.5"
+ },
+ "llamacpp-qwen4/chat/chat budget large": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat budget negative": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-qwen4/chat/chat budget null": {
+  "out": {
+   "messages": []
+  },
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat budget small": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat budget string": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got string"
+ },
+ "llamacpp-qwen4/chat/chat budget with effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat budget zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   },
+   "messages": []
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-qwen4/chat/chat kwargs effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low",
+    "x": 1
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat kwargs empty": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat kwargs enable_thinking false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "k": "v",
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat kwargs enable_thinking false and level": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat kwargs enable_thinking true": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat kwargs enable_thinking zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat kwargs minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat kwargs only effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat kwargs other keys": {
+  "out": {
+   "chat_template_kwargs": {
+    "preserve_thinking": true,
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat low": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat max spelling": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-qwen4/chat/chat medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "model": "m"
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat number effort": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got json.Number"
+ },
+ "llamacpp-qwen4/chat/chat plain": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat reasoning not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": "high"
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "messages": [],
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat reasoning.effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat reasoning.effort only": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat reasoning.enabled false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/chat/chat stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "messages": [
+    {
+     "content": "\u003ca \u0026 b\u003e",
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "stream": true,
+   "temperature": 0.2,
+   "tools": [
+    {
+     "function": {
+      "name": "f",
+      "parameters": {
+       "type": "object"
+      }
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat top-level effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "messages": [],
+   "model": "m"
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat top-level empty falls to reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/chat/chat top-level wins over reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {
+    "summary": "x"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/chat/chat unknown effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-qwen4/chat/chat xhigh": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-qwen4/messages/messages effort over budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {},
+   "thinking": {
+    "budget_tokens": 100
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-qwen4/messages/messages empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-qwen4/messages/messages output_config effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "messages": [],
+   "output_config": {}
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages output_config max": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {
+    "format": "json"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "llamacpp-qwen4/messages/messages output_config minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "output_config": {}
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/messages/messages output_config no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages output_config not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "output_config": "x",
+   "thinking": {
+    "budget_tokens": 5000
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/messages/messages output_config null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages plain": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "max_tokens": 9,
+   "messages": [
+    {
+     "content": [
+      {
+       "text": "\u003cx\u003e",
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "system": [
+    {
+     "text": "é",
+     "type": "text"
+    }
+   ],
+   "thinking": {
+    "budget_tokens": 3000,
+    "type": "enabled"
+   },
+   "tools": [
+    {
+     "input_schema": {
+      "properties": {
+       "a": {},
+       "b": {}
+      },
+      "type": "object"
+     },
+     "name": "t"
+    }
+   ]
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/messages/messages thinking budget high": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "thinking": {
+    "budget_tokens": 32000,
+    "type": "enabled"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/messages/messages thinking budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "thinking": {
+    "budget_tokens": 5000,
+    "type": "enabled"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages thinking disabled": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   },
+   "output_config": {},
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/messages/messages thinking disabled only": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   },
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/messages/messages thinking enabled budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "messages": [],
+   "thinking": {
+    "budget_tokens": 1024,
+    "type": "enabled"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/messages/messages thinking no budget": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/messages/messages thinking not object": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "input": [],
+   "reasoning": {}
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/responses/responses effort bad": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "llamacpp-qwen4/responses/responses effort empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/responses/responses effort medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "reasoning": {
+    "context": "all_turns",
+    "summary": "auto"
+   }
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/responses/responses effort minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/responses/responses effort none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "off"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "llamacpp-qwen4/responses/responses effort null": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {}
+  },
+  "applied": "low"
+ },
+ "llamacpp-qwen4/responses/responses no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses plain": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses reasoning empty": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "llamacpp-qwen4/responses/responses stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "high"
+   },
+   "input": [
+    {
+     "content": "hi",
+     "role": "user"
+    }
+   ],
+   "instructions": "\u003ci\u003e",
+   "model": "m",
+   "reasoning": {},
+   "stream": false,
+   "tools": [
+    {
+     "name": "f",
+     "parameters": {
+      "a": 2,
+      "z": 1
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "high"
+ },
+ "llamacpp-qwen4/responses/responses with kwargs": {
+  "out": {
+   "chat_template_kwargs": {
+    "q": 1,
+    "reasoning_effort": "low"
+   },
+   "reasoning": {}
+  },
+  "applied": "low"
+ },
+ "none/chat/chat all fields": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat bool false": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat bool true": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget fraction": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget large": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget medium": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget negative": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget null": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget small": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget string": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget with effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat budget zero": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat empty": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat empty effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs empty": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs enable_thinking false": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs enable_thinking false and level": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs enable_thinking true": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs enable_thinking zero": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs minimal": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs not object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs only effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat kwargs other keys": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat low": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat max spelling": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat medium": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat minimal": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat none": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat null effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat number effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat plain": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning not object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning.effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning.effort false": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning.effort only": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning.enabled false": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat stray members": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat top-level effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat top-level empty falls to reasoning.effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat top-level wins over reasoning.effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat unknown effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/chat/chat xhigh": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages effort over budget": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages empty": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config max": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config minimal": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config no effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config not object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages output_config null effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages plain": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages stray members": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking budget high": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking budget medium": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking disabled": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking disabled only": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking enabled budget": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking no budget": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/messages/messages thinking not object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort bad": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort empty": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort false": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort medium": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort minimal": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort none": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses effort null": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses empty": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses kwargs not object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses no effort": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses plain": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses reasoning empty": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses reasoning not object": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses stray members": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "none/responses/responses with kwargs": {
+  "out": null,
+  "applied": "",
+  "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
+ },
+ "tabbyapi/chat/chat all fields": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh",
+    "z": [
+     1,
+     2
+    ]
+   },
+   "model": "m",
+   "reasoning": {
+    "summary": "s"
+   },
+   "tools": [
+    {
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat bool false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat bool true": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got bool"
+ },
+ "tabbyapi/chat/chat budget fraction": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got 1.5"
+ },
+ "tabbyapi/chat/chat budget large": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat budget negative": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat budget null": {
+  "out": {
+   "messages": []
+  },
+  "applied": ""
+ },
+ "tabbyapi/chat/chat budget small": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat budget string": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got string"
+ },
+ "tabbyapi/chat/chat budget with effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat budget zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "messages": []
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat empty": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/chat/chat empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "tabbyapi/chat/chat kwargs effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh",
+    "x": 1
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat kwargs empty": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat kwargs enable_thinking false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "k": "v",
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat kwargs enable_thinking false and level": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat kwargs enable_thinking true": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat kwargs enable_thinking zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat kwargs minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat kwargs only effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat kwargs other keys": {
+  "out": {
+   "chat_template_kwargs": {
+    "preserve_thinking": true,
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat low": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat max spelling": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "model": "m"
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/chat/chat number effort": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got json.Number"
+ },
+ "tabbyapi/chat/chat plain": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/chat/chat reasoning not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "reasoning": "high"
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [],
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat reasoning.effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat reasoning.effort only": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat reasoning.enabled false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/chat/chat stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [
+    {
+     "content": "\u003ca \u0026 b\u003e",
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "stream": true,
+   "temperature": 0.2,
+   "tools": [
+    {
+     "function": {
+      "name": "f",
+      "parameters": {
+       "type": "object"
+      }
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat top-level effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [],
+   "model": "m"
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat top-level empty falls to reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat top-level wins over reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "reasoning": {
+    "summary": "x"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/chat/chat unknown effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "tabbyapi/chat/chat xhigh": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages effort over budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {},
+   "thinking": {
+    "budget_tokens": 100
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages empty": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "tabbyapi/messages/messages output_config effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [],
+   "output_config": {}
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages output_config max": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {
+    "format": "json"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages output_config minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {}
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages output_config no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages output_config not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": "x",
+   "thinking": {
+    "budget_tokens": 5000
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages output_config null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages plain": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "max_tokens": 9,
+   "messages": [
+    {
+     "content": [
+      {
+       "text": "\u003cx\u003e",
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "system": [
+    {
+     "text": "é",
+     "type": "text"
+    }
+   ],
+   "thinking": {
+    "budget_tokens": 3000,
+    "type": "enabled"
+   },
+   "tools": [
+    {
+     "input_schema": {
+      "properties": {
+       "a": {},
+       "b": {}
+      },
+      "type": "object"
+     },
+     "name": "t"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages thinking budget high": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "thinking": {
+    "budget_tokens": 32000,
+    "type": "enabled"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages thinking budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "thinking": {
+    "budget_tokens": 5000,
+    "type": "enabled"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages thinking disabled": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "output_config": {},
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/messages/messages thinking disabled only": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "tabbyapi/messages/messages thinking enabled budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [],
+   "thinking": {
+    "budget_tokens": 1024,
+    "type": "enabled"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/messages/messages thinking no budget": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/messages/messages thinking not object": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "input": [],
+   "reasoning": {}
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/responses/responses effort bad": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "tabbyapi/responses/responses effort empty": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "tabbyapi/responses/responses effort medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "reasoning": {
+    "context": "all_turns",
+    "summary": "auto"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/responses/responses effort minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/responses/responses effort none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "tabbyapi/responses/responses effort null": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses empty": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "reasoning": {}
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/responses/responses no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses plain": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses reasoning empty": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "tabbyapi/responses/responses stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "input": [
+    {
+     "content": "hi",
+     "role": "user"
+    }
+   ],
+   "instructions": "\u003ci\u003e",
+   "model": "m",
+   "reasoning": {},
+   "stream": false,
+   "tools": [
+    {
+     "name": "f",
+     "parameters": {
+      "a": 2,
+      "z": 1
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "tabbyapi/responses/responses with kwargs": {
+  "out": {
+   "chat_template_kwargs": {
+    "q": 1,
+    "reasoning_effort": "xhigh"
+   },
+   "reasoning": {}
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat all fields": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh",
+    "z": [
+     1,
+     2
+    ]
+   },
+   "model": "m",
+   "reasoning": {
+    "summary": "s"
+   },
+   "tools": [
+    {
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat bool false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat bool true": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got bool"
+ },
+ "vllm-qwen3/chat/chat budget fraction": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got 1.5"
+ },
+ "vllm-qwen3/chat/chat budget large": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/chat/chat budget negative": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat budget null": {
+  "out": {
+   "messages": []
+  },
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat budget small": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat budget string": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning_budget must be a whole number, got string"
+ },
+ "vllm-qwen3/chat/chat budget with effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat budget zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "messages": []
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat empty": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "vllm-qwen3/chat/chat kwargs effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low",
+    "x": 1
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat kwargs empty": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat kwargs enable_thinking false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "k": "v",
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat kwargs enable_thinking false and level": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat kwargs enable_thinking true": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat kwargs enable_thinking zero": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat kwargs minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat kwargs only effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/chat/chat kwargs other keys": {
+  "out": {
+   "chat_template_kwargs": {
+    "preserve_thinking": true,
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat low": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat max spelling": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/chat/chat minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "model": "m"
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat number effort": {
+  "out": null,
+  "applied": "",
+  "err": "reasoning effort must be a string, got json.Number"
+ },
+ "vllm-qwen3/chat/chat plain": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat reasoning not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": "high"
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "messages": [],
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat reasoning.effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat reasoning.effort only": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat reasoning.enabled false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/chat/chat stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "messages": [
+    {
+     "content": "\u003ca \u0026 b\u003e",
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "stream": true,
+   "temperature": 0.2,
+   "tools": [
+    {
+     "function": {
+      "name": "f",
+      "parameters": {
+       "type": "object"
+      }
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/chat/chat top-level effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [],
+   "model": "m"
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/chat/chat top-level empty falls to reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/chat/chat top-level wins over reasoning.effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {
+    "summary": "x"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/chat/chat unknown effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "vllm-qwen3/chat/chat xhigh": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/messages/messages effort over budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {},
+   "thinking": {
+    "budget_tokens": 100
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/messages/messages empty": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "vllm-qwen3/messages/messages output_config effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "messages": [],
+   "output_config": {}
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages output_config max": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "output_config": {
+    "format": "json"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/messages/messages output_config minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "output_config": {}
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/messages/messages output_config no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages output_config not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "output_config": "x",
+   "thinking": {
+    "budget_tokens": 5000
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/messages/messages output_config null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages plain": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "max_tokens": 9,
+   "messages": [
+    {
+     "content": [
+      {
+       "text": "\u003cx\u003e",
+       "type": "text"
+      }
+     ],
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "system": [
+    {
+     "text": "é",
+     "type": "text"
+    }
+   ],
+   "thinking": {
+    "budget_tokens": 3000,
+    "type": "enabled"
+   },
+   "tools": [
+    {
+     "input_schema": {
+      "properties": {
+       "a": {},
+       "b": {}
+      },
+      "type": "object"
+     },
+     "name": "t"
+    }
+   ]
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/messages/messages thinking budget high": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "thinking": {
+    "budget_tokens": 32000,
+    "type": "enabled"
+   }
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/messages/messages thinking budget medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "thinking": {
+    "budget_tokens": 5000,
+    "type": "enabled"
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages thinking disabled": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "output_config": {},
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/messages/messages thinking disabled only": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "thinking": {
+    "type": "disabled"
+   }
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/messages/messages thinking enabled budget": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "messages": [],
+   "thinking": {
+    "budget_tokens": 1024,
+    "type": "enabled"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/messages/messages thinking no budget": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/messages/messages thinking not object": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses effort": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "input": [],
+   "reasoning": {}
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/responses/responses effort bad": {
+  "out": null,
+  "applied": "",
+  "err": "unknown reasoning effort \"turbo\": use none, minimal, low, medium, high or xhigh"
+ },
+ "vllm-qwen3/responses/responses effort empty": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses effort false": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/responses/responses effort medium": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "medium"
+   },
+   "reasoning": {
+    "context": "all_turns",
+    "summary": "auto"
+   }
+  },
+  "applied": "medium"
+ },
+ "vllm-qwen3/responses/responses effort minimal": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {
+    "summary": "auto"
+   }
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/responses/responses effort none": {
+  "out": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "reasoning_effort": "none"
+   },
+   "reasoning": {}
+  },
+  "applied": "none"
+ },
+ "vllm-qwen3/responses/responses effort null": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses empty": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses kwargs not object": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "low"
+   },
+   "reasoning": {}
+  },
+  "applied": "low"
+ },
+ "vllm-qwen3/responses/responses no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses plain": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses reasoning empty": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "vllm-qwen3/responses/responses stray members": {
+  "out": {
+   "chat_template_kwargs": {
+    "reasoning_effort": "xhigh"
+   },
+   "input": [
+    {
+     "content": "hi",
+     "role": "user"
+    }
+   ],
+   "instructions": "\u003ci\u003e",
+   "model": "m",
+   "reasoning": {},
+   "stream": false,
+   "tools": [
+    {
+     "name": "f",
+     "parameters": {
+      "a": 2,
+      "z": 1
+     },
+     "type": "function"
+    }
+   ]
+  },
+  "applied": "xhigh"
+ },
+ "vllm-qwen3/responses/responses with kwargs": {
+  "out": {
+   "chat_template_kwargs": {
+    "q": 1,
+    "reasoning_effort": "low"
+   },
+   "reasoning": {}
+  },
+  "applied": "low"
+ }
+}

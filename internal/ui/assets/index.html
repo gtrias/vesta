@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<script>
+// Sets the theme before the first paint (theme.js keeps it from there): the pick in localStorage, else the OS's.
+(function () {
+  var pick;
+  try { pick = localStorage.getItem("vesta.theme"); } catch (e) {}
+  document.documentElement.dataset.theme = pick === "light" || pick === "dark" ? pick
+    : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+})();
+</script>
+<title>vesta</title>
+<link rel="stylesheet" href="vendor/uPlot.min.css">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="api.js">
+<link rel="modulepreload" href="colors.js">
+<link rel="modulepreload" href="format.js">
+<link rel="modulepreload" href="sidebar.js">
+<link rel="modulepreload" href="charts.js">
+<link rel="modulepreload" href="requests.js">
+<link rel="modulepreload" href="models.js">
+<link rel="modulepreload" href="pools.js">
+<link rel="modulepreload" href="roles.js">
+<link rel="modulepreload" href="hosts.js">
+<link rel="modulepreload" href="fleet.js">
+<link rel="modulepreload" href="theme.js">
+<link rel="modulepreload" href="contours.js">
+<link rel="modulepreload" href="hints.js">
+<link rel="modulepreload" href="reasons.js">
+<link rel="modulepreload" href="editor.js">
+<link rel="modulepreload" href="plans.js">
+<link rel="modulepreload" href="liveness.js">
+<script src="vendor/uPlot.iife.min.js"></script>
+</head>
+<body>
+<div id="topo" class="topo" aria-hidden="true"></div>
+<main id="pair-view" class="pair" hidden>
+  <section class="card pair-card" aria-labelledby="pair-h">
+    <h1 id="pair-h">vesta</h1>
+    <p id="pair-msg" role="status" aria-live="polite">Pairing this browser…</p>
+    <p class="fine" id="pair-hint" hidden>On the host, run <code>vesta ui pair NAME</code> and open the link it prints.</p>
+  </section>
+</main>
+
+<div id="app-view" class="app" hidden>
+  <aside class="side collapsed" aria-label="Status and actions">
+    <header class="brand">
+      <div>
+        <h1><a class="brand-link" href="https://getvesta.app/" target="_blank" rel="noopener" aria-label="vesta (opens in a new tab)">vesta <span aria-hidden="true">↗</span></a></h1>
+        <div id="host" class="host mono"></div>
+      </div>
+      <button type="button" class="rail-toggle" id="rail-toggle" aria-expanded="false" aria-controls="host-rail fleet-rail" data-fleet><span class="rail-sum"><span class="rail-vram num" id="rail-vram">VRAM —</span><span class="rail-hosts">Hosts</span></span><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg><span class="sr">Show or hide the rail</span></button>
+      <button type="button" class="theme-btn" id="theme-btn" data-choice="auto"><span class="sr" id="theme-label">Theme: Auto</span><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g data-i="auto"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11" /></g><g data-i="dark"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></g><g data-i="light"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></g></svg></button>
+      <div id="live" class="live"><span class="dot"></span><span id="live-text">Connecting…</span><span id="live-status" class="sr" role="status"></span></div>
+    </header>
+
+    <div class="rail-host" id="host-rail">
+    <section class="card panel" aria-labelledby="meter-k">
+      <div class="meter-top">
+        <span class="label" id="meter-k">VRAM now</span>
+        <span class="meter-val num" id="meter-val">—</span>
+      </div>
+      <div class="bar" id="meter-bar" role="img" aria-label="VRAM by owner"><span class="seg-model" id="bar-model"></span><span class="seg-other" id="bar-other"></span></div>
+      <div class="meter-legend num" id="meter-legend"></div>
+    </section>
+
+    <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <section aria-label="Models">
+      <div class="models" id="models"></div>
+    </section>
+
+    <section id="units-sec" aria-labelledby="units-k" hidden>
+      <div class="label" id="units-k">Outside vesta</div>
+      <div class="models" id="units"></div>
+    </section>
+
+    <div>
+      <button class="cta" id="free-btn" type="button" aria-describedby="free-note">Free the GPU</button>
+      <div class="cta-note" id="free-note"></div>
+      <div class="sr" id="free-live" role="status"></div>
+    </div>
+    </div>
+
+    <section class="fleet-rail" id="fleet-rail" aria-label="Hosts" hidden></section>
+  </aside>
+
+  <main class="main">
+    <div class="topbar" id="topbar">
+      <div class="topbar-l">
+        <div class="hostsw" id="hostsw" hidden>
+          <button type="button" class="hostbtn" id="hostbtn" aria-expanded="false" aria-controls="hostlist"></button>
+          <div class="hostlist" id="hostlist" role="group" aria-label="Host"></div>
+        </div>
+        <div class="seg" role="group" aria-label="View" id="views">
+          <button type="button" data-view="telemetry" aria-pressed="true">Telemetry</button>
+          <button type="button" data-view="models" aria-pressed="false">Models</button>
+          <button type="button" data-view="pools" aria-pressed="false">Pools</button>
+          <button type="button" data-view="roles" aria-pressed="false">Roles</button>
+        </div>
+      </div>
+      <div class="seg" role="group" aria-label="Time window" id="win">
+        <button type="button" data-win="1h" aria-pressed="false">1 h</button>
+        <button type="button" data-win="24h" aria-pressed="false">24 h</button>
+        <button type="button" data-win="7d" aria-pressed="false">7 d</button>
+      </div>
+    </div>
+
+    <p class="fine hostnote" id="hostnote" hidden></p>
+
+    <div class="pagehead" id="pagehead"><span class="label" id="page-kicker"></span><h2 class="h-view" id="page-title"></h2></div>
+
+    <section class="card panel hostmsg" id="view-message" role="status" hidden></section>
+
+    <div class="view" id="view-telemetry">
+      <section class="card panel" aria-labelledby="vram-h">
+        <div class="panel-head">
+          <h2 id="vram-h" tabindex="-1">VRAM over time <span class="label">GiB</span></h2>
+          <div class="legend" id="vram-legend"></div>
+        </div>
+        <div class="ro-bar"><span id="vram-when">Latest</span><button class="link-btn" id="vram-reset" type="button" hidden>Back to latest</button></div>
+        <div class="readout" id="vram-ro"></div>
+        <div class="chart-wrap">
+          <div class="chart" id="vram-chart" role="slider" tabindex="0" aria-label="VRAM over time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No samples in this window" aria-describedby="vram-summary vram-help"></div>
+          <div class="chart-state" id="vram-state" hidden></div>
+          <div class="tip" id="vram-tip" hidden></div>
+        </div>
+        <p class="sr" id="vram-summary"></p>
+        <p class="sr" id="vram-help">Left and right arrow keys move along the samples, Page Up and Page Down jump ten, Home and End go to the first and the latest, Enter pins the readout to the sample and Escape lets it go.</p>
+        <ul class="sr" id="vram-events" aria-label="Events in this window"></ul>
+        <p class="ev-note" id="vram-fails" hidden></p>
+        <div class="ev-legend" role="group" aria-label="Event markers">
+          <span><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Start requested</span>
+          <span><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>Ready</span>
+          <span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.5 5 5 9.5 0.5 5Z" fill="currentColor"/></svg>Drained or stopped</span>
+          <span class="warn"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" fill="currentColor"/></svg>Game started</span>
+          <span class="warn"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Game ended</span>
+          <span class="danger"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.5 9.5H0.5Z" fill="currentColor"/></svg>Failure <span class="fsub">(×n: a run of repeated failures)</span></span>
+        </div>
+      </section>
+
+      <section class="card panel" aria-labelledby="speed-h">
+        <div class="panel-head">
+          <h2 id="speed-h">Speed per request</h2>
+          <div class="legend" id="speed-legend"></div>
+        </div>
+        <div class="ro-bar"><span id="speed-when">Latest request</span><button class="link-btn" id="speed-reset" type="button" hidden>Back to latest</button></div>
+        <div class="readout" id="speed-ro"></div>
+        <div class="sub-k"><span>Decode · tokens/s</span></div>
+        <div class="chart-wrap">
+          <div class="chart chart-sm" id="tps-chart" role="img" aria-label="Decode speed per request"></div>
+          <div class="chart-state" id="speed-state" hidden></div>
+        </div>
+        <div class="sub-k"><span>Time to first token · seconds, log scale</span></div>
+        <div class="chart-wrap">
+          <div class="chart chart-sm" id="ttft-chart" role="img" aria-label="Time to first token per request"></div>
+          <div class="chart-state" id="ttft-state" hidden></div>
+        </div>
+      </section>
+
+      <section class="card panel" aria-labelledby="req-h">
+        <div class="panel-head">
+          <h2 id="req-h">Recent requests</h2>
+          <span class="legend num" id="req-count"></span>
+        </div>
+        <div class="table-wrap req-wrap" role="region" tabindex="0" aria-label="Recent requests table">
+          <table class="req-table">
+            <thead>
+              <tr>
+                <th scope="col">Time</th><th scope="col">Client</th><th scope="col">Model</th><th scope="col" class="c-pool">Pool</th>
+                <th scope="col" class="r c-tokens-h">Tokens in / cached / out</th>
+                <th scope="col" class="r">Tok/s</th><th scope="col" class="r">TTFT</th><th scope="col">Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="req-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="req-empty" hidden><span class="empty-h">No requests yet</span><span class="empty-p">Requests through this host appear here as they finish.</span></p>
+        <div class="table-foot" id="req-foot"></div>
+      </section>
+    </div>
+
+    <div class="view" id="view-fleet" hidden>
+      <section class="card panel" aria-labelledby="fv-h">
+        <div class="panel-head">
+          <h2 id="fv-h" tabindex="-1">VRAM over time <span class="label">GiB</span></h2>
+          <div class="legend" id="fv-legend"></div>
+        </div>
+        <div class="ro-bar"><span id="fv-when">Latest</span><button class="link-btn" id="fv-reset" type="button" hidden>Back to latest</button></div>
+        <div id="fv-hosts"></div>
+        <p class="sr" id="fv-help">Left and right arrow keys move along this Host's samples, Page Up and Page Down jump ten, Home and End go to the first and the latest, Enter pins every Host's readout to that time and Escape lets it go.</p>
+        <div class="ev-legend" role="group" aria-label="Event markers">
+          <span><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Start requested</span>
+          <span><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>Ready</span>
+          <span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.5 5 5 9.5 0.5 5Z" fill="currentColor"/></svg>Drained or stopped</span>
+          <span class="warn"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" fill="currentColor"/></svg>Game started</span>
+          <span class="warn"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Game ended</span>
+          <span class="danger"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.5 9.5H0.5Z" fill="currentColor"/></svg>Failure <span class="fsub">(×n: a run of repeated failures)</span></span>
+        </div>
+      </section>
+
+      <section class="card panel" aria-labelledby="fs-h">
+        <div class="panel-head">
+          <h2 id="fs-h">Speed per request</h2>
+          <div class="legend" id="fs-legend"></div>
+        </div>
+        <p class="pnotice fs-notice" id="fs-notice" role="status" hidden></p>
+        <div class="ro-bar" id="fs-ro-bar"><span>Latest answer, Local models</span></div>
+        <div class="tiles" id="fs-ro"></div>
+        <div class="fs-prov" id="fs-prov" hidden>
+          <div class="sub-k"><span>Provider calls <span class="fsub">reported by Harnesses; no decode speed</span></span></div>
+          <div class="table-wrap prov-body" role="region" tabindex="0" aria-label="Provider calls by model"></div>
+        </div>
+        <div class="sub-k"><span>Decode · tokens/s</span><span class="shapes" id="fs-shapes"></span></div>
+        <div class="chart-wrap">
+          <div class="chart chart-sm" id="fs-tps" role="img" aria-label="Decode speed per request"></div>
+          <div class="chart-state" id="fs-state" hidden></div>
+        </div>
+        <div class="sub-k"><span>Time to first token · seconds, log scale</span><label class="toggle"><input type="checkbox" id="fs-prov-show"> <svg class="ring" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Show Provider calls</label></div>
+        <div class="chart-wrap">
+          <div class="chart chart-sm" id="fs-ttft" role="img" aria-label="Time to first token per request"></div>
+          <div class="chart-state" id="fs-ttft-state" hidden></div>
+        </div>
+      </section>
+
+      <section class="card panel" aria-labelledby="fr-h">
+        <div class="panel-head">
+          <h2 id="fr-h">Recent requests</h2>
+          <span class="legend num" id="fr-count"></span>
+        </div>
+        <div class="req-filters" role="group" aria-label="Filter the requests">
+          <div class="seg" role="group" aria-label="Local or Provider" id="fr-kind">
+            <button type="button" data-kind="all" aria-pressed="true">All</button>
+            <button type="button" data-kind="local" aria-pressed="false">Local</button>
+            <button type="button" data-kind="provider" aria-pressed="false">Provider</button>
+          </div>
+          <label class="sel"><span class="sr">Host</span><select id="fr-host"><option value="">All Hosts</option></select></label>
+          <label class="sel"><span class="sr">Pool</span><select id="fr-pool"><option value="">Any Pool</option></select></label>
+        </div>
+        <div class="table-wrap req-wrap fleet-wrap" role="region" tabindex="0" aria-label="Recent requests table, all Hosts">
+          <table class="req-table">
+            <thead>
+              <tr>
+                <th scope="col">Time</th><th scope="col">Host</th><th scope="col">Client</th><th scope="col">Model</th><th scope="col" class="c-pool">Pool</th>
+                <th scope="col" class="r c-tokens-h">Tokens in / cached / out</th>
+                <th scope="col" class="r">Tok/s</th><th scope="col" class="r">TTFT</th><th scope="col">Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="fr-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="fr-empty" hidden><span class="empty-h">No requests yet</span><span class="empty-p">Requests through any Host of the Fleet appear here as they finish.</span></p>
+        <button class="btn more" id="fr-more" type="button" hidden>Show more</button>
+      </section>
+    </div>
+    <div class="view view-profiles" id="view-models" hidden>
+      <div class="profiles">
+        <nav class="card plist" aria-label="Models" id="mnav" data-sort="smartest">
+          <div class="mhead">
+            <div class="seg" role="group" aria-label="Sort models" id="m-sort">
+              <button type="button" data-sortby="smartest" aria-pressed="true">Smartest</button>
+              <button type="button" data-sortby="fastest" aria-pressed="false">Fastest</button>
+              <button type="button" data-sortby="used" aria-pressed="false">Most used</button>
+            </div>
+            <div class="pbox">
+              <span class="pfilter-ico"><svg class="ico" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></span>
+              <input class="pinput" id="mfilter" type="text" aria-label="Filter models" placeholder="Filter models" autocomplete="off" spellcheck="false">
+            </div>
+            <p class="mnote" id="m-note" aria-live="polite"></p>
+          </div>
+          <div class="mcols" role="group" aria-label="Sort by column"><span aria-hidden="true">#</span><span aria-hidden="true">Model</span><button type="button" class="mcol" data-sortby="smartest" aria-pressed="true">Intelligence</button><button type="button" class="mcol" data-sortby="fastest" aria-pressed="false">Best speed</button></div>
+          <div class="plist-scroll mlist" id="mlist"></div>
+        </nav>
+        <div class="pdetail">
+          <div class="pdetail" id="mdetail"></div>
+          <section id="editor" aria-labelledby="ed-h" hidden></section>
+        </div>
+      </div>
+    </div>
+    <div class="view" id="view-pools" hidden>
+      <div id="pools-body"></div>
+    </div>
+    <div class="view" id="view-roles" hidden>
+      <div class="view" id="roles-summary"></div>
+      <section class="card panel judge" id="judge" aria-labelledby="judge-h" hidden></section>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast" role="region" aria-label="Notification"></div>
+<div id="toast-status" class="sr" role="status"></div>
+<div id="toast-alert" class="sr" role="alert"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+ "launch": [
+  "about",
+  "build",
+  "cards",
+  "flags",
+  "frozen_from",
+  "ids",
+  "machines",
+  "needs",
+  "pip",
+  "plugin",
+  "provenance",
+  "setup",
+  "source",
+  "variant",
+  "wired_limit_reserve_mb"
+ ],
+ "recipe": [],
+ "card": [
+  "bandwidth_gb_s",
+  "notes"
+ ]
+}
