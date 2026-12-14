@@ -145,11 +145,11 @@ func lab(h config.Host, env Env) Finding {
 	}
 	labPy := filepath.Join(filepath.Dir(dir), "lab", "lab.py")
 	if _, err := os.Stat(labPy); err != nil {
-		return Finding{Warn, "lab", fmt.Sprintf("%s has no lab/lab.py beside it, so vesta prove cannot run", filepath.Dir(dir)),
+		return Finding{Warn, "lab", fmt.Sprintf("%s has no lab/lab.py beside it, so vesta prove cannot run (optional: only prove needs it)", filepath.Dir(dir)),
 			"clone the whole local-ai-registry repository and set registry in host.json to its registry/ subdirectory"}
 	}
 	if _, err := env.LookPath("python3"); err != nil {
-		return Finding{Warn, "lab", "python3 is not on PATH, so vesta prove cannot run " + labPy,
+		return Finding{Warn, "lab", "python3 is not on PATH, so vesta prove cannot run " + labPy + " (optional: only prove needs it)",
 			"install Python 3, or put its directory on the PATH vesta serve runs with"}
 	}
 	return Finding{Level: OK, Check: "lab", Message: labPy}

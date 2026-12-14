@@ -53,6 +53,13 @@ type Registry struct {
 	Python   string // the interpreter; "python3" when empty
 }
 
+const (
+	registryURL = "https://github.com/sybil-solutions/local-ai-registry"
+	// proveNeeds is what vesta prove asks of a Host beyond serving: nothing else in Vesta needs either (ADR 0016).
+	proveNeeds = "vesta prove needs python3 and the Registry's lab/ (the whole local-ai-registry clone, not just registry/); " +
+		"running recipes needs neither"
+)
+
 // labID is the id the recipe's launch has in the scratch Registry.
 func labID(l cookbook.Launch) string { return "vesta-prove-" + l.ID }
 
@@ -65,17 +72,21 @@ func (g Registry) Open(ctx context.Context, r cookbook.Recipe, l cookbook.Launch
 	}
 	root := filepath.Dir(dir)
 	if _, err := os.Stat(filepath.Join(root, "lab", "lab.py")); err != nil {
-		return nil, fmt.Errorf("the Registry clone %s has no lab/lab.py: prove runs the Registry's lab, so it needs the "+
-			"whole clone (git clone https://github.com/sybil-solutions/local-ai-registry)", root)
+		return nil, fmt.Errorf("the Registry clone %s has no lab/lab.py: %s (git clone %s)", root, proveNeeds, registryURL)
+	}
+	python := g.Python
+	if python == "" {
+		python = "python3"
+	}
+	if _, err := exec.LookPath(python); err != nil {
+		return nil, fmt.Errorf("%s is not on the PATH: %s (install Python 3, or put its directory on the PATH vesta serve runs with)",
+			python, proveNeeds)
 	}
 	tmp, err := os.MkdirTemp("", "vesta-prove-")
 	if err != nil {
 		return nil, err
 	}
-	s := &session{root: root, tmp: tmp, clone: filepath.Join(tmp, "clone"), python: g.Python, recipe: r, engine: labID(l)}
-	if s.python == "" {
-		s.python = "python3"
-	}
+	s := &session{root: root, tmp: tmp, clone: filepath.Join(tmp, "clone"), python: python, recipe: r, engine: labID(l)}
 	if err := git(ctx, root, "worktree", "add", "--detach", "--quiet", s.clone, "HEAD"); err != nil {
 		_ = os.RemoveAll(tmp)
 		return nil, err
