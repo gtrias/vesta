@@ -37,7 +37,7 @@ func host(t *testing.T) config.Host {
 	if err := os.WriteFile(filepath.Join(root, "lab", "lab.py"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return config.Host{Name: "n", Cards: []string{"rtx"}, Store: filepath.Join(root, "store"), Registry: filepath.Join(root, "registry")}
+	return config.Host{Name: "n", Cards: []string{"rtx"}, Store: filepath.Join(root, "store"), Registry: config.Registries{{Name: "registry", Path: filepath.Join(root, "registry")}}}
 }
 
 // catalog has one card, a container launch and a Nix launch, and a recipe of each from source.
@@ -80,7 +80,7 @@ func TestRunAllOK(t *testing.T) {
 func TestRunFindsEachProblemWithItsFix(t *testing.T) {
 	h := host(t)
 	h.Cards = []string{"rtx", "gtx"}
-	h.Registry = filepath.Join(t.TempDir(), "no-registry")
+	h.Registry = config.Registries{{Name: "registry", Path: filepath.Join(t.TempDir(), "no-registry")}}
 	h.Adopted = map[string]string{"org/repo@" + strings.Repeat("a", 40): filepath.Join(t.TempDir(), "gone")}
 	env := okEnv()
 	env.LookPath = func(f string) (string, error) { return "", errors.New("not found") }
@@ -120,7 +120,7 @@ func TestLabWarnsWhenProveCannotRun(t *testing.T) {
 	if f := lab(h, env); f.Level != Warn || !strings.Contains(f.Message, "python3") {
 		t.Errorf("lab without python3 = %+v; want a warning naming python3", f)
 	}
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(h.Registry), "lab")); err != nil {
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(h.Registry[0].Path), "lab")); err != nil {
 		t.Fatal(err)
 	}
 	if f := lab(h, okEnv()); f.Level != Warn || !strings.Contains(f.Fix, "whole local-ai-registry") {
@@ -262,5 +262,82 @@ func TestImagesListsAllowlistAndWarnsOfRefusedRegistryRecipes(t *testing.T) {
 	cat.Launches["box"] = cookbook.Launch{ID: "box", Image: "docker.io/evil/engine@sha256:ab"}
 	if got := find(Run(context.Background(), host(t), cat, okEnv()), "images"); got[0].Level != OK {
 		t.Fatalf("images = %+v; want ok for Cookbook recipes", got)
+	}
+}
+
+// Each Registry is checked and named when there are several: the one without cards/ is the error, not the others.
+func TestRunChecksEachRegistry(t *testing.T) {
+	h := host(t)
+	good := h.Registry[0].Path
+	h.Registry = config.Registries{{Name: "mine", Path: good, Role: config.RoleOwn}, {Name: "sybil", Path: filepath.Join(t.TempDir(), "gone")}}
+	got := find(Run(context.Background(), h, catalog("cookbook"), okEnv()), "registry")
+	if len(got) != 2 || got[0].Level != OK || !strings.Contains(got[0].Message, "mine") ||
+		got[1].Level != Error || !strings.Contains(got[1].Message, "sybil") {
+		t.Fatalf("registry findings = %+v, want mine ok and sybil an error", got)
+	}
+}
+
+// A missing docker is a warning for the recipes of an upstream Registry and an error for those of an own one.
+func TestMissingDockerIsAnErrorForAnOwnRegistrysRecipes(t *testing.T) {
+	env := okEnv()
+	env.LookPath = func(string) (string, error) { return "", errors.New("not found") }
+	for role, want := range map[string]string{config.RoleUpstream: Warn, config.RoleOwn: Error} {
+		h := host(t)
+		h.Registry[0].Role = role
+		got := find(Run(context.Background(), h, catalog("registry"), env), "docker")
+		if len(got) != 1 || got[0].Level != want {
+			t.Errorf("role %s: docker findings %+v, want level %s", role, got, want)
+		}
+	}
+}
+
+func driverFinding(t *testing.T, env Env) Finding {
+	t.Helper()
+	got := find(Run(context.Background(), host(t), catalog("registry"), env), "nvidia driver")
+	if len(got) != 1 {
+		t.Fatalf("%d nvidia driver findings, want 1: %+v", len(got), got)
+	}
+	return got[0]
+}
+
+func TestDriverCheck(t *testing.T) {
+	proc := "NVRM version: NVIDIA UNIX x86_64 Kernel Module  620.70  Tue Dec  2 18:44:03 UTC 2026\n"
+	env := okEnv()
+	env.ProcVersion = func() string { return proc }
+
+	env.NvidiaSMI = func(context.Context) (string, error) { return "NVIDIA GeForce RTX 3090, 620.70\n", nil }
+	if f := driverFinding(t, env); f.Level != OK || f.Message != "nvidia-smi answers: driver 620.70, kernel module 620.70" {
+		t.Errorf("working nvidia-smi: %+v", f)
+	}
+
+	env.NvidiaSMI = func(context.Context) (string, error) {
+		return "Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 620.85\n", errors.New("exit status 18")
+	}
+	f := driverFinding(t, env)
+	if f.Level != Error || f.Fix != "reboot, or reload the nvidia module" ||
+		f.Message != "nvidia-smi cannot use the driver: the driver and its libraries are two versions (kernel module 620.70, libraries 620.85)" {
+		t.Errorf("mismatch: %+v", f)
+	}
+
+	env.NvidiaSMI = func(context.Context) (string, error) {
+		return "Unable to determine the device handle for GPU 0000:01:00.0", errors.New("exit status 9")
+	}
+	if f := driverFinding(t, env); f.Level != Error || !strings.HasPrefix(f.Message, "nvidia-smi failed: Unable to determine the device handle") {
+		t.Errorf("another failure: %+v", f)
+	}
+
+	env.LookPath = func(file string) (string, error) {
+		if file == "nvidia-smi" {
+			return "", errors.New("not found")
+		}
+		return "/usr/bin/" + file, nil
+	}
+	if f := driverFinding(t, env); f.Level != Warn || !strings.Contains(f.Message, "not on PATH") {
+		t.Errorf("no nvidia-smi: %+v", f)
+	}
+
+	env.NvidiaSMI = nil
+	if got := find(Run(context.Background(), host(t), catalog("registry"), env), "nvidia driver"); len(got) != 0 {
+		t.Errorf("an Env without NvidiaSMI still checks the driver: %+v", got)
 	}
 }

@@ -14,13 +14,14 @@ import (
 	"github.com/gtrias/vesta/internal/control"
 	"github.com/gtrias/vesta/internal/cookbook"
 	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/gtrias/vesta/internal/sockettest"
 )
 
 // fakeControl serves the routes the CLI calls on a unix socket under t.TempDir, and points
 // ctlSocket at it for the duration of the test.
 func fakeControl(t *testing.T, routes map[string]http.HandlerFunc) {
 	t.Helper()
-	sock := filepath.Join(t.TempDir(), "control.sock")
+	sock := filepath.Join(sockettest.Dir(t), "control.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +103,38 @@ func TestPsWarnsAboutLostGPUs(t *testing.T) {
 		"--user start idol-demo.service)"} { // the line wraps at 119 columns
 		if !strings.Contains(s, want) {
 			t.Fatalf("ps output missing %q:\n%s", want, s)
+		}
+	}
+}
+
+// ps says why no card can be used under the Deployments, and a start that waited for the card past card_wait says so
+// under its row like a failure does.
+func TestPsSaysWhenNoCardIsUsableAndWhenAStartIsStalled(t *testing.T) {
+	why := "the driver and its libraries are two versions (kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"
+	stalled := "waiting for the card for 4m with no other Deployment, claim or hold ahead of it; something outside vesta may hold the card"
+	fakeControl(t, map[string]http.HandlerFunc{
+		"GET /ps": func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(control.PsReply{
+				Deployments: []deploy.Status{{Name: "qwen4-uncensored", State: "starting", Detail: stalled}},
+				GPULost:     []string{}, GPUUnusable: why,
+			})
+		},
+	})
+	var out bytes.Buffer
+	if err := runPs(nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	joined := strings.Join(strings.Fields(s), " ") // the lines wrap at 119 columns
+	for _, want := range []string{"detail: waiting for the card for 4m with no other Deployment, claim or hold ahead of it", "gpu-unusable: this Host: the driver and its libraries are two versions",
+		"(kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("ps output missing %q:\n%s", want, s)
+		}
+	}
+	for _, line := range strings.Split(s, "\n") {
+		if len([]rune(line)) > 119 {
+			t.Fatalf("line of %d columns: %q", len([]rune(line)), line)
 		}
 	}
 }

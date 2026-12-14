@@ -26,17 +26,19 @@ func metricsRoutes(mux *http.ServeMux, d Deps) {
 // no recipes or no request recorded. Deployment is nil when no Deployment is routable. Sample is nil when the
 // sample stream has no data in the last two minutes. Plans is GET /plans?fleet=1's. CatalogError is null unless serve refused a Cookbook or Registry commit.
 type MetricsReply struct {
-	Host       string                     `json:"host"`
-	Now        time.Time                  `json:"now"`
-	Deployment *deploy.Status             `json:"deployment"`
-	Sample     *telemetry.Sample          `json:"sample"`
-	Claims     []string                   `json:"claims"`
-	Held       bool                       `json:"held"`
-	GPULost    []string                   `json:"gpu_lost"`
-	Aliases    []string                   `json:"aliases"`
-	Speeds     map[string]telemetry.Speed `json:"speeds"`
-	Plans      []quota.PlanState          `json:"plans"`
-	Window     string                     `json:"window"`
+	Host       string            `json:"host"`
+	Now        time.Time         `json:"now"`
+	Deployment *deploy.Status    `json:"deployment"`
+	Sample     *telemetry.Sample `json:"sample"`
+	Claims     []string          `json:"claims"`
+	Held       bool              `json:"held"`
+	GPULost    []string          `json:"gpu_lost"`
+	// GPUUnusable is why no card can be used (NVML does not start); "" when they can.
+	GPUUnusable string                     `json:"gpu_unusable"`
+	Aliases     []string                   `json:"aliases"`
+	Speeds      map[string]telemetry.Speed `json:"speeds"`
+	Plans       []quota.PlanState          `json:"plans"`
+	Window      string                     `json:"window"`
 	// CatalogError is the Cookbook or Registry commit serve refused, and what it uses instead; null when none.
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
 }
@@ -65,14 +67,15 @@ func metricsRoute(d Deps) http.HandlerFunc {
 // metrics assembles the reply for the Host.
 func metrics(ctx context.Context, d Deps, window string, since time.Time) (MetricsReply, error) {
 	reply := MetricsReply{
-		Host:    d.Host.Name,
-		Now:     time.Now(),
-		Claims:  d.Manager.Claims(),
-		Held:    d.Manager.Held(),
-		GPULost: gpuLost(d),
-		Aliases: []string{},
-		Speeds:  map[string]telemetry.Speed{},
-		Window:  window,
+		Host:        d.Host.Name,
+		Now:         time.Now(),
+		Claims:      d.Manager.Claims(),
+		Held:        d.Manager.Held(),
+		GPULost:     gpuLost(d),
+		GPUUnusable: gpuUnusable(d),
+		Aliases:     []string{},
+		Speeds:      map[string]telemetry.Speed{},
+		Window:      window,
 
 		CatalogError: d.Catalog.Refusal(),
 	}

@@ -12,8 +12,12 @@ import (
 
 // hello tells another Host who this is and whether it serves control routes. An older vesta answers 404.
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, peerapi.HelloReply{Host: s.deps.Host.Name, Version: s.deps.Version, Control: s.deps.Control != nil,
-		Cards: s.deps.Host.Cards})
+	reply := peerapi.HelloReply{Host: s.deps.Host.Name, Version: s.deps.Version, Control: s.deps.Control != nil,
+		Cards: s.deps.Host.Cards}
+	if s.deps.CardState != nil {
+		reply.GPULost, reply.GPUUnusable = s.deps.CardState()
+	}
+	httpjson.Write(w, http.StatusOK, reply)
 }
 
 // control runs one of the peer-callable control routes for a peer: another Host forwarding its UI's or CLI's call (Host switcher

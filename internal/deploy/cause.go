@@ -11,16 +11,17 @@ import (
 type Cause string
 
 const (
-	CauseCLI        Cause = "cli"                  // vesta up/down/free, or a client of the control API
-	CauseStart      Cause = "start"                // the executor refused to start the engine
-	CauseOOM        Cause = "oom"                  // the engine ran out of GPU memory
-	CauseGPULost    Cause = telemetry.CauseGPULost // the engine died with its card
-	CauseTimeout    Cause = "timeout"              // the engine did not report a loaded model in time
-	CauseStop       Cause = "stop"                 // the executor refused to stop the engine
-	CauseSwitch     Cause = "switch"               // another model took the card
-	CauseBerth      Cause = "berth"                // the executor took the card back for a reason of its own
-	CauseClaimEnded Cause = "claim-ended"          // the resume after the last claim ended
-	CauseOrphan     Cause = "orphan"               // an engine no Deployment owned, stopped at start
+	CauseCLI         Cause = "cli"                      // vesta up/down/free, or a client of the control API
+	CauseStart       Cause = "start"                    // the executor refused to start the engine
+	CauseOOM         Cause = "oom"                      // the engine ran out of GPU memory
+	CauseGPULost     Cause = telemetry.CauseGPULost     // the engine died with its card
+	CauseGPUUnusable Cause = telemetry.CauseGPUUnusable // no card can be used: NVML does not start
+	CauseTimeout     Cause = "timeout"                  // the engine did not report a loaded model in time
+	CauseStop        Cause = "stop"                     // the executor refused to stop the engine
+	CauseSwitch      Cause = "switch"                   // another model took the card
+	CauseBerth       Cause = "berth"                    // the executor took the card back for a reason of its own
+	CauseClaimEnded  Cause = "claim-ended"              // the resume after the last claim ended
+	CauseOrphan      Cause = "orphan"                   // an engine no Deployment owned, stopped at start
 )
 
 // The causes that carry a value after a colon.
@@ -67,6 +68,8 @@ func causeStep(s Status) step {
 		return step{kind: HintOOM, text: "something else holds the card's memory: stop it, then " + vesta("up", "--force", s.Name)}
 	case s.Cause == CauseGPULost:
 		return step{kind: HintGPULost, text: "the Host needs a reboot"}
+	case s.Cause == CauseGPUUnusable:
+		return step{kind: HintGPUUnusable, text: "reboot the Host, or reload the nvidia module"}
 	case s.Cause == CauseTimeout:
 		return step{kind: HintTimeout, text: "the engine did not report a loaded model in time: read the engine log, and raise timings.ready_timeout in host.json if it only needs longer"}
 	case s.Cause == CauseStop:

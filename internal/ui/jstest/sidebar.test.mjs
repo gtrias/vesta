@@ -63,6 +63,7 @@ test("causeText puts a failure's cause token in words", () => {
   assert.equal(causeText("oom"), "Ran out of GPU memory");
   assert.equal(causeText("timeout"), "Not ready in time");
   assert.equal(causeText("gpu-lost"), "A GPU fell off the bus");
+  assert.equal(causeText("gpu-unusable"), "The GPU driver does not work");
   assert.equal(causeText("stop"), "The engine would not stop");
   assert.equal(causeText("switch"), "Another model took the card");
   assert.equal(causeText("claim:steam-game"), "A claim (steam-game) took the cards");

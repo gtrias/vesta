@@ -36,6 +36,7 @@
 <link rel="modulepreload" href="editor.js">
 <link rel="modulepreload" href="plans.js">
 <link rel="modulepreload" href="liveness.js">
+<link rel="modulepreload" href="replay.js">
 <script src="vendor/uPlot.iife.min.js"></script>
 </head>
 <body>
@@ -293,6 +294,17 @@
   </main>
 </div>
 
+<dialog id="replay" class="replay" aria-labelledby="replay-h">
+  <div class="replay-head">
+    <h2 id="replay-h" class="psec"></h2>
+    <button type="button" class="btn sm quiet" id="replay-close">Close</button>
+  </div>
+  <p class="replay-from" id="replay-from"></p>
+  <div class="replay-out" id="replay-out" data-phase="waiting" aria-live="off"></div>
+  <p class="replay-status" id="replay-status" role="status"></p>
+  <p class="replay-note" id="replay-note"></p>
+  <div class="replay-acts"><button type="button" class="btn" id="replay-again">Restart</button></div>
+</dialog>
 <div id="toast" class="toast" role="region" aria-label="Notification"></div>
 <div id="toast-status" class="sr" role="status"></div>
 <div id="toast-alert" class="sr" role="alert"></div>

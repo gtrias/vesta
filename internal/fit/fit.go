@@ -24,7 +24,9 @@ type Answer struct {
 	RAM    uint64 `json:"ram"`
 	Disk   uint64 `json:"disk"`
 	Source string `json:"source"`
-	Detail string `json:"detail"`
+	// Registry is the name of the Registry whose proven recipe answered; set only when Source is "registry".
+	Registry string `json:"registry,omitempty"`
+	Detail   string `json:"detail"`
 }
 
 const ( // fitPercent is how much of the room an estimated VRAM use may take and still fit. A peak measured on this Host
@@ -100,7 +102,7 @@ func answer(h config.Host, cat *cookbook.Catalog, st *telemetry.Store, v Verdict
 		diskGiB := needGiB(pl, "disk_gb")
 		base.Fits = "yes"
 		base.RAM = uint64(ramGiB * units.GiB)
-		base.Source = "registry"
+		base.Source, base.Registry = "registry", proof.Source
 		base.Detail = fmt.Sprintf("proven on this card by %s; launch needs %s RAM, %s disk",
 			proof.ID, units.GiBs(ramGiB), units.GiBs(diskGiB))
 		if why := shortfall(h.Name, pl, v.room, v.here); why != "" {
@@ -135,12 +137,12 @@ func answer(h config.Host, cat *cookbook.Catalog, st *telemetry.Store, v Verdict
 	return base, nil
 }
 
-// provenOnCard returns a Registry recipe, proven, for the same model on the same card as r, whose launch runs the
+// provenOnCard returns a recipe of a Registry (any of them), proven, for the same model on the same card as r, whose launch runs the
 // same engine on the same weights with a ctx at least as long as launch, the launch of r. It also returns that
 // launch. A Registry recipe whose launch is not in the catalog, or does not render, does not count.
 func provenOnCard(cat *cookbook.Catalog, r cookbook.Recipe, launch cookbook.Launch) (cookbook.Recipe, cookbook.Launch, bool) {
 	for _, x := range cat.Recipes {
-		if x.Source != "registry" || !x.Proven() || x.Model != r.Model || x.Card != r.Card {
+		if x.Source == "cookbook" || !x.Proven() || x.Model != r.Model || x.Card != r.Card {
 			continue
 		}
 		pl, err := cat.Launch(x)

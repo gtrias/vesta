@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +135,9 @@ func TestRoomsRanHere(t *testing.T) {
 }
 
 func TestRealMachineReadsThisMachine(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: fit.Real reads RAM from /proc/meminfo (macOS Host, slice 3)")
+	}
 	h := config.Host{Store: t.TempDir() + "/not/yet/made"}
 	r := fit.Real.Room(h)
 	if r.RAM < 256<<20 || r.DiskFree == 0 {

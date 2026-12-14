@@ -27,12 +27,16 @@ type GitHub interface {
 	PR(ctx context.Context, upstream, head, base, title, body string) (string, error)
 }
 
-// Publisher copies a proven Cookbook recipe into a fork of the Registry and opens the pull request (ADR 0001). What
+// Publisher copies a proven Cookbook recipe into a fork of the Registry and opens the pull request (ADR 0001), or, for
+// the owner's own Registry (Direct), into a branch of it. What
 // it sends is what the Registry's CI reads: the recipe's launch as a frozen launch of the Registry's format, the
 // recipe naming it with no settings, its proofs, and the card when the Registry has none; lab.py check must accept them
 // before anything is pushed.
 type Publisher struct {
-	Registry string // the clone's registry/ directory (host.json's registry)
+	Registry string // the clone's registry/ directory (a Registry of host.json)
+	// Direct sends the branch to the clone's own repository instead of a fork of it: the Registry is the owner's own
+	// (host.json's role "own"), one they may push to.
+	Direct   bool
 	Cookbook string
 	GitHub   GitHub
 	Python   string // "python3" when empty
@@ -93,9 +97,11 @@ func (p Publisher) Run(ctx context.Context, r cookbook.Recipe, l cookbook.Launch
 	if err != nil || dryRun {
 		return pub, err
 	}
-	fork, err := p.GitHub.Fork(ctx, upstream)
-	if err != nil {
-		return pub, err
+	fork := upstream
+	if !p.Direct {
+		if fork, err = p.GitHub.Fork(ctx, upstream); err != nil {
+			return pub, err
+		}
 	}
 	title := fmt.Sprintf("%s on %s: %s %dk, proved with Vesta", r.Model, r.Card, l.Engine, l.Ctx/1024)
 	if err := git(ctx, work, "add", "--", "registry"); err != nil {

@@ -8,9 +8,9 @@ Status: accepted (2026-12-14, Genar). Supersedes the Consequences of [0001](0001
 - **One shared catalogue, no fork.** Vesta contributes to Sybil's local-ai-registry (proofs through `vesta publish`)
   instead of forking it. Content its schema cannot hold (native Basalt profiles, Nix launches, LoRA adapters, own
   images, drafts) lives in the owner's Cookbook, never in a second catalogue.
-- **Registry and Cookbook are roles, not repos.** The Registry is any read-only catalogue in the format (Sybil's by
-  default; `host.json` may name others later). The Cookbook is the owner's own repo. Genar's `gtrias/vesta-cookbook`
-  stays private and is one example, not the product's.
+- **Registry and Cookbook are roles, not repos.** A Registry is any read-only catalogue in the format (Sybil's by
+  default; `host.json`'s `registry` may list several, each with a name and an `upstream` or `own` role). The Cookbook is
+  the owner's own repo. Genar's `gtrias/vesta-cookbook` stays private and is one example, not the product's.
 - **Outside users start with their own Cookbook.** `vesta cookbook init` creates a minimal one (and the README's Set up a
   Host stops pointing at Genar's). A template repo is rejected: it goes stale against the code.
 - **Own proofs are published only on request.** `vesta publish` is explicit; nothing is sent by default. Sybil's

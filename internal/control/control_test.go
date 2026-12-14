@@ -19,6 +19,7 @@ import (
 	"github.com/gtrias/vesta/internal/cookbook"
 	"github.com/gtrias/vesta/internal/deploy"
 	"github.com/gtrias/vesta/internal/executor"
+	"github.com/gtrias/vesta/internal/sockettest"
 	"github.com/gtrias/vesta/internal/telemetry"
 )
 
@@ -78,7 +79,7 @@ func TestPsWarningsAreOptInAndAlwaysArrays(t *testing.T) {
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &reply) != nil {
 		t.Fatalf("GET /ps?warnings=1 = %d %q", rec.Code, rec.Body.String())
 	}
-	if body := rec.Body.String(); !strings.Contains(body, `"deployments":[]`) || !strings.Contains(body, `"gpu_lost":[]`) ||
+	if body := rec.Body.String(); !strings.Contains(body, `"deployments":[]`) || !strings.Contains(body, `"gpu_lost":[]`) || !strings.Contains(body, `"gpu_unusable":""`) ||
 		!strings.Contains(body, `"catalog_error":null`) {
 		t.Fatalf("GET /ps?warnings=1 = %q, want empty arrays and a null catalog_error", body)
 	}
@@ -132,7 +133,7 @@ func TestFreeAndReleaseTellWhatChanged(t *testing.T) {
 }
 
 func TestServeOverUnixSocket(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "control.sock")
+	sock := filepath.Join(sockettest.Dir(t), "control.sock")
 	deps := newDeps(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
@@ -174,7 +175,7 @@ func waitForSocket(t *testing.T, sock string) {
 }
 
 func TestServeReplacesStaleSocketAndIsOwnerOnly(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "control.sock")
+	sock := filepath.Join(sockettest.Dir(t), "control.sock")
 	if err := os.WriteFile(sock, []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +210,7 @@ func TestServeReplacesStaleSocketAndIsOwnerOnly(t *testing.T) {
 // TestServeSocketIsOwnerOnlyInPreexistingDir: a state dir that already exists as 0755 becomes 0700,
 // the socket is 0600 from the moment it is bound, and Serve restores the process umask.
 func TestServeSocketIsOwnerOnlyInPreexistingDir(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "state")
+	dir := filepath.Join(sockettest.Dir(t), "state")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
