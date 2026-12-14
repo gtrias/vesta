@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# A fake tailscale CLI for scripts/mactrial_test.go.
+T=$MT_FAKE/ts
+mkdir -p "$T"
+echo "tailscale $*" >>"$T/calls"
+case ${1:-} in
+status) if [ -f "$T/loggedin" ]; then echo '{"BackendState": "Running"}'; else echo '{"BackendState": "NeedsLogin"}'; fi ;;
+up)
+	for a in "$@"; do
+		case $a in
+		--auth-key=file:*)
+			f=${a#--auth-key=file:}
+			cp "$f" "$T/key-seen-by-up"
+			echo "$a" >"$T/up-arg"
+			;;
+		esac
+	done
+	touch "$T/loggedin"
+	;;
+ip) echo 100.64.1.2 ;;
+logout) rm -f "$T/loggedin" ;;
+down) ;;
+esac

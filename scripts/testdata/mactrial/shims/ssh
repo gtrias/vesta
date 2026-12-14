@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# A fake ssh to the home Host for scripts/mactrial_test.go. The home Host lets the trial key in while
+# $MT_FAKE/home/authorized exists; the command that rewrites authorized_keys removes it.
+H=$MT_FAKE/home
+mkdir -p "$H"
+echo "ssh $*" >>"$H/ssh.calls"
+while [ "${1:-}" = -F ]; do shift 2; done
+target=$1
+shift
+if [ ! -f "$H/authorized" ]; then
+	echo "$target: Permission denied (publickey)." >&2
+	exit 255
+fi
+case "$*" in
+true) ;;
+*grep\ -vF*) rm -f "$H/authorized" ;;
+*curl*) printf 200 ;;
+*vesta\ host\ rm*) echo "$*" >"$H/host-rm" ;;
+esac

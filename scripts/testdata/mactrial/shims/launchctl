@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# A fake launchctl for scripts/mactrial_test.go: bootstrap runs the plist's ProgramArguments (and its XDG_ environment),
+# print says whether the job runs, kickstart -k restarts it, bootout unloads it. State is in $MT_FAKE/launchd.
+D=$MT_FAKE/launchd
+mkdir -p "$D"
+label_of() { sed -n 's|.*<string>\(app\.getvesta[^<]*\)</string>.*|\1|p' "$1" | head -n 1; }
+plist_args() { awk '/<key>ProgramArguments<\/key>/ { on = 1 } on && /<string>/ { gsub(/<[^>]*>|\t/, ""); print } /<\/array>/ { if (on) exit }' "$1"; }
+plist_env() { awk '/<key>XDG_[A-Z_]*<\/key>/ { gsub(/<[^>]*>|\t/, ""); k = $0; getline; gsub(/<[^>]*>|\t/, ""); print k "=" $0 }' "$1"; }
+start() { # LABEL
+	local label=$1 p=$D/$1.plist
+	if [ "$label" = app.getvesta.vesta ]; then
+		local prog
+		prog=$(plist_args "$p" | head -n 1)
+		( while IFS= read -r kv; do export "${kv?}"; done < <(plist_env "$p"); exec "$prog" serve >>"$XDG_STATE_HOME/vesta/serve.log" 2>&1 ) </dev/null &
+		echo $! >"$D/$label.pid"
+		# The serve of a job is the one the fake vesta tracks.
+	else
+		( exec -a "$MT_ROOT/dummy-sleep" sleep 3600 ) >/dev/null 2>&1 </dev/null &
+		echo $! >"$D/$label.pid"
+	fi
+}
+stop() { # LABEL
+	local pf=$D/$1.pid
+	if [ -f "$pf" ]; then
+		kill "$(cat "$pf")" 2>/dev/null || true
+		local i=0
+		while kill -0 "$(cat "$pf")" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+		rm -f "$pf"
+	fi
+}
+running() { [ -f "$D/$1.pid" ] && kill -0 "$(cat "$D/$1.pid")" 2>/dev/null; }
+sub=${1:-}
+shift || true
+case $sub in
+bootstrap)
+	label=$(label_of "$2")
+	[ ! -f "$D/$label.plist" ] || { echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }
+	cp "$2" "$D/$label.plist"
+	start "$label"
+	;;
+print)
+	label=${1##*/}
+	[ -f "$D/$label.plist" ] || { echo "Could not find service \"$label\" in domain" >&2; exit 113; }
+	echo "gui/501/$label = {"
+	if running "$label"; then echo "	state = running"; echo "	pid = $(cat "$D/$label.pid")"; else echo "	state = not running"; fi
+	echo "}"
+	;;
+kickstart)
+	label=${2##*/}
+	[ -f "$D/$label.plist" ] || exit 113
+	stop "$label"
+	start "$label"
+	;;
+bootout)
+	label=${1##*/}
+	[ -f "$D/$label.plist" ] || exit 113
+	stop "$label"
+	rm -f "$D/$label.plist"
+	;;
+*) exit 64 ;;
+esac

@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+cat "$MT_RAW/system_profiler_hardware.txt"

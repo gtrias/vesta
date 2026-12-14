@@ -123,6 +123,12 @@ rm ~/Library/LaunchAgents/app.getvesta.vesta.plist
 After an update, `launchctl kickstart -k gui/$(id -u)/app.getvesta.vesta` restarts it. [Yield](#start-and-stop) takes
 launchd labels on a Mac.
 
+To try a Mac that is not yours, `scripts/mactrial.sh` makes everything in one folder (`~/vesta-trial`), runs the
+verification steps one at a time (the Metal readings against `ioreg` and llama.cpp's own log, Fit, the engine's
+lifetime, launchd, optionally the Fleet) and takes it all away again: the LaunchAgents, the ssh key and the Tailscale
+key made for the trial, the peer keys. It prints an uninstall checklist first and refuses to start without it
+(`scripts/mactrial.sh checklist`); nothing it does needs `sudo`.
+
 ### Moving existing services in
 
 One at a time: a service (`basalt.service`, `llama-server-docker`, HyperQwen, llama-swap…) is turned off only once its
