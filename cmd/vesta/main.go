@@ -139,6 +139,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 		printUsage(stderr)
 		return errUsage
 	}
+	if isVersionFlag(args[0]) {
+		return runVersion(args[1:], stdout)
+	}
 	if isHelp(args[0]) {
 		if len(args) > 1 && args[0] == "help" {
 			return printHelp(stdout, args[1], args[2:])
@@ -386,7 +389,7 @@ func printUsage(w io.Writer) {
 	sort.Strings(names)
 	fmt.Fprintln(w, "usage: vesta [--json] [--host NAME] <command> [args]")
 	fmt.Fprintln(w, wrap(fmt.Sprintf("--json can stand anywhere; --host NAME runs the command on that Fleet Host (%s); "+
-		"-h, --help or help [command] print usage and the command's flags on stdout", strings.Join(hostCommandNames(), ", ")), "  ", "  ", helpWidth))
+		"-h, --help or help [command] print usage and the command's flags on stdout; --version or -v is vesta version", strings.Join(hostCommandNames(), ", ")), "  ", "  ", helpWidth))
 	for _, name := range names {
 		for _, l := range commands[name].usageLines() {
 			fmt.Fprintln(w, wrap(l, "  ", "      ", helpWidth))
