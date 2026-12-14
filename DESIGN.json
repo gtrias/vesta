@@ -266,7 +266,35 @@
         "name": "wide",
         "value": "1440px"
       }
-    ]
+    ],
+    "logo": {
+      "name": "Chip hearth (direction B)",
+      "source": "brand/",
+      "files": {
+        "mark": "brand/vesta-mark.svg",
+        "smallMark": "brand/vesta-mark-small.svg",
+        "lockup": "brand/vesta-lockup.svg",
+        "avatar": "brand/vesta-avatar.svg",
+        "avatarPng512": "brand/vesta-avatar-512.png",
+        "favicon": "brand/favicon.svg"
+      },
+      "smallMarkMaxPx": 24,
+      "minMarkPx": 25,
+      "rules": {
+        "smallMark": "At 24 px and below (and in the favicon) use vesta-mark-small.svg, never the full mark scaled down.",
+        "lockupMinHeightPx": 32,
+        "clearSpace": "A quarter of the mark's height on every side (16 px on the 64 px grid).",
+        "uiUse": "The web UI shows only the small mark in Persimmon in the sidebar header, and the favicon."
+      },
+      "colors": {
+        "ink": "#071d46",
+        "ivory": "#f6f0df",
+        "persimmon": "#fd5b08",
+        "persimmonOnDark": "#ff7a2e",
+        "avatar": "ink on persimmon",
+        "faviconDark": "#ff7a2e"
+      }
+    }
   },
   "components": [
     {
@@ -369,6 +397,11 @@
         "name": "The Flat Panel Rule",
         "body": "Surfaces are flat at rest. If something casts a visible shadow onto the page, it is floating, and nothing in an instrument panel floats except a tooltip.",
         "section": "elevation"
+      },
+      {
+        "name": "The Small Mark Rule",
+        "body": "At 24 px and below the logo is vesta-mark-small.svg, never the full mark scaled down; the web UI shows it only in the sidebar header and the favicon.",
+        "section": "logo"
       }
     ],
     "dos": [

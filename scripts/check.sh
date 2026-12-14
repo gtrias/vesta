@@ -35,8 +35,18 @@ no_conflict_markers() {
 	[ -z "$hits" ] || { printf 'conflict markers:\n%s\n' "$hits"; return 1; }
 }
 
+# The logo's copies match brand/, their source (DESIGN.md, section 7).
+brand_copies() {
+	local f bad=0
+	for f in brand/*.svg; do cmp -s "$f" "site/assets/brand/$(basename "$f")" || { echo "site/assets/brand/$(basename "$f") differs from $f"; bad=1; }; done
+	cmp -s brand/favicon.svg docs-site/public/favicon.svg || { echo "docs-site/public/favicon.svg differs from brand/favicon.svg"; bad=1; }
+	cmp -s brand/favicon.svg internal/ui/assets/favicon.svg || { echo "internal/ui/assets/favicon.svg differs from brand/favicon.svg"; bad=1; }
+	return $bad
+}
+
 step no_large_files
 step no_conflict_markers
+step brand_copies
 step gofmt_clean
 step go vet ./...
 step staticcheck ./...
