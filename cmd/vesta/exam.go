@@ -76,7 +76,7 @@ func examBuildFlags() (*flag.FlagSet, *examBuildOptions) {
 	fs.StringVar(&o.since, "since", "90d", "leave out merges older than this `AGE`: a number of days like 90d, or a Go duration")
 	fs.IntVar(&o.n, "n", 20, "make at most this many `EXERCISES`")
 	fs.StringVar(&o.build, "build", "", "the build `COMMAND` that must pass at each parent (default: go build ./... for a Go module, else none)")
-	fs.StringVar(&o.test, "test", "", "the check `COMMAND` run with the merge's tests applied (default: go test of their packages for a Go module, else judge-graded)")
+	fs.StringVar(&o.test, "test", "", "the check `COMMAND` run with the merge's tests applied; {files} stands for those test files (default: go test of their packages for a Go module, else judge-graded)")
 	fs.IntVar(&o.timeout, "timeout", 600, "each build or check may take this many `SECONDS`")
 	fs.BoolVar(&o.replace, "replace", false, "replace a frozen Exam that holds other Exercises, as its next version")
 	return fs, o

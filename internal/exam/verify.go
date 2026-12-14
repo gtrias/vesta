@@ -41,7 +41,7 @@ func (t *Tree) Checkout(ctx context.Context, commit string) error {
 	if _, err := runGit(ctx, t.Dir, "checkout", "-q", "--force", commit); err != nil {
 		return err
 	}
-	_, err := runGit(ctx, t.Dir, "clean", "-fdxq")
+	_, err := runGit(ctx, t.Dir, "clean", "-fdq")
 	return err
 }
 
@@ -144,14 +144,12 @@ func (t *Tree) Verify(ctx context.Context, c Candidate, cmds Commands) (Outcome,
 			}
 			return Outcome{Drop: "does not build at the parent"}, nil
 		}
-		if err := t.Checkout(ctx, c.Parent); err != nil {
-			return Outcome{}, err
-		}
 	}
 	test := cmds.Test
 	if test == "" {
 		test = detectTest(t.Dir, c.TestFiles)
 	}
+	test = expandFiles(test, c.TestFiles)
 	if c.TestPatch == "" || test == "" {
 		return Outcome{Exercise: x, Note: "no test to run"}, nil
 	}
@@ -166,6 +164,14 @@ func (t *Tree) Verify(ctx context.Context, c Candidate, cmds Commands) (Outcome,
 	if err := t.Checkout(ctx, c.Merge); err != nil {
 		return Outcome{}, err
 	}
+	if build != "" { // the checkout cleaned what the build set up
+		if err := t.Run(ctx, build); err != nil {
+			if ctx.Err() != nil {
+				return Outcome{}, ctx.Err()
+			}
+			return Outcome{Exercise: x, Note: "does not build at the merge"}, nil
+		}
+	}
 	if err := t.Run(ctx, test); err != nil {
 		if ctx.Err() != nil {
 			return Outcome{}, ctx.Err()
@@ -175,4 +181,13 @@ func (t *Tree) Verify(ctx context.Context, c Candidate, cmds Commands) (Outcome,
 	x.Graded = GradedTests
 	x.Check = &Check{Command: test, Files: c.TestFiles, TestPatch: c.TestPatch}
 	return Outcome{Exercise: x}, nil
+}
+
+// expandFiles replaces {files} in a test command with the shell-quoted test files of the merge.
+func expandFiles(cmd string, files []string) string {
+	q := make([]string, len(files))
+	for i, f := range files {
+		q[i] = "'" + strings.ReplaceAll(f, "'", `'\''`) + "'"
+	}
+	return strings.ReplaceAll(cmd, "{files}", strings.Join(q, " "))
 }

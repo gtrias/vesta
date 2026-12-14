@@ -219,3 +219,23 @@ func TestSaveFreezesByHash(t *testing.T) {
 		t.Errorf("edited Exercise loads: %v", err)
 	}
 }
+
+func TestExpandFilesQuotesTheTestFiles(t *testing.T) {
+	got := expandFiles("run {files}", []string{"a b_test.go", "it's.test.ts"})
+	if want := `run 'a b_test.go' 'it'\''s.test.ts'`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+// A build that sets up what the check needs (node_modules) is rerun at the merge, whose checkout cleans it.
+func TestVerifyRerunsTheBuildAtTheMerge(t *testing.T) {
+	dir := fixtureRepo(t)
+	res, err := Build(context.Background(), Options{Repos: []Repo{{Name: "fx", Path: dir}}, N: 1,
+		Commands: map[string]Commands{"fx": {Build: "touch setup.done", Test: "test -f setup.done && grep -q fixed src.txt"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Exercises) != 1 || res.Exercises[0].Graded != GradedTests {
+		t.Errorf("%+v %v", res.Exercises, res.Unverified)
+	}
+}
