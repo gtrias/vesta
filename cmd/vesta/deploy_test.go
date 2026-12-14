@@ -14,13 +14,14 @@ import (
 	"github.com/gtrias/vesta/internal/control"
 	"github.com/gtrias/vesta/internal/cookbook"
 	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/gtrias/vesta/internal/sockettest"
 )
 
 // fakeControl serves the routes the CLI calls on a unix socket under t.TempDir, and points
 // ctlSocket at it for the duration of the test.
 func fakeControl(t *testing.T, routes map[string]http.HandlerFunc) {
 	t.Helper()
-	sock := filepath.Join(t.TempDir(), "control.sock")
+	sock := filepath.Join(sockettest.Dir(t), "control.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -114,6 +115,9 @@ func TestInstallKeepsExistingConfig(t *testing.T) {
 }
 
 func TestServiceConfigPathIgnoresBerthConfigEnv(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: ServiceConfigPath is under ~/Library/Application Support, not XDG_CONFIG_HOME (macOS Host, slice 2)")
+	}
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("BERTH_CONFIG", "/etc/berth.toml")
@@ -278,6 +282,9 @@ func TestInstallServiceAcceptsServiceConfigPath(t *testing.T) {
 
 // A fresh Host has no ~/.config/systemd/user, which `berth service install` needs to write its unit into.
 func TestInstallServiceCreatesSystemdUserDir(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: berth runs as a launchd agent there, there is no systemd user dir")
+	}
 	url, sum, _ := fakeRelease(t)
 	cfgHome := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfgHome)
