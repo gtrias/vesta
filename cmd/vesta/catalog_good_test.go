@@ -190,8 +190,16 @@ func TestServeStartsOnABadCookbookAndHeals(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if _, err := os.Stat(good.file); err != nil {
-		t.Fatalf("the healed Catalog was not recorded as the last good one: %v", err)
+	// The swap clears catalog_error before it writes the file, so the file can be a moment behind the metrics.
+	for {
+		_, err := os.Stat(good.file)
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the healed Catalog was not recorded as the last good one: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	if err := awaitStop(t, cancel, done); err != nil {
 		t.Fatalf("serve: %v", err)
