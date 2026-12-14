@@ -50,11 +50,12 @@ code in `*_test.go`, and so does code only a test calls. These contracts are not
 
 ## Git workflow
 
-- No pull requests for your own work: work on a branch in a worktree under `.worktrees/`, merge it into `main`
-  locally. Push only when asked.
-- Gate before merging: `scripts/check.sh` (about 30 s; the script lists its steps and stops at the first red one). Plain
-  `go vet ./... && go test ./...` skips its guards, staticcheck, the `uidev` build, the race runs and the node suites.
-- Browser gate: `scripts/uicheck.sh [ADDR]` (about 40 s), green before merging any change under `internal/ui/assets` or
+- Work on a branch in a worktree under `.worktrees/` and open a pull request: `main` is protected, and its `check` and
+  `ui` jobs must pass. Push only when asked.
+- Gate before opening the pull request: `scripts/check.sh` (about 30 s; the script lists its steps and stops at the first
+  red one). Plain `go vet ./... && go test ./...` skips its guards, staticcheck, the `uidev` build, the race runs and the
+  node suites.
+- Browser gate: `scripts/uicheck.sh [ADDR]` (about 40 s), green before opening a pull request with any change under `internal/ui/assets` or
   `internal/ui/devserver`; update `internal/ui/devserver/check.mjs` in the same commit when a change moves text or
   selectors it looks for. `scripts/check.sh` does not run it.
 
@@ -89,74 +90,7 @@ models on the cards, and never edit `~/.config` Harness files, unless the issue 
 Only when Genar asks. `scripts/deploy.sh [--dry-run] [--rollback] [HOST...]` deploys (README, "Update a Host"); agents
 may run `--dry-run`, never the real thing. It refuses a dirty tree, except for `--rollback`.
 
-## kata lanes
+## Issues
 
-The Board's Lanes are labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `waiting`.
-Take work from `ready-for-agent`; close with `--commit` and `--test`.
-
-Every issue ends with a `## Review: <type>` section saying how its result is checked, written when the issue is
-created (an issue you create needs one too):
-
-- `auto`: gates are enough; the agent closes it.
-- `code`: Genar reads the diff and the design.
-- `live`: checked on a real Host; the section lists the steps and what should come out.
-- `decision`: Genar's call; not agent work.
-
-Anything but `auto`: do what the section lists that you can (never touch live services, see above), then leave
-the issue open in `ready-for-human` with one comment answering the section item by item. Never pick a lighter type.
-
-<!-- BEGIN KATA (managed by `kata init --with-agents`) -->
-Use kata for requested changes, not questions, explanations, or reviews that
-change nothing.
-
-Before a change, search for an issue:
-
-    kata search "<one or two distinctive words>" --agent
-
-Search matches every word. Reuse an open issue, or create one:
-
-    kata create "<title>" --body "<what and why>" --idempotency-key <key> --agent
-
-Labels p0 through p4 and labels starting with priority: are rejected; use --priority.
-
-If create reports a look-alike, reuse it unless the work differs (--force-new).
-Link related work with --related <ref>, or its parent with --parent <ref>.
-
-Claim before you work:
-
-    kata claim <ref> --if-unowned --ttl 2h --agent
-
-Renew before expiry by claiming again with --ttl, without --if-unowned.
-When asked only to record something, create the issue and stop.
-
-Comment only with findings a later reader needs. Pass the text through a
-quoted heredoc so the shell leaves backticks and $ alone; replies such as
---reply c:<id> take --body-stdin too:
-
-    kata comment <ref> --body-stdin --agent <<-'EOF'
-	<finding>
-	EOF
-
-Correct your own comment with kata comment edit <ref> <comment-uid>. Keep
-live status in work.attention_msg and an open PR's URL in work.pr_url:
-
-    kata meta set <ref> work.attention_msg "<what remains>"
-    kata meta set <ref> work.pr_url <url>
-
-A PR that is open and not merged is unfinished. If you stop before the work is
-done, leave the issue open, update work.attention and work.attention_msg, and
-run kata label add <ref> needs-review.
-
-Close a done issue that has a PR with --pr <url>; otherwise --commit <sha> or
---test "<command>" is valid evidence.
-
-Close verified work with a message of 40+ characters and evidence.
-For work without a PR:
-
-    kata close <ref> --done --message "<what changed and how you verified it>" --test "<command>" --agent
-
-Never run kata delete or kata purge unless the user asks for that exact action.
-
-For subagents, inboxes, attention signals, scheduling, and relationship rules,
-run kata quickstart.
-<!-- END KATA -->
+Work is tracked in GitHub issues (bug and feature templates). Reference the issue in the pull request; a change that
+alters behavior says in its description how it was checked.
