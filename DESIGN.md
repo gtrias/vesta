@@ -320,8 +320,9 @@ serves, `docs-site` takes the lockup and favicon from `brand/` and the web UI em
 `scripts/check.sh` fails when a copy differs from `brand/`.
 
 - **Mark** (`vesta-mark.svg`): one colour, `currentColor`. Use it from 25 px up.
-- **Small mark** (`vesta-mark-small.svg`): at 24 px and below, and in the favicon, use this one. Its flame is larger, its
-  pins are 8 px squares on the 64 px grid and the outline is heavier, so it holds at 16 px. Never scale the full mark
+- **Small mark** (`vesta-mark-small.svg`): at 24 px and below, and in the favicon, use this one. A solid chip with a larger
+  flame cut out and only two pins on top and two on the bottom (no side pins, which read as a gear at this size), so it
+  holds at 16 px. Never scale the full mark
   down to 24 px or less.
 - **Lockup** (`vesta-lockup.svg`): the mark and the Vesta wordmark in Zilla Slab 700, outlined to paths (no font load).
   It is the landing and docs header. In the web UI the sidebar uses the small mark in Persimmon beside the lowercase
