@@ -134,11 +134,14 @@ ok      card rtx-4060-laptop-8gb (NVIDIA GeForce RTX 4060 Laptop GPU, 8 GiB) ...
 
 ### 3. Registry recipes run with no Cookbook edits
 
-- **Dialects.** A launch with no entry in `vesta/dialects.json` gets Vesta's built-in default for that engine id when it
-  has one (an embedded `dialects.default.json` for the Registry's launches the dialect package already covers) and
-  `none` otherwise. `vesta cookbook check` reports it as a warning (`reasoning effort is not translated for ...`), not an
-  error; an explicit entry in the Cookbook still wins; an unknown dialect name stays an error. This relaxes today's rule
-  ("a recipe whose launch has no entry fails `vesta cookbook check`"); decision 4.
+- **Dialects.** A launch with no entry in `vesta/dialects.json` gets Vesta's built-in default for its engine family
+  when it has one (an embedded `dialects.default.json`, keyed by the launch's `engine`: `tabbyapi`, `basalt`; a family
+  that serves models with different chat templates, llama.cpp and vLLM, has none) and `passthrough` otherwise: a Dialect
+  that sends the request to the engine as the client sent it. (`none` is not the fallback: it is the classifier's
+  Dialect and refuses chat requests.) `vesta cookbook check` reports a launch that ends up `passthrough`, when the
+  Cookbook's own recipes or an alias use it, as a warning (`reasoning effort is not translated for ...`), not an error;
+  an explicit entry in the Cookbook still wins; an unknown dialect name stays an error. This relaxes today's rule ("a
+  recipe whose launch has no entry fails `vesta cookbook check`"); decision 4.
 - **Aliases.** `vesta alias add NAME RECIPE`, `vesta alias rm NAME`, `vesta alias ls`: they write `vesta/aliases.json`
   atomically (as Drafts write theirs) and, when the Cookbook is a git repo, commit it. NAME defaults to the model's short
   name (`lfm3-1.7b`) when unique. `vesta/default.json` is set when the first alias is added. The Web UI's Install and

@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/vestahq/vesta/internal/usersession"
 )
 
 // fakeRelease serves a shell script as the release binary. Its calls are logged to a file next to it.
@@ -310,6 +312,49 @@ func TestInstallServiceCreatesSystemdUserDir(t *testing.T) {
 	}
 	if !existed {
 		t.Errorf("%s did not exist when `berth service install` ran", unitDir)
+	}
+}
+
+// A failed `berth service install` on a machine with no user session says why systemctl --user cannot work and what to
+// do, instead of Berth's empty "daemon-reload failed:"; with a user session the failure is left as it is.
+func TestInstallServiceFailureNamesTheMissingUserSession(t *testing.T) {
+	url, sum, _ := fakeRelease(t)
+	cfgHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgHome)
+	svc, err := ServiceConfigPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	failing := func(_ context.Context, _ io.Writer, _ string, args ...string) error {
+		if len(args) == 2 && args[0] == "service" {
+			return fmt.Errorf("berth service install: exit status 1")
+		}
+		return nil
+	}
+	for _, c := range []struct {
+		name    string
+		problem usersession.Problem
+		want    []string
+	}{
+		{"no session", usersession.Problem{Reason: "XDG_RUNTIME_DIR is empty", Fix: "log in again"},
+			[]string{"exit status 1", "systemctl --user cannot run here: XDG_RUNTIME_DIR is empty", "fix: log in again", "vesta doctor"}},
+		{"session works", usersession.Problem{}, []string{"exit status 1"}},
+	} {
+		err := Install(context.Background(), InstallOptions{
+			Bin: filepath.Join(t.TempDir(), "berth"), ConfigPath: svc, URL: url, SHA256: sum, Service: true, Out: &bytes.Buffer{},
+			Run: failing, Session: func(context.Context) usersession.Problem { return c.problem },
+		})
+		if err == nil {
+			t.Fatalf("%s: want the failure", c.name)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: error %q lacks %q", c.name, err, w)
+			}
+		}
+		if c.problem == (usersession.Problem{}) && strings.Contains(err.Error(), "systemctl --user cannot run here") {
+			t.Errorf("%s: blamed the session when there is one: %v", c.name, err)
+		}
 	}
 }
 

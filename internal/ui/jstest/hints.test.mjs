@@ -27,8 +27,8 @@ test("an image outside images.allow offers Start anyway with allow_image, not fo
   assert.deepEqual(f.action, { label: "Start anyway", path: "/up", body: { model: "big", allow_image: true } });
 });
 
-test("a contested card and an oom refusal offer Start anyway too", () => {
-  for (const kind of ["card-contested", "oom"]) {
+test("a contested card, a card that cannot be read and an oom refusal offer Start anyway too", () => {
+  for (const kind of ["card-contested", "no-gpu-sample", "oom"]) {
     const f = startFailure(failure("x", { kind, model: "big", reason: "something" }), "big");
     assert.equal(f.action?.label, "Start anyway", kind);
     assert.equal(f.action.body.force, true, kind);

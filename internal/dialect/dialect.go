@@ -209,6 +209,7 @@ var registry = map[string]Dialect{
 	"llamacpp-inkling": llamacppInkling,
 	"llamacpp-qwen4":   llamacppQwen4,
 	"none":             none{},
+	"passthrough":      passthrough{},
 	"tabbyapi":         tabbyapi,
 	"vllm-qwen3":       vllmQwen3,
 }

@@ -46,7 +46,7 @@ type Executor struct {
 	procs map[string]*proc // wrappers this process started, by Deployment name
 }
 
-// BinFix is what to do when the Berth binary cannot be run, for Start's error and vesta host check.
+// BinFix is what to do when the Berth binary cannot be run, for Start's error and vesta doctor.
 const BinFix = "set berth.bin in host.json to the berth binary (`vesta berth install` installs ~/.local/bin/berth)"
 
 // BinPath is the berth binary a Host runs: host.json's berth.bin, else "berth" on PATH.

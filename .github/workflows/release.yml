@@ -1,0 +1,46 @@
+name: release
+
+# A tag v0.1.0 publishes a GitHub Release: scripts/release.sh builds vesta for linux/amd64, linux/arm64 and darwin/arm64
+# with the tag and the commit stamped in (`vesta version`), and checksums.txt; the release's notes are generated. Before
+# it publishes, scripts/installtest.sh installs those very archives with site/install.sh in a clean container.
+# A pull request that touches the release or the installer runs the same build and test, and publishes nothing.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release.sh
+      - scripts/installtest.sh
+      - site/install.sh
+      - cmd/vesta/version.go
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-snapshot' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build the archives
+        run: scripts/release.sh "$TAG" dist
+      - name: Install them in a clean container
+        run: RELEASE_DIR=dist VESTA_TEST_TAG="$TAG" scripts/installtest.sh
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--generate-notes --verify-tag)
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" dist/*.tar.gz dist/checksums.txt --title "$TAG" "${flags[@]}"

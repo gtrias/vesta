@@ -57,6 +57,15 @@ func (e cardContestedError) Error() string {
 }
 func (e cardContestedError) Unwrap() error { return ErrNoRoom }
 
+// noGPUSampleError is a start refused because the card's memory cannot be read, so whether the recipe fits is not
+// known; it wraps ErrNoRoom, like a contested card.
+type noGPUSampleError struct{ key string }
+
+func (e noGPUSampleError) Error() string {
+	return "start " + e.key + ": " + fit.NoGPUSample + "; " + e.hint().NextFor("")
+}
+func (e noGPUSampleError) Unwrap() error { return ErrNoRoom }
+
 // notInstalledError is a start refused because its launch is not installed; it wraps fit.ErrNotInstalled.
 type notInstalledError struct {
 	key, host, name string
