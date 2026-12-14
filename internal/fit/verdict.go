@@ -183,7 +183,7 @@ func (r *realMachine) HasImage(ref string) bool {
 }
 
 // dockerHasImage is false only when docker answers that it has no image ref. No docker, a daemon that does not
-// answer or a slow one tell nothing about the image, and vesta host check is where they are reported.
+// answer or a slow one tell nothing about the image, and vesta doctor is where they are reported.
 func dockerHasImage(ref string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), imageWait)
 	defer cancel()
@@ -206,6 +206,9 @@ type Verdict struct {
 	// Card is "", or why the card cannot host the recipe at its best estimate: the free VRAM after the processes
 	// without a lease hold it is below what the recipe needs. The cause names who holds it, like the CLI's Fit.
 	Card string
+	// CardUnread is true when the Host has no card memory to judge against: no sample of the card within the window
+	// and a card file without memory, or a sample that says 0. Card then is NoGPUSample, and Fit says "unknown".
+	CardUnread bool
 
 	host  string
 	room  Room            // the Host's room as measured
@@ -383,6 +386,9 @@ func of(h config.Host, m Machine, room Room, mem gpumem.Memory, cat *cookbook.Ca
 	if !v.ran {
 		v.Room = shortfall(h.Name, v.needs, room, v.here)
 	}
+	if card, ok := cat.Cards[r.Card]; ok {
+		v.CardUnread = cardUnread(st, h, mem, card)
+	}
 	v.Card = cardBlocked(st, h, cat, v)
 	if v.Room == "" {
 		// On a unified Host the GPU memory the recipe takes and its RAM are one pool, whether it ran here or not.
@@ -404,6 +410,9 @@ func cardBlocked(st *telemetry.Store, h config.Host, cat *cookbook.Catalog, v Ve
 	need, measured := v.estimate()
 	if need == 0 || st == nil {
 		return ""
+	}
+	if v.CardUnread {
+		return NoGPUSample
 	}
 	free, other, _, err := cardVRAM(st, h, v.mem, card)
 	if err != nil {

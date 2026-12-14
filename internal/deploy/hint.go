@@ -12,6 +12,7 @@ import (
 const (
 	HintNoRoom        = "no-room"        // the Host lacks RAM or disk; a forced start tries anyway
 	HintCardContested = "card-contested" // the card's free memory is short; a forced start tries anyway
+	HintNoGPUSample   = "no-gpu-sample"  // the card's memory cannot be read (no GPU, or its driver does not answer); vesta doctor says why, a forced start tries anyway
 	HintOOM           = "oom"            // the engine ran out of GPU memory; a forced start tries anyway
 	HintImage         = "image"          // a Registry recipe's image is not in images.allow; allowing the image starts it
 	HintHeld          = "held"           // vesta free holds the cards; releasing them is the way out
@@ -73,7 +74,7 @@ var heldNext = `run "` + vesta("free", "--release") + `" first`
 
 // forces reports whether a start with force gets past a Hint of kind.
 func forces(kind string) bool {
-	return kind == HintNoRoom || kind == HintCardContested || kind == HintOOM
+	return kind == HintNoRoom || kind == HintCardContested || kind == HintNoGPUSample || kind == HintOOM
 }
 
 // hinter is implemented by the errors of a start that carry a Hint.
@@ -116,6 +117,11 @@ func (e noRoomError) hint() Hint {
 func (e cardContestedError) hint() Hint {
 	return Hint{Kind: HintCardContested, Model: e.key, Reason: e.why,
 		Next: "stop what else holds the card or wait for it, or " + vesta("up", "--force", e.key) + " to try anyway"}
+}
+
+func (e noGPUSampleError) hint() Hint {
+	return Hint{Kind: HintNoGPUSample, Model: e.key, Reason: fit.NoGPUSample,
+		Next: "or " + vesta("up", "--force", e.key) + " to try anyway"}
 }
 
 func (e notInstalledError) hint() Hint {

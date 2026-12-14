@@ -7,7 +7,7 @@ import (
 	"github.com/vestahq/vesta/internal/clients"
 )
 
-// The three check commands (clients check, host check, cookbook check) end the same way: one summary line, and on
+// The three check commands (clients check, doctor, cookbook check) end the same way: one summary line, and on
 // any error a failure that names the command and counts its errors.
 
 // tally counts findings by level.
@@ -38,7 +38,7 @@ func (t tally) failure(command string) error {
 	return fmt.Errorf("%s: %s", command, plural(t.errs, "error"))
 }
 
-// finishCheck ends a check command that found findings (host check's, cookbook check's and clients check's): with
+// finishCheck ends a check command that found findings (doctor's, cookbook check's and clients check's): with
 // --json it prints {ok, findings}, or what report builds from ok (a nil report is that document), otherwise it runs
 // text with the tally of the findings (a nil text prints one line per finding, then the summary). It returns the
 // failure that names the command when any finding is an error. level reads a finding's level.

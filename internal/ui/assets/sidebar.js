@@ -293,7 +293,7 @@ export function renderState(state) {
   const keep = focusedCard($("models"), "alias");
   $("models").innerHTML = lastModels.length
     ? lastModels.map((m) => card(m, nowSec, lastHeld, lastKept[0])).join("")
-    : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta host check</code> on it to see what is missing.</p></div>`;
+    : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta doctor</code> on it to see what is missing.</p></div>`;
   if (keep) refocusCard($("models"), "alias", keep);
   renderUnits(state.units || []);
   renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept);

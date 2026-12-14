@@ -1,6 +1,6 @@
 // Package preflight checks what a Host needs before its first Deployment: the cards host.json names, the Registry and
 // store directories, the berth binary and socket, docker and Nix when the recipes of its cards use them, the paths it
-// adopts, and the Registry's lab vesta prove runs. vesta host check prints the findings and vesta serve logs them at start.
+// adopts, and the Registry's lab vesta prove runs. vesta doctor prints the findings and vesta serve logs them at start.
 package preflight
 
 import (
@@ -27,6 +27,7 @@ import (
 	"github.com/vestahq/vesta/internal/install"
 	"github.com/vestahq/vesta/internal/nvml"
 	"github.com/vestahq/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/usersession"
 	"github.com/vestahq/vesta/internal/weights"
 	"github.com/vestahq/vesta/internal/yield"
 )
@@ -46,7 +47,7 @@ type Finding struct {
 	Fix     string `json:"fix,omitempty"`
 }
 
-// String is the one line vesta host check prints: "level check: message; fix: ...".
+// String is the one line vesta doctor prints: "level check: message; fix: ...".
 func (f Finding) String() string {
 	s := fmt.Sprintf("%-5s %s: %s", f.Level, f.Check, f.Message)
 	if f.Fix != "" {
@@ -73,6 +74,25 @@ type Env struct {
 	Sysctl func(ctx context.Context, key string) (string, error)
 	// ProcVersion is the content of /proc/driver/nvidia/version, "" when the module is not loaded.
 	ProcVersion func() string
+
+	// The parts below belong to Machine, the checks of vesta doctor; a nil one skips its check.
+
+	Getenv     func(string) string
+	Executable func() (string, error) // the path of the running vesta binary
+	// NvidiaGPUs lists the cards nvidia-smi sees; AMDGPUs the PCI ids of AMD cards in sysfs.
+	NvidiaGPUs func(ctx context.Context) ([]GPU, error)
+	AMDGPUs    func() []string
+	// DockerGPU reads what docker can hand to a container; DockerDeep, set only by --deep, proves it by running one.
+	DockerGPU  func(ctx context.Context) (DockerGPU, error)
+	DockerDeep func(ctx context.Context) error
+	// UserSession says why there is no systemd user session ("" Problem when there is one); Linger whether the user
+	// manager outlives the last login.
+	UserSession func(ctx context.Context) usersession.Problem
+	Linger      func(ctx context.Context) (bool, error)
+	// PortFree is nil when addr can be listened on, else the listen error.
+	PortFree func(addr string) error
+	// BerthLog is the end of berthd's journal.
+	BerthLog func(ctx context.Context) string
 }
 
 // Real is the Env of this machine.
@@ -86,6 +106,15 @@ func Real() Env {
 		Writable:     writable,
 		NvidiaSMI:    nvidiaSMI,
 		ProcVersion:  nvml.ReadProcVersion,
+		Getenv:       os.Getenv,
+		Executable:   os.Executable,
+		NvidiaGPUs:   nvidiaGPUs,
+		AMDGPUs:      amdGPUs,
+		DockerGPU:    dockerGPU,
+		UserSession:  usersession.Real().Check,
+		Linger:       usersession.Real().Linger,
+		PortFree:     portFree,
+		BerthLog:     berthLog,
 	}
 	if runtime.GOOS == "darwin" {
 		env.Sysctl = sysctl
@@ -302,31 +331,7 @@ func (n need) level() string {
 // package. One of the Cookbook's own recipes is an error; recipes the Registry brings alone only a warning, as a Host
 // need not serve them.
 func tools(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []Finding {
-	var docker, nix need
-	for _, r := range cat.Recipes {
-		if !slices.Contains(h.Cards, r.Card) {
-			continue
-		}
-		id := r.LaunchID()
-		container, isNix := false, false
-		if p, ok := cat.Profiles[id]; ok {
-			container = p.Kind != "host"
-		} else if l, ok := cat.Launches[id]; ok {
-			container, isNix = l.Kind != "host", l.Nix != nil
-		}
-		for _, c := range []struct {
-			on bool
-			n  *need
-		}{{container, &docker}, {isNix, &nix}} {
-			switch {
-			case !c.on:
-			case h.Foreign(r.Source):
-				c.n.registry++
-			default:
-				c.n.own++
-			}
-		}
-	}
+	docker, nix := needs(h, cat)
 	var out []Finding
 
 	switch n := docker; {
@@ -337,8 +342,12 @@ func tools(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) [
 			out = append(out, Finding{n.level(), "docker", fmt.Sprintf("%d recipes run in a container and docker is not on PATH", n.own+n.registry),
 				"install Docker, or put its directory on the PATH vesta serve runs with"})
 		} else if err := env.DockerInfo(ctx); err != nil {
+			fix := install.DockerFix
+			if strings.Contains(err.Error(), "permission denied") {
+				fix = "this user cannot use docker's socket: sudo usermod -aG docker $USER, then log out and in (or run `newgrp docker`)"
+			}
 			out = append(out, Finding{n.level(), "docker", fmt.Sprintf("%d recipes run in a container and docker is at %s but does not answer: %v",
-				n.own+n.registry, path, err), install.DockerFix})
+				n.own+n.registry, path, err), fix})
 		} else {
 			out = append(out, Finding{Level: OK, Check: "docker", Message: path + " answers"})
 		}

@@ -42,10 +42,11 @@ type Card struct {
 	Match   CardMatch `json:"match"`
 }
 
-// CardMatch is how a program recognises the card. Vesta reads only whether the card shares its memory with the CPU,
-// which changes how vLLM must load weights.
+// CardMatch is how a program recognises the card. Vesta reads whether the card shares its memory with the CPU, which
+// changes how vLLM must load weights, and the short names `vesta doctor` matches against the machine's GPU name.
 type CardMatch struct {
-	UnifiedMemory bool `json:"unifiedMemory"`
+	UnifiedMemory bool     `json:"unifiedMemory"`
+	Names         []string `json:"names,omitempty"`
 }
 
 type Weights struct {

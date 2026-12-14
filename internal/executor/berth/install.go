@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/usersession"
 )
 
 // Release is the Berth version vesta pins. SHA256 is the linux/amd64 binary's digest from SHA256SUMS of that release;
@@ -45,7 +46,10 @@ type InstallOptions struct {
 	SHA256     string // "" = ReleaseSHA256
 	Service    bool   // ConfigPath must be ServiceConfigPath: the unit runs `berth daemon` without --config
 	Run        Runner // nil = run the command
-	Out        io.Writer
+	// Session says why there is no systemd user session, to explain a failed `berth service install`; nil asks this
+	// machine.
+	Session func(ctx context.Context) usersession.Problem
+	Out     io.Writer
 }
 
 // Install downloads the pinned Berth release, verifies it, writes it to o.Bin, writes berth.toml when missing,
@@ -119,7 +123,7 @@ func Install(ctx context.Context, o InstallOptions) error {
 		}
 	}
 	if err := run(ctx, o.Out, bin, "service", "install"); err != nil {
-		return err
+		return explainService(ctx, o, err)
 	}
 	if replaced {
 		if err := run(ctx, o.Out, "systemctl", "--user", "restart", "berthd"); err != nil {
@@ -129,6 +133,21 @@ func Install(ctx context.Context, o InstallOptions) error {
 	}
 	fmt.Fprintf(o.Out, "berth installed at %s; host.json berth.bin must name it\n", bin)
 	return nil
+}
+
+// explainService adds to a failed `berth service install` why systemctl --user cannot work here, when that is the
+// reason: Berth's own message for it is an empty "systemctl --user daemon-reload failed:".
+func explainService(ctx context.Context, o InstallOptions, err error) error {
+	session := o.Session
+	if session == nil {
+		session = usersession.Real().Check
+	}
+	p := session(ctx)
+	if p == (usersession.Problem{}) {
+		return err
+	}
+	return fmt.Errorf("%w\nsystemctl --user cannot run here: %s\nfix: %s\nberth is installed at %s; run vesta berth install again once there is a user session (vesta doctor checks it)",
+		err, p.Reason, p.Fix, o.Bin)
 }
 
 // ServiceConfigPath is the berth.toml the user service reads. The unit runs `berth daemon` with no --config and no

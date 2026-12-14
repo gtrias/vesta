@@ -82,7 +82,7 @@ func printMetrics(out io.Writer, m control.MetricsReply) {
 			fmtAgo(m.Now, s.At), cmp.Or(m.Memory.Label, "VRAM"), fmtBytes(s.VRAMUsed), fmtBytes(s.VRAMTotal), units.Pct(float64(s.VRAMUsed)/float64(s.VRAMTotal)),
 			s.UtilPct, s.PowerW, s.TempC, fmtBytes(s.RAMUsed), fmtBytes(s.RAMTotal))
 	} else {
-		fmt.Fprintln(out, "sample unavailable (no sample in the last 2 minutes)")
+		fmt.Fprintln(out, "sample unavailable (no sample in the last 2 minutes): run vesta doctor")
 	}
 	if len(m.GPULost) > 0 {
 		fmt.Fprintf(out, "gpu-lost: %s (this Host needs a reboot)\n", stringsJoin(m.GPULost))
