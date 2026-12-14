@@ -78,9 +78,10 @@ func OpenKeys(dir string) (*Keys, error) {
 func (k *Keys) file() string { return filepath.Join(k.dir, "clients.json") }
 
 // KeyPath is where client name's token is stored (0600).
-func (k *Keys) KeyPath(name string) string {
-	return filepath.Join(k.dir, "keys", name+".key")
-}
+func (k *Keys) KeyPath(name string) string { return KeyPath(k.dir, name) }
+
+// KeyPath is where client name's token is stored in the registry in dir, whether or not that client exists.
+func KeyPath(dir, name string) string { return filepath.Join(dir, "keys", name+".key") }
 
 // Add creates client name for harness and returns its token. The token is also written to KeyPath(name), except for
 // a "web" client, whose token lives only in the paired browser's cookie. One client per Harness in Harnesses; any

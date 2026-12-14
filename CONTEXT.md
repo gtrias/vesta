@@ -82,7 +82,7 @@ B: the candidate wins, the reference wins or they tie. The last one on a pair co
 _Avoid_: Verdict on its own, rating, score, vote
 
 **Exam**:
-Partly built (the builder of Exercises exists): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
+Partly built (the Probe and the builder of Exercises exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
 commits, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
 family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
 for a local model). Unlike an Audition it judges whole tasks, not single steps. Go package `internal/exam`.
@@ -96,7 +96,7 @@ the merge added or a judge against the merged diff. _Avoid_: case, test item
 One run of one model on one Exercise in a clean checkout. _Avoid_: try, run
 
 **Probe**:
-The one-minute tool-call check that gates an Exam: scripted requests with tools, strict pass or fail. Not a Proof.
+The one-minute tool-call check that gates an Exam: 20 scripted single turns with tools, strict pass or fail on tool-call accuracy (at least 90 %) and silent stops (none: a turn that ends with neither text nor a call); `vesta exam probe`. Not a Proof.
 _Avoid_: smoke test
 
 **Launch**:
