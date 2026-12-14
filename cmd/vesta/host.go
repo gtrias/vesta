@@ -29,15 +29,19 @@ import (
 const hostUsage = `host add SSH-TARGET [--remote-vesta PATH]
 host rm NAME [--remote-vesta PATH]
 host ls
-host check`
+host check [--deep]`
 
 // defaultRemoteVESTA is where vesta.service runs vesta; non-interactive SSH shells do not have ~/.local/bin on PATH.
 const defaultRemoteVESTA = "~/.local/bin/vesta"
 
 func init() {
 	commands["host"] = command{usage: hostUsage, json: true, run: runHost, flags: func(sub string) *flag.FlagSet {
-		if sub == "add" || sub == "rm" {
+		switch sub {
+		case "add", "rm":
 			fs, _ := hostTargetFlags()
+			return fs
+		case "check":
+			fs, _ := doctorFlags()
 			return fs
 		}
 		return nil
@@ -173,10 +177,7 @@ func runHost(args []string, out io.Writer) error {
 		}
 		return hostLs(call, out)
 	case "check":
-		if len(args) != 1 {
-			return usageErr("host", "check")
-		}
-		return hostCheck(out)
+		return doctor("host", "check", args[1:], out)
 	}
 	return fmt.Errorf("unknown host command %q; %w", args[0], usageErr("host", ""))
 }

@@ -51,7 +51,7 @@ async function pickHost(page, name) {
 const browser = await chromium.launch({ executablePath: chromeFile });
 
 // firstRun checks the dev server started with -fixture kind ("empty" or "single") through its pair URL: one Host and no
-// peers say how to add one and refuse #host=fleet in words; the empty one points at vesta host check in the rail and
+// peers say how to add one and refuse #host=fleet in words; the empty one points at vesta doctor in the rail and
 // in Models and shows no detail panel; the single one lists its own models and no peer's.
 async function firstRun(kind, url) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
@@ -70,7 +70,7 @@ async function firstRun(kind, url) {
     `${kind}: a lone Host says how to add another, and shows no switcher (got "${note}")`);
   if (kind === "empty") {
     const rail = (await p.textContent("#models")) ?? "";
-    check(rail.includes("Nothing is configured") && rail.includes("vesta host check"), `${kind}: the rail points at vesta host check`);
+    check(rail.includes("Nothing is configured") && rail.includes("vesta doctor"), `${kind}: the rail points at vesta doctor`);
   } else {
     check((await p.locator("article.model:not(.unit)").count()) === 3, `${kind}: the rail lists the Host's three models`);
   }
@@ -81,7 +81,7 @@ async function firstRun(kind, url) {
   if (kind === "empty") {
     await p.locator("#mlist .empty").waitFor({ timeout: 10000 });
     const list = (await p.textContent("#mlist")) ?? "";
-    check(list.includes("No models") && list.includes("vesta host check"), `${kind}: Models says there are none and points at vesta host check`);
+    check(list.includes("No models") && list.includes("vesta doctor"), `${kind}: Models says there are none and points at vesta doctor`);
     check((await p.locator("#view-models .pdetail").first().isHidden()) && !(await p.textContent("#view-models")).includes("Pick a model"),
       `${kind}: Models shows no detail panel asking to pick a model`);
     check(await p.locator("#mfilter").isHidden(), `${kind}: Models shows no filter over nothing`);

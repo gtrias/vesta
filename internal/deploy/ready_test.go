@@ -299,6 +299,29 @@ func TestEnsureRefusesAContestedCard(t *testing.T) {
 	}
 }
 
+// A start whose card cannot be read says so and points at vesta doctor instead of blaming a contested card; the hint is
+// one a forced start gets past, and the force does start it.
+func TestEnsureRefusesAnUnreadableCardWithTheDoctor(t *testing.T) {
+	ex := newFakeExec()
+	eng := newEngine(t, "x", 0)
+	m, _ := newTestManager(t, ex, eng.URL)
+	m.fit = func(_ config.Host, _ *cookbook.Catalog, _ *telemetry.Store, r cookbook.Recipe) (fit.Verdict, error) {
+		return fit.Verdict{Recipe: r, Card: fit.NoGPUSample, CardUnread: true}, nil
+	}
+
+	_, err := m.Ensure(context.Background(), "coder-3d", "cli")
+	if !errors.Is(err, ErrNoRoom) || !strings.Contains(err.Error(), ": no readable GPU sample: run vesta doctor; or vesta up --force ") ||
+		strings.Contains(err.Error(), "contested") {
+		t.Fatalf("Ensure err = %v; want the doctor sentence, wrapping ErrNoRoom, without 'contested'", err)
+	}
+	if h, ok := HintOf(err); !ok || h.Kind != HintNoGPUSample || !h.Force {
+		t.Errorf("hint = %+v, %v; want no-gpu-sample that a forced start gets past", h, ok)
+	}
+	if st, err := m.Force(context.Background(), "coder-3d", "cli"); err != nil || st.State != Ready {
+		t.Errorf("Force = %+v, %v; want ready", st, err)
+	}
+}
+
 // A start on a Host with a lost card fails at once with gpu-lost, before the running Deployment is stopped or an
 // engine is launched; a card that is back lets starts through again.
 func TestStartFailsFastWhileAGPUIsLost(t *testing.T) {
