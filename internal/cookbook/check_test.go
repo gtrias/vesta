@@ -32,11 +32,11 @@ func TestCheckCases(t *testing.T) {
 		{"valid", "llama.cpp-test@abcdef", goodWeights, "rtx-5090-32gb", good, 0},
 		{"wrong pin", "llama.cpp-test@ffffff", goodWeights, "rtx-5090-32gb", good, 1},
 		{"no pin suffix", "llama.cpp-test", goodWeights, "rtx-5090-32gb", good, 1},
-		{"missing dialect", "llama.cpp-test@abcdef", goodWeights, "rtx-5090-32gb", `{}`, 1},
+		{"no dialect entry is not a problem", "llama.cpp-test@abcdef", goodWeights, "rtx-5090-32gb", `{}`, 0},
+		{"unknown dialect", "llama.cpp-test@abcdef", goodWeights, "rtx-5090-32gb", `{"llama.cpp-test": "nope"}`, 1},
 		{"bad weights", "llama.cpp-test@abcdef", "ccore/Model@main", "rtx-5090-32gb", good, 1},
 		{"unknown card", "llama.cpp-test@abcdef", goodWeights, "nope", good, 1},
-		// launch "missing" is absent, and so is its dialect: two problems.
-		{"unknown launch", "missing@abcdef", goodWeights, "rtx-5090-32gb", good, 2},
+		{"unknown launch", "missing@abcdef", goodWeights, "rtx-5090-32gb", good, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -102,19 +102,6 @@ func TestCheckReportsAliasToMissingRecipe(t *testing.T) {
 	errs := c.Check()
 	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "gone") {
 		t.Fatalf("errs = %v; want one error naming the missing recipe", errs)
-	}
-}
-
-// An alias makes a Registry recipe one this Host offers, so its launch needs a dialect like a cookbook recipe's does.
-func TestCheckReportsAliasToRegistryRecipeWithoutDialect(t *testing.T) {
-	c := &Catalog{
-		Recipes:  []Recipe{{ID: "rtx-5090-32gb/x.l", Engine: "l@abc", Card: "rtx-5090-32gb", Source: "registry"}},
-		Launches: map[string]Launch{"l": {ID: "l"}},
-		Aliases:  map[string]string{"x": "rtx-5090-32gb/x.l"},
-	}
-	errs := c.Check()
-	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "no dialect") {
-		t.Fatalf("errs = %v; want one error for the alias's missing dialect", errs)
 	}
 }
 
