@@ -63,7 +63,8 @@ On the new Host, in order:
 4. Clone the Registry, `https://github.com/sybil-solutions/local-ai-registry`. `registry` in `host.json` must be its
    `registry/` subdirectory (the one holding `cards/`, `engines/`, `launches/`, `recipes/` and `models.json`), not the
    clone's root. Left out, it defaults to `~/.local/share/vesta/registry`, so a clone elsewhere can be linked there.
-   A missing directory counts as empty: no Registry recipes load.
+   A missing directory counts as empty: no Registry recipes load. To read more than one Registry (your own fork next
+   to Sybil's), make `registry` a list instead (see [Several Registries](#several-registries)).
 5. Write `~/.config/vesta/host.json`; a missing file makes `vesta` print this example (every key: [host.json](#hostjson)):
 
    ```json
@@ -785,7 +786,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `fit MODEL`: whether MODEL fits this Host's card, from measured data.
 - `install [--force|--cancel] [--source hf|http|peers|torrent] MODEL`: make a recipe ready to start (engine, weights) and follow the log; `--source` fetches the weights from that source alone.
 - `prove [--keep-running] MODEL`: prove a recipe on this Host with the Registry's lab: the lab checks it, the Deployment starts as `up` starts it, the lab's gates (load, chat, reasoning, tools, context, speed) run against it, and it stops again unless `--keep-running`. The peak card memory the run reached becomes a `measured` event `fit` reads; a passing proof goes first in the Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. Prints the verdict, the decode and prefill speed and the peak; exits 1 when a gate fails. Needs `python3` and the whole Registry clone (its `lab/`); the lab runs in a scratch worktree of it.
-- `publish [--dry-run] MODEL`: send a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](docs/adr/0001-registry-format-personal-tool.md)): in a scratch worktree of the Registry clone, its launch becomes a frozen launch of the Registry's format, the recipe names it with no settings and its newest proof, the card goes along when the Registry lacks it, and `lab.py check` must accept them; then they are pushed to your fork (`gh repo fork`, reused when it exists) and a pull request opens on the Registry. A launch that runs only here is refused with the reason: an engine installed from a file or Nix, an image in this Host's own registry, a path in your home, a LoRA adapter. `--dry-run` stops after the check. Runs without the daemon and needs `gh` signed in.
+- `publish [--dry-run] [--to NAME] MODEL`: send a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](docs/adr/0001-registry-format-personal-tool.md)): in a scratch worktree of the Registry clone, its launch becomes a frozen launch of the Registry's format, the recipe names it with no settings and its newest proof, the card goes along when the Registry lacks it, and `lab.py check` must accept them; then they are pushed to your fork (`gh repo fork`, reused when it exists) and a pull request opens on the Registry. A launch that runs only here is refused with the reason: an engine installed from a file or Nix, an image in this Host's own registry, a path in your home, a LoRA adapter. `--dry-run` stops after the check. `--to NAME` picks the Registry of `host.json`'s `registry` list to send it to (needed when it lists more than one); one with `"role": "own"` gets a branch of its own repository and the pull request opens there, with no fork ([Several Registries](#several-registries)). Runs without the daemon and needs `gh` signed in.
 - `models [--here] [PATTERN]`: the recipes of the Fleet, one row per Host, with whether each is installed and running.
 - `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
 - `plans`: each Plan's quota and what its Pace does to its models.
@@ -829,7 +830,7 @@ not know.
 | `cards` | required | | card ids (`cards/nvidia/*.json` in the Registry) |
 | `cookbook` | required | | path of the Cookbook clone |
 | `listen` | required | | addresses the endpoint listens on; add the tailnet address (`"100.x.y.z:7700"`) to join a Fleet |
-| `registry` | `~/.local/share/vesta/registry` | | the `registry/` subdirectory of the Registry clone |
+| `registry` | `~/.local/share/vesta/registry` | a directory, or a list of `{name, path, role}` | the `registry/` subdirectory of the Registry clone, or the clones to merge, in order ([Several Registries](#several-registries)) |
 | `store` | `~/.local/share/vesta/store` | | where fetched weights go |
 | `adopted` | none | | `org/repo@<40 hex>` to a directory of weights already on disk |
 | `berth.bin` | `berth` on PATH | | the Berth binary (`~/.local/bin/berth` after `vesta berth install`) |
@@ -850,6 +851,32 @@ not know.
 ```
 
 How long the endpoint skips a peer that did not answer (30 s) is not a setting.
+
+#### Several Registries
+
+`registry` is one directory (`"registry": "/home/me/src/local-ai-registry/registry"`, a Registry named `registry`), or
+a list that merges several, in order:
+
+```json
+{"registry": [
+  {"name": "mine", "path": "/home/me/src/my-registry/registry", "role": "own"},
+  {"name": "sybil", "path": "/home/me/src/local-ai-registry/registry"}
+]}
+```
+
+- `name` is what a recipe's `source` says in `vesta models`, the web UI and `vesta fit`, and what `publish --to` takes: lower-case
+  letters, digits, `.`, `_` and `-`, not `cookbook`, each once. `path` is required.
+- `role` is `upstream` (unset) for a catalogue someone else keeps, or `own` for one that is yours. Only `images.allow`
+  and `publish` tell them apart: an `upstream` Registry's recipes are third-party, so their container images must match
+  `images.allow`, and `vesta publish` sends a recipe to it by fork and pull request. An `own` Registry's recipes are
+  trusted like the Cookbook's, and `vesta publish` pushes a branch to its own repository and opens the pull request
+  there, with no fork.
+- Precedence is the order: the Cookbook first, then the Registries top to bottom. The first that has a card, launch,
+  profile or recipe id keeps it (a launch replaces a profile of the same id, as it does between the Cookbook and one
+  Registry), and a model's `models.json` entry merges field by field with the earlier fields winning. Aliases, Pools,
+  Plans, Pace, dialects and roles still come from the Cookbook alone.
+- `vesta prove` runs the lab of the first Registry whose clone has a `lab/lab.py` beside its `registry/` directory.
+  `vesta serve` reloads and falls back to the last good commits for every directory, and a refusal lists each directory's commit by name.
 
 #### Pace (`pace.json`)
 

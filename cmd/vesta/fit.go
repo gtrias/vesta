@@ -36,7 +36,11 @@ func printFit(out io.Writer, name string, a fit.Answer) {
 	fmt.Fprintf(out, "%s  fits: %s  vram %s  ram %s  disk %s  card %s\n",
 		name, a.Fits, fmtBytes(a.VRAM), fmtBytes(a.RAM), fmtBytes(a.Disk), a.Card)
 	if a.Detail != "" {
-		printWrapped(out, "  "+a.Source+": ", "    ", a.Detail)
+		label := a.Source
+		if a.Registry != "" && a.Registry != a.Source {
+			label += " " + a.Registry
+		}
+		printWrapped(out, "  "+label+": ", "    ", a.Detail)
 	}
 }
 

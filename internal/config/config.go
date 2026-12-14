@@ -2,6 +2,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -41,7 +43,7 @@ type Host struct {
 	Name     string            `json:"name"`
 	Cards    []string          `json:"cards"`
 	Cookbook string            `json:"cookbook"`
-	Registry string            `json:"registry"`
+	Registry Registries        `json:"registry"` // a directory, or a list of {name, path, role}; see Registries
 	Store    string            `json:"store"`
 	Adopted  map[string]string `json:"adopted"` // "org/repo@<40 hex>" -> directory holding its files
 	Listen   []string          `json:"listen"`
@@ -63,6 +65,115 @@ type Host struct {
 
 	// Images is what container images a Registry recipe may start.
 	Images Images `json:"images,omitzero"`
+}
+
+// What a Registry may be to this Host.
+const (
+	// RoleUpstream is someone else's read-only catalogue (Sybil's, by default): its recipes are third-party, so the image
+	// allowlist applies to them, and `vesta publish` sends proofs to it by fork and pull request.
+	RoleUpstream = "upstream"
+	// RoleOwn is the owner's own Registry, one they publish to: its recipes are theirs, so the allowlist skips them as it
+	// skips the Cookbook's, and `vesta publish` pushes a branch to it without a fork.
+	RoleOwn = "own"
+	// DefaultRegistryName is what a Registry given as a bare directory is called, and what its recipes' Source says.
+	DefaultRegistryName = "registry"
+	// CookbookSource is the Source of the Cookbook's recipes; no Registry may take the name.
+	CookbookSource = "cookbook"
+)
+
+// Registry is one read-only catalogue of host.json's registry: a directory in the Registry's layout, under a name that
+// the Source of its recipes carries.
+type Registry struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+	Role string `json:"role,omitempty"` // RoleUpstream (unset) or RoleOwn
+}
+
+// Own reports whether r is the owner's own Registry.
+func (r Registry) Own() bool { return r.Role == RoleOwn }
+
+// Registries is host.json's registry, in the order the catalogues are merged: the Cookbook first, then each of these,
+// an earlier one winning an id a later one also has. host.json writes it as one directory (a string, named
+// DefaultRegistryName with the RoleUpstream role) or as a list of Registry objects.
+type Registries []Registry
+
+// UnmarshalJSON reads either form, refusing a member a Registry does not have.
+func (rs *Registries) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	switch {
+	case bytes.Equal(b, []byte("null")):
+		*rs = nil
+	case len(b) > 0 && b[0] == '"':
+		var dir string
+		if err := json.Unmarshal(b, &dir); err != nil {
+			return err
+		}
+		*rs = nil
+		if dir != "" {
+			*rs = Registries{{Name: DefaultRegistryName, Path: dir, Role: RoleUpstream}}
+		}
+	case len(b) > 0 && b[0] == '[':
+		var list []Registry
+		if err := strictjson.Decode(b, &list); err != nil {
+			return fmt.Errorf("registry: %w", err)
+		}
+		for i := range list {
+			if list[i].Role == "" {
+				list[i].Role = RoleUpstream
+			}
+		}
+		*rs = list
+	default:
+		return errors.New(`registry must be a directory ("/path/to/registry") or a list of {"name", "path", "role"}`)
+	}
+	return nil
+}
+
+// Dirs is the directory of each Registry, in order.
+func (rs Registries) Dirs() []string {
+	dirs := make([]string, len(rs))
+	for i, r := range rs {
+		dirs[i] = r.Path
+	}
+	return dirs
+}
+
+// RegistryNamed returns the Registry called name.
+func (h Host) RegistryNamed(name string) (Registry, bool) {
+	for _, r := range h.Registry {
+		if r.Name == name {
+			return r, true
+		}
+	}
+	return Registry{}, false
+}
+
+// LabDir is the directory of the Registry whose clone holds the lab `vesta prove` runs: the first Registry with a
+// lab/lab.py beside its registry/ directory, else the first Registry, whose clone lacks one ("" when there is none).
+func (h Host) LabDir() string {
+	for _, r := range h.Registry {
+		dir, err := filepath.EvalSymlinks(r.Path)
+		if err != nil {
+			dir = r.Path
+		}
+		if _, err := os.Stat(filepath.Join(filepath.Dir(dir), "lab", "lab.py")); err == nil {
+			return r.Path
+		}
+	}
+	if len(h.Registry) == 0 {
+		return ""
+	}
+	return h.Registry[0].Path
+}
+
+// Foreign reports whether a recipe whose Source is source was catalogued by someone else: it came from a Registry that
+// is not the owner's own. The Cookbook's recipes, and those of a Registry with the RoleOwn role, are the owner's.
+func (h Host) Foreign(source string) bool {
+	if source == CookbookSource {
+		return false
+	}
+	r, ok := h.RegistryNamed(source)
+	return !ok || !r.Own()
 }
 
 // DefaultImageAllow is the repository prefixes images.allow means when host.json sets none: where the images of the
@@ -192,6 +303,9 @@ func (h Host) validate() error {
 			return fmt.Errorf("images.allow has %q; each entry must be a repository prefix such as \"ghcr.io/sybil-solutions\"", p)
 		}
 	}
+	if err := h.Registry.validate(); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, name := range h.Sources {
 		switch {
@@ -204,6 +318,30 @@ func (h Host) validate() error {
 	}
 	if h.Torrent.MaxUpload != "" && !uploadLimit.MatchString(h.Torrent.MaxUpload) {
 		return fmt.Errorf("torrent.max_upload is %q; it must be bytes per second, optionally with K or M (\"256K\")", h.Torrent.MaxUpload)
+	}
+	return nil
+}
+
+var registryName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// validate reports the first Registry without a path, whose name is not lower-case letters, digits, ".", "_" and "-",
+// is the Cookbook's, or is another's, or whose role is not RoleUpstream or RoleOwn.
+func (rs Registries) validate() error {
+	seen := map[string]bool{}
+	for i, r := range rs {
+		switch {
+		case r.Path == "":
+			return fmt.Errorf("registry[%d] has no path", i)
+		case !registryName.MatchString(r.Name):
+			return fmt.Errorf("registry[%d] is named %q; a name is lower-case letters, digits, \".\", \"_\" and \"-\", such as \"sybil\"", i, r.Name)
+		case r.Name == CookbookSource:
+			return fmt.Errorf("registry[%d] is named %q, which is the Cookbook's", i, r.Name)
+		case seen[r.Name]:
+			return fmt.Errorf("registry names %q twice", r.Name)
+		case r.Role != RoleUpstream && r.Role != RoleOwn:
+			return fmt.Errorf("registry %q has role %q; it must be %q or %q", r.Name, r.Role, RoleUpstream, RoleOwn)
+		}
+		seen[r.Name] = true
 	}
 	return nil
 }
@@ -247,8 +385,8 @@ func Load(path string) (Host, error) {
 	if h.Store == "" {
 		h.Store = filepath.Join(DataDir(), "store")
 	}
-	if h.Registry == "" {
-		h.Registry = filepath.Join(DataDir(), "registry")
+	if len(h.Registry) == 0 {
+		h.Registry = Registries{{Name: DefaultRegistryName, Path: filepath.Join(DataDir(), "registry"), Role: RoleUpstream}}
 	}
 	return h, nil
 }

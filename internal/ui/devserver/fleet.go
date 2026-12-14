@@ -117,7 +117,7 @@ func devPeer(ctx context.Context, dir string, cat *cookbook.Live, selfURL, selfT
 	}()
 	room := func() fit.Report { return fit.Rooms(h, fit.Real, cat.Current(), st) }
 	ctl := control.Handler(control.Deps{Host: h, Catalog: cat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
-		Stopping: stopping, Models: control.NewModelsSource("", room)})
+		Stopping: stopping, Models: control.NewModelsSource(nil, room)})
 	ep := endpoint.New(endpoint.Deps{Host: h, Catalog: cat, Manager: mgr, Keys: keys, Store: st, Fleet: fl, Speeds: st,
 		Room: room, Control: ctl, Version: "dev", Stopping: stopping})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

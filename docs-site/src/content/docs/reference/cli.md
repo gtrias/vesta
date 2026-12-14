@@ -145,8 +145,9 @@ vesta fit MODEL
 ```
 
 Whether MODEL fits this Host, from measured data: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
-needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail.
-`--json` prints `{recipe, card, fits, vram, ram, disk, source, detail}` with sizes in bytes (0 is unknown). It applies the
+needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail; a
+`registry` source says which of `host.json`'s Registries proved it. `--json` prints `{recipe, card, fits, vram, ram,
+disk, source, registry, detail}` with sizes in bytes (0 is unknown; `registry` only with that source). It applies the
 same checks as every start and exits 0 whatever it answers.
 
 ### `vesta install`
@@ -351,7 +352,7 @@ served, peak_vram, evidence, path, commit, push_error, note, running}`.
 ### `vesta publish`
 
 ```
-vesta publish [--dry-run] MODEL
+vesta publish [--dry-run] [--to NAME] MODEL
 ```
 
 Sends a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](/docs/adr/0001-registry-format-personal-tool/)):
@@ -364,6 +365,7 @@ sign-in.
 | Flag | What it does |
 | --- | --- |
 | `--dry-run` | check with `lab.py check`, without forking, pushing or opening the pull request |
+| `--to NAME` | the Registry of `host.json`'s `registry` list to send it to, by its `name`; needed when the list has more than one. One with `"role": "own"` gets a branch of its own repository and the pull request opens there, with no fork |
 
 ### `vesta audition`
 
