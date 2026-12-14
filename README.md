@@ -69,6 +69,11 @@ On the new Host, in order:
    clone's root. Left out, it defaults to `~/.local/share/vesta/registry`, so a clone elsewhere can be linked there.
    A missing directory counts as empty: no Registry recipes load. To read more than one Registry (your own fork next
    to Sybil's), make `registry` a list instead (see [Several Registries](#several-registries)).
+
+
+   `python3` and the clone's `lab/` are optional: only `vesta prove` runs Sybil's Python lab. A Host that only serves
+   recipes needs neither, and `vesta host check` reports a missing one as a warning, not an error. Without them
+   `vesta prove` stops before loading anything and names both (see [ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)).
 5. Write `~/.config/vesta/host.json`; a missing file makes `vesta` print this example (every key: [host.json](#hostjson)):
 
    ```json
@@ -290,6 +295,24 @@ launch's weights into its run directory (`~/.local/state/vesta/run/<launch id>`)
 `--force` builds and prepares again; a changed `prepare` needs a new install, and changes the launch's pin. After a
 change to the package, `vesta cookbook pin ID` writes the new store path into the launch (then re-pin the recipes
 that name it), and `vesta cookbook check` reports launches whose package no longer evaluates to their pin.
+
+A Host without Nix (a Mac, [ADR 0018](docs/adr/0018-hosts-without-berth-run-a-local-executor.md)) installs an engine
+from a release archive instead. The launch, or the engine profile, pins the archive's URL and sha256 and says it is an
+archive:
+
+```json
+"install": "archive:https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz#sha256=2aabc6be…",
+"archive": {"prepare": []},
+"command": ["${engine}/llama-b13171/llama-server", "--model", "models/m.gguf", "--port", "18110"]
+```
+
+`vesta install` downloads it, refuses it when its sha256 is not the pinned one, unpacks it (a `.tar.gz`; a path or link
+that leaves the directory is refused) into `$XDG_DATA_HOME/vesta/engines/<launch id>/<first 12 hex of the sha256>/`,
+links the weights into the run directory, runs `archive.prepare` there once (`${engine}` is the unpacked directory, in
+`command` too) and writes the mark last. A changed archive is a changed pin, so a recipe's proofs of the old build stop
+counting, and `--force` does not download an archive again whose directory is already there. The Cookbook example in
+`internal/cookbook/testdata/apple` has the Apple cards (`cards/apple/`, `unifiedMemory`, backend `metal`), the llama.cpp
+Metal engine profile and a small recipe to copy.
 
 The install checks the disk where each part lands, and adds the parts that share a filesystem: the weights to fetch in
 the store, the preparation in the run directory (`needs.disk_gb` of a launch with `prepare` is what the preparation
@@ -679,6 +702,25 @@ category a step needs, or the step has no usage, that step's candidate $ is omp'
 The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /auditions/verdicts`, `POST
 /auditions/save`, `POST /auditions/import`) are control routes the web UI may call.
 
+### Exams
+
+An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
+the builder exists so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+[--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
+squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
+merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
+release, bot change, format-only change, lockfile, vendored or generated file. Each one is verified in a throwaway
+clone: the parent must build (`--build`, default `go build ./...` for a Go module), and when the merge added or changed
+tests the check (`--test`, default `go test` of their packages for a Go module) must **fail at the parent with those tests
+applied and pass at the merge**; otherwise the Exercise is judge-graded and marked so. Exercises are spread over repos and
+kinds (fix, feature, refactor, docs), half are marked held out, and the instructions have the PR's own links, mentions and
+trailers stripped. The reference diff stays in the Exercise file, so the Cookbook stays private.
+
+The Exam is written to the Cookbook as `vesta/exams/<name>/exam.json` and `exercises/<id>.json` and committed when the
+Cookbook is a git repository. `exam.json` holds a content hash of every Exercise file: building the same set again leaves
+it as is, another set is refused (`--replace` makes the next version, since reports compare only within one), and an
+edited Exercise file fails `vesta exam ls`, which lists the Exams.
+
 ## Operate
 
 ### Metrics
@@ -848,12 +890,13 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `keep [--for DURATION] [--note TEXT] UNIT`, `keep --release UNIT...`, `keep`: keep the card for a unit `yield` lists, so vesta neither stops it nor starts a model (a start gets a 409 naming the unit); `--for` ends the Keep by itself, `--note` goes into the refusal; `--release` ends it; with no argument it lists the units, whether they run and their Keeps.
 - `fit MODEL`: whether MODEL fits this Host's card, from measured data.
 - `install [--force|--cancel] [--source hf|http|peers|torrent] MODEL`: make a recipe ready to start (engine, weights) and follow the log; `--source` fetches the weights from that source alone.
-- `prove [--keep-running] MODEL`: prove a recipe on this Host with the Registry's lab: the lab checks it, the Deployment starts as `up` starts it, the lab's gates (load, chat, reasoning, tools, context, speed) run against it, and it stops again unless `--keep-running`. The peak card memory the run reached becomes a `measured` event `fit` reads; a passing proof goes first in the Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. Prints the verdict, the decode and prefill speed and the peak; exits 1 when a gate fails. Needs `python3` and the whole Registry clone (its `lab/`); the lab runs in a scratch worktree of it.
+- `prove [--keep-running] MODEL`: prove a recipe on this Host with the Registry's lab: the lab checks it, the Deployment starts as `up` starts it, the lab's gates (load, chat, reasoning, tools, context, speed) run against it, and it stops again unless `--keep-running`. The peak card memory the run reached becomes a `measured` event `fit` reads; a passing proof goes first in the Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. Prints the verdict, the decode and prefill speed and the peak; exits 1 when a gate fails. Needs `python3` and the whole Registry clone (its `lab/`), which nothing else in Vesta needs; without either it fails before loading anything and names both. The lab runs in a scratch worktree of it.
 - `publish [--dry-run] [--to NAME] MODEL`: send a proved Cookbook recipe (a Draft `prove` passed counts) to the Registry ([ADR 0001](docs/adr/0001-registry-format-personal-tool.md)): in a scratch worktree of the Registry clone, its launch becomes a frozen launch of the Registry's format, the recipe names it with no settings and its newest proof, the card goes along when the Registry lacks it, and `lab.py check` must accept them; then they are pushed to your fork (`gh repo fork`, reused when it exists) and a pull request opens on the Registry. A launch that runs only here is refused with the reason: an engine installed from a file or Nix, an image in this Host's own registry, a path in your home, a LoRA adapter. `--dry-run` stops after the check. `--to NAME` picks the Registry of `host.json`'s `registry` list to send it to (needed when it lists more than one); one with `"role": "own"` gets a branch of its own repository and the pull request opens there, with no fork ([Several Registries](#several-registries)). Runs without the daemon and needs `gh` signed in.
 - `models [--here] [PATTERN]`: the recipes of the Fleet, one row per Host, with whether each is installed and running.
 - `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
+- `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.

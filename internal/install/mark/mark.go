@@ -1,5 +1,5 @@
 // Package mark is what vesta install leaves in a launch's run directory when it finishes: the Nix store path it built
-// and the preparation it ran, or the container image it pulled. Install writes it last; a Host's Fit reads it to tell whether the launch is installed.
+// or the archive it unpacked and the preparation it ran, or the container image it pulled. Install writes it last; a Host's Fit reads it to tell whether the launch is installed.
 package mark
 
 import (
@@ -24,10 +24,17 @@ func RunDir(launchID string) string { return filepath.Join(config.StateDir(), "r
 // OutLink is the link to a launch's built package; it is the package's Nix gcroot.
 func OutLink(launchID string) string { return filepath.Join(config.StateDir(), "nix", launchID) }
 
+// EngineDir is where vesta install unpacks the archive a launch pins by sha256 (hex): one directory per pin, so an
+// engine of another build never overwrites the one a running Deployment uses.
+func EngineDir(launchID, sha string) string {
+	return filepath.Join(config.DataDir(), "engines", launchID, sha[:12])
+}
+
 // Mark is what a finished install wrote: the store path it built, the preparation it ran, the image reference it
 // pulled (a container launch), and when.
 type Mark struct {
 	Out     string    `json:"out,omitempty"`
+	Archive string    `json:"archive,omitempty"` // an archive launch: the sha256 of the archive unpacked
 	Prepare []string  `json:"prepare,omitempty"`
 	Image   string    `json:"image,omitempty"`
 	At      time.Time `json:"at"`

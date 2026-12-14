@@ -12,6 +12,7 @@ import (
 	"github.com/vestahq/vesta/internal/config"
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/fit/fittest"
+	"github.com/vestahq/vesta/internal/install/mark"
 )
 
 const testRev = "4f0da7ac82069f402dc4efe401c40374c288350a"
@@ -119,6 +120,30 @@ func TestRenderHostNixLaunch(t *testing.T) {
 	want := []string{out + "/bin/strata-serve", "--config", out + "/share/x.json", "--port", "8080"}
 	if !slices.Equal(spec.Argv, want) {
 		t.Fatalf("Argv = %v, want %v", spec.Argv, want)
+	}
+}
+
+// An archive launch's ${engine} is the directory vesta install unpacked it in, under the data directory.
+func TestRenderHostArchiveLaunch(t *testing.T) {
+	h := setup(t)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	sha := strings.Repeat("ab", 32)
+	l := cookbook.Launch{ID: "llama-cpp-metal", Kind: "host", Port: 8080,
+		Install: "archive:https://example.com/e.tar.gz#sha256=" + sha, Archive: &cookbook.ArchiveInstall{},
+		Command: []string{"${engine}/llama-server", "--port", "8080"}}
+	c := &cookbook.Catalog{Launches: map[string]cookbook.Launch{"llama-cpp-metal": l}}
+	r := cookbook.Recipe{ID: "rtx-3090-24gb/m.llama-cpp-metal.8k", Engine: "llama-cpp-metal@0"}
+
+	spec, _, err := Render(h, c, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := mark.EngineDir("llama-cpp-metal", sha)
+	if want := []string{dir + "/llama-server", "--port", "8080"}; !slices.Equal(spec.Argv, want) {
+		t.Fatalf("Argv = %v, want %v", spec.Argv, want)
+	}
+	if !strings.HasPrefix(dir, config.DataDir()+"/engines/llama-cpp-metal/") {
+		t.Fatalf("engine dir %s", dir)
 	}
 }
 

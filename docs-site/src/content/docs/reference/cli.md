@@ -160,7 +160,7 @@ vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
 ```
 
 Makes a recipe ready to start on this Host and follows the install's log: weights fetched into the store, a container
-image pulled, a Nix engine built and prepared. Until it has run, the recipe does not start. A Host installs one launch at
+image pulled, a Nix engine built and prepared, or an archive engine downloaded, verified and unpacked. Until it has run, the recipe does not start. A Host installs one launch at
 a time.
 
 | Flag | What it does |
@@ -263,7 +263,7 @@ vesta host check
 | `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
 | `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
-| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs, the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
+| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
 
 `--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
 keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
@@ -349,7 +349,8 @@ chat, reasoning, tools, context, speed) run against it, and it stops again.
 The peak card memory the run reached becomes a `measured` event that `fit` reads; a passing proof goes first in the
 Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. It
 prints the verdict, decode and prefill speed and the peak, and **exits 1 when a gate fails**. It runs for minutes and
-needs `python3` and the whole Registry clone. `--json` prints `{recipe, deployment, passed, gates, failed, tps, prefill,
+needs `python3` and the whole Registry clone (its `lab/`); only `prove` does, and without either it fails before loading
+anything, naming both. `--json` prints `{recipe, deployment, passed, gates, failed, tps, prefill,
 served, peak_vram, evidence, path, commit, push_error, note, running}`.
 
 ### `vesta publish`
@@ -369,6 +370,31 @@ sign-in.
 | --- | --- |
 | `--dry-run` | check with `lab.py check`, without forking, pushing or opening the pull request |
 | `--to NAME` | the Registry of `host.json`'s `registry` list to send it to, by its `name`; needed when the list has more than one. One with `"role": "own"` gets a branch of its own repository and the pull request opens there, with no fork |
+
+### `vesta exam`
+
+```
+vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD]
+                 [--timeout 600] [--replace]
+vesta exam ls
+```
+
+Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far only the builder
+exists. Both subcommands run locally, not through the daemon, and read and write the Cookbook.
+
+| Subcommand | What it does |
+| --- | --- |
+| `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
+| `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts; an Exercise file edited after the freeze is an error |
+
+An Exercise is test-graded when its check fails at the parent with the merge's tests applied and passes at the merge,
+and judge-graded otherwise. A second `build` of the same set changes nothing; another set under the same name is refused
+unless `--replace`, which makes the next version.
+
+`build` flags: `--repo PATH` (required, repeatable), `--name NAME` (`main`), `--since AGE` (`90d`; a number of days or a Go
+duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; default `go build ./...` for a Go module),
+`--test COMMAND` (the check; default `go test` of the merge's test packages for a Go module, else the Exercise is
+judge-graded), `--timeout SECONDS` (600), `--replace`.
 
 ### `vesta audition`
 
