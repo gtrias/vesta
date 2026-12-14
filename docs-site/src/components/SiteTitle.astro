@@ -1,12 +1,13 @@
 ---
+import lockup from "../../../brand/vesta-lockup.svg?raw";
 // The header's title, as on the landing page: the Vesta wordmark, which goes home to getvesta.app, and the Docs
-// label, which goes to the start of the docs. The landing page links back here from its own header.
+// label, which goes to the start of the docs. The wordmark is the brand lockup (brand/vesta-lockup.svg, ink via currentColor). The landing page links back here from its own header.
 const docsHome = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const isHome = Astro.locals.starlightRoute.id === "";
 ---
 
 <span class="vesta-title">
-  <a class="wordmark" href="/" translate="no">Vesta</a>
+  <a class="wordmark" href="/" translate="no" aria-label="Vesta"><span class="lockup" aria-hidden="true" set:html={lockup} /></a>
   <a class="docs-label" href={docsHome} aria-current={isHome ? "page" : undefined}>Docs</a>
 </span>
 
@@ -25,8 +26,13 @@ const isHome = Astro.locals.starlightRoute.id === "";
     text-decoration: none;
     white-space: nowrap;
   }
-  .wordmark {
-    font: 700 2rem/1 var(--display);
+  .lockup {
+    display: block;
+  }
+  .lockup :global(svg) {
+    display: block;
+    height: 2.75rem;
+    width: auto;
   }
   .docs-label {
     padding: 0 0.625rem;
@@ -51,8 +57,8 @@ const isHome = Astro.locals.starlightRoute.id === "";
     outline-offset: 3px;
   }
   @media (max-width: 50rem) {
-    .wordmark {
-      font-size: 1.75rem;
+    .lockup :global(svg) {
+      height: 2.25rem;
     }
   }
 </style>

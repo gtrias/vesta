@@ -1,3 +1,5 @@
+<p align="center"><img src="brand/vesta-avatar.svg" width="96" height="96" alt="Vesta logo: a chip with a flame"></p>
+
 # Vesta
 
 A control plane for local AI models on your own GPU machines (formerly llamOS): it installs and starts models on the

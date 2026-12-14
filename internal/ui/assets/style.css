@@ -941,6 +941,7 @@ body { font-size: 15px; font-variant-numeric: tabular-nums; position: relative; 
 .app { gap: 32px; }
 .brand h1 { font: 800 28px/1 var(--font-display); letter-spacing: -.04em; }
 .brand-link:hover { color: var(--accent); }
+.brand-mark { flex: none; margin-right: 8px; width: 24px; height: 24px; color: var(--accent); }
 @media (min-width: 861px) {
   .side { padding-right: 24px; border-right: 1px solid var(--border); gap: 20px; }
   .side > * + *, .rail-host > * + * { padding-top: 20px; border-top: 1px solid var(--border); }

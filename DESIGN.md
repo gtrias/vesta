@@ -126,7 +126,7 @@ where it came from (measured by Vesta, a lab proof, an estimate). Detail sits on
 The panel is dense but quiet, like btop or nvtop, and exact like Linear. It is dark by default on near-black graphite
 and follows the system into a light mode with the same structure. Colour is spent on meaning: one persimmon orange for
 signal (live, measured, focus, changed), and amber, red and green only for state. It explicitly rejects marketing
-chrome in the app (hero sections, logos, illustrations, onboarding fluff), hype words, fake proof, the SaaS
+chrome in the app (hero sections, banners of logos, illustrations, onboarding fluff), hype words, fake proof, the SaaS
 hero-metric layout and identical card grids, as PRODUCT.md says.
 
 Layout is a sidebar of state and actions (Host, VRAM meter, Deployments, Free the GPU) beside a main column of charts
@@ -272,7 +272,7 @@ Tactile and sure: 44 px tall, square-shouldered, never decorative.
 
 ### Navigation
 - **Style:** a top bar with the Host switcher (Host name and a DEV / peer badge), then the segmented view switch. The
-  sidebar header carries "Vesta", the Host and a live indicator (dot plus "Live · 0 s").
+  sidebar header carries the small mark and "Vesta", the Host and a live indicator (dot plus "Live · 0 s").
 - **States:** the Host switcher lists Fleet first, then each Host with an up or down dot; a peer that does not answer
   says so in words.
 - **Mobile:** below 860 px the sidebar stacks above the main column; the top bar wraps.
@@ -296,7 +296,8 @@ GiB and the free remainder. Widths animate over 200 ms when a model loads or a g
 - **Do** show games taking the GPU and failed starts as plain states (amber banner, red reason), never as alarms.
 
 ### Don't:
-- **Don't** add marketing chrome in the app: hero sections, logos, illustrations, onboarding fluff.
+- **Don't** add marketing chrome in the app: hero sections, logo walls, illustrations, onboarding fluff. The small mark
+  in the sidebar header and the favicon are the only places the logo appears (section 7).
 - **Don't** write hype words: "revolutionary", "seamless", "unleash", "supercharge".
 - **Don't** show fake proof: invented numbers, testimonials, logos, star counts, pricing.
 - **Don't** use the SaaS hero-metric layout: a row of unrelated big numbers with a gradient accent. A large figure is for
@@ -309,3 +310,26 @@ GiB and the free remainder. Widths animate over 200 ms when a model loads or a g
 - **Don't** use a colored `border-left` stripe on cards, rows or banners; banners are full tinted boxes with a full
   outline.
 - **Don't** let colour alone say a state: every lamp has a word next to it.
+
+## 7. Logo
+
+The mark is a chip with a hearth flame: a rounded square die with eight pins (two per side) and a flame cut out of it.
+Direction B ("chip hearth"). Files: `brand/` is the source (`vesta-mark.svg`, `vesta-mark-small.svg`, `vesta-lockup.svg`,
+`vesta-avatar.svg`, `favicon.svg`, `vesta-avatar-512.png`); `site/assets/brand/` carries the copies the landing page
+serves, `docs-site` takes the lockup and favicon from `brand/` and the web UI embeds `internal/ui/assets/favicon.svg`.
+`scripts/check.sh` fails when a copy differs from `brand/`.
+
+- **Mark** (`vesta-mark.svg`): one colour, `currentColor`. Use it from 25 px up.
+- **Small mark** (`vesta-mark-small.svg`): at 24 px and below, and in the favicon, use this one. Its flame is larger, its
+  pins are 8 px squares on the 64 px grid and the outline is heavier, so it holds at 16 px. Never scale the full mark
+  down to 24 px or less.
+- **Lockup** (`vesta-lockup.svg`): the mark and the Vesta wordmark in Zilla Slab 700, outlined to paths (no font load).
+  It is the landing and docs header. In the web UI the sidebar uses the small mark in Persimmon beside the lowercase
+  title; the web UI does not carry the lockup.
+- **Clear space:** a quarter of the mark's height (16 px on the 64 px grid) on every side; no
+  text, edge or other mark inside it. Minimum lockup height 32 px.
+- **Colours:** Ink `#071d46` on Ivory `#f6f0df` or on Persimmon `#fd5b08` (the landing); Persimmon `#ff7a2e` on the web
+  UI's graphite and on Ink; Ivory on Ink. The avatar is Ink on Persimmon. The favicon is Ink and turns Persimmon
+  (`#ff7a2e`) under `prefers-color-scheme: dark`. Never recolour to anything else, outline, gradient or shadow it.
+- **Avatar:** `vesta-avatar.svg` and `vesta-avatar-512.png` (the GitHub organisation picture): the mark at 69 % of the
+  square, centred, on solid Persimmon.
