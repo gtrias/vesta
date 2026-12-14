@@ -111,10 +111,12 @@ func Real() Env {
 		NvidiaGPUs:   nvidiaGPUs,
 		AMDGPUs:      amdGPUs,
 		DockerGPU:    dockerGPU,
-		UserSession:  usersession.Real().Check,
-		Linger:       usersession.Real().Linger,
 		PortFree:     portFree,
 		BerthLog:     berthLog,
+	}
+	if runtime.GOOS == "linux" {
+		env.UserSession = usersession.Real().Check
+		env.Linger = usersession.Real().Linger
 	}
 	if runtime.GOOS == "darwin" {
 		env.Sysctl = sysctl

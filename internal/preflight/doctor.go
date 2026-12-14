@@ -353,11 +353,12 @@ func dockerRuntime(ctx context.Context, h config.Host, cat *cookbook.Catalog, en
 	return []Finding{{Level: OK, Check: "docker gpu", Message: "a container started with --gpus all saw the card"}}
 }
 
-// userSession checks the systemd user session and linger, which the user units of vesta and Berth need. Linux only.
+// userSession checks the systemd user session and linger, which the user units of vesta and Berth need. Real sets the
+// probes on Linux only.
 // Without a session it is an error for a Host that runs Berth (the socket lives in XDG_RUNTIME_DIR and berthd is a user
 // unit), a warning otherwise: vesta serve can run by hand.
 func userSession(ctx context.Context, h config.Host, env Env) []Finding {
-	if env.UserSession == nil || runtime.GOOS != "linux" {
+	if env.UserSession == nil {
 		return nil
 	}
 	if p := env.UserSession(ctx); p != (usersession.Problem{}) {
