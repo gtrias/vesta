@@ -28,7 +28,7 @@ The examples below use three Hosts: alpaca (RTX 5090), vicuna (RTX 3090) and gua
 - [Join a Fleet](#join-a-fleet)
 - [Pools](#pools)
 - [Plans, Roles and Auditions](#plans-roles-and-auditions)
-- [Operate](#operate): [metrics](#metrics), [a failing Cookbook commit](#a-cookbook-commit-that-fails), [update a Host](#update-a-host), [move a Host from llamOS](#move-a-host-from-llamos)
+- [Operate](#operate): [metrics](#metrics), [a failing Cookbook commit](#a-cookbook-commit-that-fails), [update a Host](#update-a-host), [releases](#releases), [move a Host from llamOS](#move-a-host-from-llamos)
 - [Landing page](#landing-page)
 - [Documentation site](#documentation-site)
 - [Reference](#reference): [Commands](#commands), [Settings](#settings), [Cookbook files](#cookbook-files), [Engine profiles](#engine-profiles)
@@ -53,6 +53,9 @@ config.
 On the new Host, in order:
 
 1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
+   `curl -fsSL https://getvesta.app/install.sh | sh` installs the latest [release](#releases) (Linux amd64 and arm64,
+   macOS on Apple silicon), checks its sha256, never uses `sudo` and says when `~/.local/bin` is not on your `PATH`.
+   Read the script first at https://getvesta.app/install.sh. To build it yourself instead:
    `GOBIN=~/.local/bin go install github.com/vestahq/vesta/cmd/vesta@latest`, or from a clone of
    [this repo](https://github.com/vestahq/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
    every Host.
@@ -705,7 +708,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Exams
 
 An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
-the builder exists so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+the Probe and the builder exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
 [--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
 squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
 merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
@@ -720,6 +723,18 @@ The Exam is written to the Cookbook as `vesta/exams/<name>/exam.json` and `exerc
 Cookbook is a git repository. `exam.json` holds a content hash of every Exercise file: building the same set again leaves
 it as is, another set is refused (`--replace` makes the next version, since reports compare only within one), and an
 edited Exercise file fails `vesta exam ls`, which lists the Exams.
+
+`vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]` is the one-minute check that gates an Exam.
+It asks the model, through this Host's endpoint and as the Client `exam` (make it once with `vesta clients add exam
+--harness other`, so telemetry marks the calls), 20 scripted single turns with a list of eight tools: 16 are due a tool
+call and 4 are due plain text, one of them after a tool result. A turn is right when the model calls the tool that is due
+with arguments that fit its schema and say what was asked, or answers in text where text is due, and stops. It is a
+**silent stop** when the turn ends with neither text nor a call. The Probe passes with at least 90 % right turns and no
+silent stop; a call written as text, arguments that are not a JSON string of an object, a reply cut at the token limit
+and an engine error each count as a wrong turn. It stops asking once the floor is out of reach (a third wrong turn, or the
+first silent stop), prints each turn and exits 1 on a failure: a broken chat template or tool parser shows up here
+before any GPU hours go to Exercises. `MODEL` is an alias or Pool the endpoint serves; a refused request (an unknown model,
+a held card, a bad key) is an error, not a failed Probe.
 
 ## Operate
 
@@ -778,6 +793,22 @@ next deploy of another version overwrites it; a rerun of the same version keeps 
 every Host has a `vesta.prev` so it restarts none otherwise, builds nothing and needs no clean tree. `vesta.prev` stays
 after a rollback.
 
+### Releases
+
+A tag `vX.Y.Z` on `main` publishes a GitHub Release (`.github/workflows/release.yml`): `scripts/release.sh TAG [OUTDIR]`
+builds `vesta` with `CGO_ENABLED=0` for linux/amd64, linux/arm64 and darwin/arm64, with the tag and the commit stamped in
+(`vesta version` prints both, as does `vesta --version`), into `vesta_X.Y.Z_OS_ARCH.tar.gz` (the binary and `LICENSE`) and a
+`checksums.txt`; the workflow installs those archives in a clean container with `site/install.sh` before it publishes
+them, with generated notes (`vX.Y.Z-rc1` makes a pre-release). Versions are `0.x` until the CLI settles; nothing is signed.
+`go install github.com/vestahq/vesta/cmd/vesta@latest` resolves to the newest tag and reports it.
+
+`site/install.sh` is what getvesta.app/install.sh serves (published with the landing page, see below): it picks the
+archive for the OS and architecture, takes the latest release (`VESTA_VERSION=v0.1.0` for another), refuses a download
+that does not match `checksums.txt`, and installs to `~/.local/bin` (`VESTA_BIN_DIR`). Upgrading is running it again.
+`scripts/release.sh v0.0.0-snapshot /tmp/out` is a release without a tag; `scripts/installtest.sh` runs the installer
+against one in a container (checksum mismatch, unsupported architecture, upgrade; about a minute, needs docker). It
+also runs in CI when a pull request changes the release or the installer.
+
 ### Move a Host from llamOS
 
 Once per Host, the first time it gets a `vesta` build (kata pm3z). The new build reads only the new names: the
@@ -819,8 +850,9 @@ speeds. No window of the web UI (1 h, 24 h, 7 d) or of `vesta metrics --since` r
 old https://llamos.pages.dev/, project `llamos`, redirects there),
 with its images in `site/assets/`: the hero art and real screenshots of the web UI, captured from the isolated dev
 server (`internal/ui/devserver`) with fixture data, which the page says next to each one. It never names the real
-Hosts: they appear as `alpaca` and `vicuna`. It links this repo (nav, footer) and gives the `go install` line under
-"Good to know"; it has no install button. Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
+Hosts: they appear as `alpaca` and `vicuna`. It links this repo (nav, footer) and gives the `install.sh` line and the
+`go install` line under "Good to know"; it has no install button. `site/install.sh` is published with it, at
+`/install.sh` ([Releases](#releases)). Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
 figures of the games schematic are real `vesta` output, rewritten by a script; its text and layout are changed through
 OpenDesign on vicuna. From the repo root:
 
@@ -896,6 +928,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
+- `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
@@ -912,7 +945,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `guard --parent PID [--grace DURATION] -- COMMAND [ARG...]`: internal; the local executor starts every engine behind it so the engine stops when `vesta serve` exits (kqueue on macOS).
 - `migrate [--dry-run] [--reverse]`: move this Host from llamOS's names once (see [Move a Host from llamOS](#move-a-host-from-llamos)). With the daemon stopped, it moves `~/.config/llamos`, `~/.local/share/llamos` and `~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites the old paths in their top-level JSON files (each kept as `NAME.pre-vesta`) and in symlinks, renames the `.llamos-install.json` and `.llamos-weights.json` markers, and renames the provider in saved Audition answers and verdicts. Each step goes to `~/.local/state/vesta/migrated.json` as it is done; `--reverse` undoes them from it; `--dry-run` prints them and changes nothing.
 - `ui pair NAME`: print a pairing URL and QR code for a browser.
-- `version`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes).
+- `version` (also `--version` and `-v`): a release's tag and its commit, `vesta v0.1.0 (commit 0123456789ab)`; a build from a commit, just that commit (12 hex digits, `+dirty` with uncommitted changes); `go install` of a tag, the tag.
 
 Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `doctor`, `host check`, `migrate`, `publish`,
 `clients rename-roles`, `version` and `audition sample` do not. The ALIASES and RECIPE columns of `vesta models` are the
