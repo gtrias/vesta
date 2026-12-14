@@ -137,6 +137,10 @@ Host and makes its key (`other` gets a key only). `vesta clients sync` writes th
 check` verifies them: it reports where they differ and whether the default alias and each Harness's Vesta model is
 served.
 
+A Harness has nothing to ask for until the Cookbook has an alias: `vesta alias add NAME RECIPE` makes one (see
+[Commands](#commands)). `vesta clients sync` with no alias says so, and still writes the section for the Harnesses that
+can be configured without a model (Claude Code cannot).
+
 Each Harness's `vesta` section lists the Fleet's models. `vesta serve` rewrites it when the Cookbook moves (a `git pull`
 on that Host) or the Fleet changes. The Harnesses written are:
 
@@ -914,6 +918,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
 - `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
+- `alias add [NAME] RECIPE`, `alias rm NAME`, `alias ls`: keep the Cookbook's `vesta/aliases.json`. `add` writes it atomically and, when the Cookbook is a git repo, commits just that file (never pushes); RECIPE is a recipe id or a name that resolves on this Host's cards, and a recipe that could not be offered (no launch, an unknown dialect) is refused; NAME defaults to the recipe's model name when no other alias has it, and an existing NAME is never rebound (`rm` it first). The first alias also sets `vesta/default.json`. `rm` empties `default.json` when it was the default and refuses an alias a Pool lists. Runs without the daemon; `--json` prints `{alias, recipe, default, changed, files, committed, note}` (`ls`: a list of `{alias, recipe, default, card, model}`).
 - `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
 - `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH), and on a Mac the card id of this machine from `machdep.cpu.brand_string` and `hw.memsize` (`apple-m2-pro-16gb`; a warning when `cards` does not list it). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
 - `peer join`, `peer leave --name NAME`: the other half of `host add` and `host rm`, run over SSH; not by hand.
@@ -927,7 +932,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `ui pair NAME`: print a pairing URL and QR code for a browser.
 - `version`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes).
 
-Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `host check`, `migrate`, `publish`,
+Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `alias`, `host check`, `migrate`, `publish`,
 `clients rename-roles`, `version` and `audition sample` do not. The ALIASES and RECIPE columns of `vesta models` are the
 names `up`, `fit` and `install` take; a name those do not know gets "did you mean" with at most three of this Host's
 aliases and recipe names, and a recipe on a card this Host lacks names the Hosts that have it (`add --host NAME`). With
@@ -1050,9 +1055,14 @@ its cards:
 ```
 
 `dialects.json` names, for each engine profile or frozen launch (the `engine` of a recipe up to its `@<pin>`), how that
-engine takes reasoning effort and token limits. A recipe whose launch has no entry fails `vesta cookbook check`, as does
-a dialect Vesta does not have: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi`, `vllm-qwen3`, or `none`
-(the engine takes no effort setting):
+engine takes reasoning effort and token limits: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi`,
+`vllm-qwen3`, `none` (the engine has no chat template, a classifier) or `passthrough` (the request goes to the engine as
+the client sent it); a name Vesta does not have fails `vesta cookbook check`. A launch with no entry needs none to run:
+it gets the built-in default of its engine (`tabbyapi` and `basalt` launches; engines that serve models with different
+chat templates, such as llama.cpp and vLLM, have none), else `passthrough`, so a Registry recipe answers with no
+Cookbook edit. `vesta cookbook check` warns (check `dialect`, not an error) for each launch of the Cookbook's own recipes
+and of the recipes an alias names that ends up `passthrough`, because reasoning effort is then not translated; an entry
+in the Cookbook always wins over the built-in default:
 
 ```json
 {

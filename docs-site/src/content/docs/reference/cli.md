@@ -290,6 +290,24 @@ vesta clients rename-roles
 
 `add` flags: `--harness HARNESS` (required). See [Connect a Harness](/docs/start/connect-a-harness/).
 
+### `vesta alias`
+
+```
+vesta alias add [NAME] RECIPE
+vesta alias rm NAME
+vesta alias ls
+```
+
+Keeps the Cookbook's `vesta/aliases.json`. It runs without the daemon.
+
+| Subcommand | What it does |
+| --- | --- |
+| `add [NAME] RECIPE` | makes NAME mean RECIPE (a recipe id, or a name that resolves on this Host's cards). The file is written atomically and, when the Cookbook is a git repo, that file is committed (never pushed), so a Host following the Cookbook reloads it. NAME defaults to the recipe's model name when no other alias has it; an existing NAME is never rebound, `rm` it first. The first alias also sets `vesta/default.json`. A recipe that could not be offered (no launch, an unknown dialect) is refused. `--json` prints `{alias, recipe, default, changed, files, committed, note}` |
+| `rm NAME` | removes the alias; when it was the default, `default.json` is emptied; an alias a Pool lists is refused |
+| `ls` | lists the aliases with their recipe, marking the default; `--json` prints `[{alias, recipe, default, card, model}]` |
+
+A launch with no entry in `dialects.json` runs: see [Cookbook files](/docs/reference/cookbook-files/).
+
 ### `vesta ui pair`
 
 ```
@@ -326,7 +344,7 @@ These run without the daemon; all but `init` work on the Cookbook and Registry n
 | Subcommand | What it does |
 | --- | --- |
 | `init [DIR]` | creates your own Cookbook in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). It sets `cookbook` in `host.json` when that file exists without one; with no file, or one that names a Cookbook, it prints the line to put there. It needs no network. `--json` prints `{dir, files, committed, host, line, note}`; `host` is `set` or `unchanged`. See [ADR 0016](/docs/adr/0016-registry-is-shared-cookbook-is-yours/) |
-| `check` | loads and merges the Cookbook and Registry and reports every problem with the Cookbook's own recipes, and every Nix launch whose package no longer builds the store path it pins; warnings for the Cookbook's pins the weights lock lacks and for what omp on this Host cannot resolve. `--json` prints `{ok, recipes, findings}` |
+| `check` | loads and merges the Cookbook and Registry and reports every problem with the Cookbook's own recipes, and every Nix launch whose package no longer builds the store path it pins; warnings for the Cookbook's pins the weights lock lacks, for a launch whose reasoning effort is not translated (no `dialects.json` entry and no built-in default) and for what omp on this Host cannot resolve. `--json` prints `{ok, recipes, findings}` |
 | `render NAME` | prints, as JSON, the launch a recipe runs (its engine profile rendered with its settings, or its frozen launch). NAME resolves on any card in the Catalog, not only this Host's |
 | `lock [--all\|MODEL]` | writes the Cookbook's weights lock, `vesta/weights.lock.json`: for each pin of MODEL's recipe (an adapter's included), or of every recipe of the Cookbook with `--all`, every file of the pinned revision with its sha256 as the hub lists it (so the hub must answer), and the torrents that the public catalogs list for it whose file hashes agree. A locked pin keeps its files and has its torrents looked up again. It does not commit: commit the lock with the Cookbook. `--json` prints one result per pin `{pin, files, sources, notes, error, changed}`; exits 1 when a pin could not be locked. See [ADR 0015](/docs/adr/0015-weights-come-from-more-than-the-hub/) |
 | `pin ID` | prints the full pin of an engine profile or launch, the hex a recipe's `engine` names after `@`. For a Nix launch of the Cookbook it first evaluates the package and **writes** a changed store path into the launch's `install` |
@@ -505,5 +523,5 @@ prints `{version}`. Every Host must run the same `vesta`; `vesta host ls` marks 
 
 ## Which commands need the daemon
 
-Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `host check`,
+Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `alias`, `host check`,
 `migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.

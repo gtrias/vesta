@@ -47,11 +47,13 @@ type hermesModel struct {
 // hermesProviderFor is the provider block the section asks for.
 func hermesProviderFor(s Section) hermesProvider {
 	p := hermesProvider{
-		API:          s.BaseURL,
-		Transport:    "chat_completions",
-		KeyCmd:       "cat " + s.KeyPath,
-		DefaultModel: s.Primary().ID,
-		Models:       make(map[string]hermesModel, len(s.Models)),
+		API:       s.BaseURL,
+		Transport: "chat_completions",
+		KeyCmd:    "cat " + s.KeyPath,
+		Models:    make(map[string]hermesModel, len(s.Models)),
+	}
+	if len(s.Models) > 0 {
+		p.DefaultModel = s.Primary().ID
 	}
 	for _, m := range s.Models {
 		p.Models[m.ID] = hermesModel{ContextLength: m.ContextWindow, SupportsVision: m.Vision}

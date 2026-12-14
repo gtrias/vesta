@@ -67,7 +67,7 @@ func claudeRoleModel(s Section, role string) ModelEntry {
 // https://code.claude.com/docs/en/model-config.
 func claudeFor(s Section) (claudeSettings, error) {
 	if len(s.Models) == 0 {
-		return claudeSettings{}, fmt.Errorf("section %s has no models", s.Host)
+		return claudeSettings{}, errors.New(s.Empty)
 	}
 	token, err := fleet.ReadKey(s.KeyPath)
 	if err != nil {

@@ -38,8 +38,8 @@ func (c *Catalog) Offers(cards []string) ([]Offer, error) {
 }
 
 // Offer resolves name as Resolve does and returns what serves it on cards. Resolve's errors come back as they are, so
-// errors.Is finds ErrNoRecipe and ErrAmbiguous; a recipe without a launch or a known Dialect is an error wrapping
-// neither.
+// errors.Is finds ErrNoRecipe and ErrAmbiguous; a recipe without a launch, or whose dialects.json entry names no known
+// Dialect, is an error wrapping neither.
 func (c *Catalog) Offer(name string, cards []string) (Offer, error) {
 	r, err := c.Resolve(name, cards)
 	if err != nil {
@@ -58,10 +58,7 @@ func (c *Catalog) offer(alias string, r Recipe) (Offer, error) {
 	if err != nil {
 		return Offer{}, fmt.Errorf("%s: %w", r.ID, err)
 	}
-	name := c.Dialects[r.LaunchID()]
-	if name == "" {
-		return Offer{}, fmt.Errorf("%s: no dialect for launch %q", r.ID, r.LaunchID())
-	}
+	name, _ := c.DialectOf(r.LaunchID())
 	d, err := dialect.Get(name)
 	if err != nil {
 		return Offer{}, fmt.Errorf("%s: %w", r.ID, err)
