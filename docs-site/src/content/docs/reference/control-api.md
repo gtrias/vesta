@@ -215,6 +215,23 @@ The Models and Roles views use these; the shapes follow the UI and are not a sta
 one. `GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /auditions/verdicts`, `POST /auditions/save` and
 `POST /auditions/import` are the Audition pipeline behind [`vesta audition`](/docs/reference/cli/#vesta-audition).
 
+## Exams (web UI routes)
+
+The Exams view uses these; the shapes follow the UI and are not a stable contract. Both answer `503` on a Host that does not
+write its Cookbook.
+
+| Route | Body | Reply |
+| --- | --- | --- |
+| `GET /exams` | | `{exams, errors}`: each Exam of the Cookbook as `{name, version, hash, built, exercises}` with, per Exercise, `{id, repo, path, kind, graded, source, heldout, title, files, lines}`; `errors` names an Exam that could not be read (an Exercise file edited after the freeze) |
+| `POST /exams/exercises` | `{exam, repo, commit \| pr \| base + task, reference, task, kind, check, build, timeout}` | what `vesta exam add --json` prints: `{exam, version, hash, exercises, id, kind, source, graded, verified, note, unchanged, commit}` |
+
+`POST /exams/exercises` is `vesta exam add` without the omp session entry point: `repo` is an absolute path on this Host, and
+the Exercise is verified and written to the Cookbook as the Exam's next version before the reply, which can take minutes
+(`timeout`, up to 3600, bounds each build or check, 600 by default). It runs `build` and `check` as shell commands on the
+Host, in a copy of the repository. `400` is a request that names no Exercise (a path that is not absolute or not a repository, a
+commit that does not exist, a check with no `reference`); `422` is a start that does not build; `409` is another Exercise
+under the same id.
+
 ## Forwarding to another Host
 
 `GET|POST|DELETE /forward/{host}/{route…}` runs a control route on Fleet Host `{host}`: this Host's daemon sends the call
