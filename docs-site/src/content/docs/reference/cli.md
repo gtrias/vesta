@@ -377,6 +377,8 @@ sign-in.
 vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD]
                  [--timeout 600] [--replace]
 vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
+vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200]
+                   [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
 vesta exam ls
 ```
 
@@ -388,6 +390,7 @@ Host's endpoint.
 | --- | --- |
 | `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
 | `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
+| `attempt` | runs the Attempts of an Exam's Exercises through omp headless, in a clean shallow clone each, with wall and turn caps, in strict and forgiving mode; prints how each ended and, with `--json`, the diff it left. It does not grade |
 | `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts; an Exercise file edited after the freeze is an error |
 
 An Exercise is test-graded when its check fails at the parent with the merge's tests applied and passes at the merge,
@@ -402,6 +405,12 @@ judge-graded), `--timeout SECONDS` (600), `--replace`.
 `probe` flags: `--candidate MODEL` (required; an alias or Pool the endpoint serves), `--client NAME` (`exam`; the Client whose
 key file `~/.config/vesta/keys/NAME.key` is sent, made by `vesta clients add NAME --harness other`), `--url URL` (default:
 this Host's listen address with `/v1`), `--timeout SECONDS` (120 per request; a model may need that long to load).
+
+`attempt` flags: `--candidate MODEL` (required), `--exam NAME` (`main`), `--exercise ID` (repeatable; default every Exercise),
+`--attempts N` (3 per Exercise and mode), `--mode strict|forgiving|both` (`both`; forgiving repairs the slips of local
+models' tool calls before omp's parser sees them), `--wall SECONDS` (1200) and `--turns N` (60) per Attempt, `--network`
+(let the tools reach the network; by default only the endpoint, through proxy variables), `--client`, `--url` and `--omp`
+(the Harness binary). Ctrl-C cancels and removes the running Attempt's directory and processes.
 
 ### `vesta audition`
 

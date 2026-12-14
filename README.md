@@ -705,7 +705,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Exams
 
 An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
-the Probe and the builder exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+the Probe, the builder and the Attempt runner exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
 [--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
 squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
 merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
@@ -732,6 +732,22 @@ and an engine error each count as a wrong turn. It stops asking once the floor i
 first silent stop), prints each turn and exits 1 on a failure: a broken chat template or tool parser shows up here
 before any GPU hours go to Exercises. `MODEL` is an alias or Pool the endpoint serves; a refused request (an unknown model,
 a held card, a bad key) is an error, not a failed Probe.
+
+`vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60]
+[--network] [--client exam] [--url URL] [--omp omp]` runs the Attempts of an Exam's Exercises, one at a time, through one
+Harness for every model: `omp -p` with its tools, pointed at this Host's endpoint as the Client `exam`, the model forced to
+`MODEL`. Each Attempt gets a new directory with a shallow clone of the Exercise's parent commit (no later history, no
+remote, so no reference diff), a `HOME` and omp agent directory of its own and an environment that passes on only `PATH`
+and what Go needs; the directory and any process the Harness left are removed when the Attempt ends. A wall-time cap
+(`--wall`, 20 minutes) and a turn cap (`--turns`, 60) end it, and Ctrl-C cancels the run. Unless `--network` is given, the
+Harness's proxy variables point at a closed port and only the endpoint is exempt, so a tool that honours them cannot
+reach anything else (a first version: a process that ignores proxies is not stopped; containers come later). `--mode`
+is `strict` (omp's own tool-call parser sees the model's reply as is), `forgiving` (a loopback proxy first repairs a
+call's arguments given as an object, in a code fence, with a trailing comma or encoded twice, and a tool name in the
+wrong case, and counts the calls it changed) or `both`, the default, which runs every Exercise in each; the gap between
+them says whether a model is poor or only badly parsed. Each Attempt prints how it ended (`done`, `wall`, `turns`,
+`cancelled` or `error`), its turns, tool calls and failed ones, silent stops and files changed; `--json` also carries
+the diff it left, output tokens, cost and the Harness version for grading. It does not grade.
 
 ## Operate
 
@@ -909,6 +925,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
 - `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
+- `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
