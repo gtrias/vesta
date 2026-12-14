@@ -21,8 +21,12 @@ import (
 
 func init() {
 	commands["exam"] = command{usage: examUsage, json: true, run: runExam, flags: func(sub string) *flag.FlagSet {
-		if sub == "build" {
+		switch sub {
+		case "build":
 			fs, _ := examBuildFlags()
+			return fs
+		case "probe":
+			fs, _ := examProbeFlags()
 			return fs
 		}
 		return nil
@@ -30,6 +34,7 @@ func init() {
 }
 
 const examUsage = `exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--timeout 600] [--replace]
+exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
 exam ls`
 
 // examCookbookDir is the Cookbook directory Exams are written to; tests replace it.
@@ -48,6 +53,8 @@ func runExam(args []string, out io.Writer) error {
 	switch args[0] {
 	case "build":
 		return examBuild(args[1:], out)
+	case "probe":
+		return examProbe(args[1:], out)
 	case "ls":
 		if len(args) != 1 {
 			break

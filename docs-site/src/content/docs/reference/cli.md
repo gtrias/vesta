@@ -376,15 +376,18 @@ sign-in.
 ```
 vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD]
                  [--timeout 600] [--replace]
+vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
 vesta exam ls
 ```
 
 Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far only the builder
-exists. Both subcommands run locally, not through the daemon, and read and write the Cookbook.
+and the Probe exist. `build` and `ls` run locally, not through the daemon, and read and write the Cookbook; `probe` calls the
+Host's endpoint.
 
 | Subcommand | What it does |
 | --- | --- |
 | `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
+| `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
 | `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts; an Exercise file edited after the freeze is an error |
 
 An Exercise is test-graded when its check fails at the parent with the merge's tests applied and passes at the merge,
@@ -395,6 +398,10 @@ unless `--replace`, which makes the next version.
 duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; default `go build ./...` for a Go module),
 `--test COMMAND` (the check; `{files}` stands for the merge's test files; default `go test` of the merge's test packages for a Go module, else the Exercise is
 judge-graded), `--timeout SECONDS` (600), `--replace`.
+
+`probe` flags: `--candidate MODEL` (required; an alias or Pool the endpoint serves), `--client NAME` (`exam`; the Client whose
+key file `~/.config/vesta/keys/NAME.key` is sent, made by `vesta clients add NAME --harness other`), `--url URL` (default:
+this Host's listen address with `/v1`), `--timeout SECONDS` (120 per request; a model may need that long to load).
 
 ### `vesta audition`
 

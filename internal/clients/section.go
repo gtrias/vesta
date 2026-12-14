@@ -117,7 +117,7 @@ func BuildSection(h config.Host, cat *cookbook.Catalog, peers []fleet.Peer, clie
 	}
 	s := Section{
 		Host:            h.Name,
-		BaseURL:         "http://" + listenAddr(h.Listen) + "/v1",
+		BaseURL:         EndpointBase(h.Listen),
 		KeyPath:         keyPath,
 		Models:          make([]ModelEntry, 0, len(offers)+len(cat.Pools)),
 		Served:          make(map[string]bool, len(owners)),
@@ -229,6 +229,10 @@ func defaultEffort(levels []string) string {
 	}
 	return levels[len(levels)/2]
 }
+
+// EndpointBase is the base URL (".../v1") at which this Host's own Harnesses reach its endpoint, given its listen
+// addresses, which must not be empty.
+func EndpointBase(listen []string) string { return "http://" + listenAddr(listen) + "/v1" }
 
 // listenAddr picks the address this Host's own Harnesses reach its endpoint at: a loopback address as listed; else
 // 127.0.0.1 on the port of a wildcard address (0.0.0.0, ::, empty host), which listens on loopback too; else the first

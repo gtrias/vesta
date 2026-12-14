@@ -705,7 +705,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Exams
 
 An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
-the builder exists so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+the Probe and the builder exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
 [--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
 squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
 merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
@@ -720,6 +720,18 @@ The Exam is written to the Cookbook as `vesta/exams/<name>/exam.json` and `exerc
 Cookbook is a git repository. `exam.json` holds a content hash of every Exercise file: building the same set again leaves
 it as is, another set is refused (`--replace` makes the next version, since reports compare only within one), and an
 edited Exercise file fails `vesta exam ls`, which lists the Exams.
+
+`vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]` is the one-minute check that gates an Exam.
+It asks the model, through this Host's endpoint and as the Client `exam` (make it once with `vesta clients add exam
+--harness other`, so telemetry marks the calls), 20 scripted single turns with a list of eight tools: 16 are due a tool
+call and 4 are due plain text, one of them after a tool result. A turn is right when the model calls the tool that is due
+with arguments that fit its schema and say what was asked, or answers in text where text is due, and stops. It is a
+**silent stop** when the turn ends with neither text nor a call. The Probe passes with at least 90 % right turns and no
+silent stop; a call written as text, arguments that are not a JSON string of an object, a reply cut at the token limit
+and an engine error each count as a wrong turn. It stops asking once the floor is out of reach (a third wrong turn, or the
+first silent stop), prints each turn and exits 1 on a failure: a broken chat template or tool parser shows up here
+before any GPU hours go to Exercises. `MODEL` is an alias or Pool the endpoint serves; a refused request (an unknown model,
+a held card, a bad key) is an error, not a failed Probe.
 
 ## Operate
 
@@ -896,6 +908,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
+- `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
