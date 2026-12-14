@@ -155,7 +155,8 @@ func alive(t *testing.T, file string) bool {
 
 func TestAttemptCaps(t *testing.T) {
 	pidfile := filepath.Join(t.TempDir(), "pid")
-	spin := `(sleep 60 & echo $! > ` + pidfile + `; wait) &
+	spin := `sleep 60 &
+echo $! > ` + pidfile + `
 for i in 1 2 3 4 5 6; do echo '{"type":"turn_start"}'; done
 sleep 60
 `
