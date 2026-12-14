@@ -21,6 +21,7 @@ import (
 	"github.com/gtrias/vesta/internal/config"
 	"github.com/gtrias/vesta/internal/cookbook"
 	"github.com/gtrias/vesta/internal/executor"
+	"github.com/gtrias/vesta/internal/sockettest"
 	"github.com/gtrias/vesta/internal/telemetry"
 )
 
@@ -128,7 +129,7 @@ func newServeOpts(t *testing.T, out io.Writer, listen listenFunc) serveOpts {
 		Exec:    fakeExec{},
 		Store:   st,
 		Keys:    keys,
-		Sock:    filepath.Join(t.TempDir(), "control.sock"),
+		Sock:    filepath.Join(sockettest.Dir(t), "control.sock"),
 		Out:     out,
 		Listen:  listen,
 	}
