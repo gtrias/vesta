@@ -28,6 +28,9 @@ func fakeLaunchctl(t *testing.T, stopFails bool, jobs map[string]string) (dir, l
 			t.Fatal(err)
 		}
 	}
+	if err := os.WriteFile(filepath.Join(dir, "not-found"), mustRead(t, "testdata/print-not-found.txt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	stop := `touch "` + dir + `/$2.stopped"`
 	if stopFails {
 		stop = `echo "Could not stop: Operation not permitted" >&2; exit 1`
@@ -38,7 +41,7 @@ d=` + dir + `
 case "$1" in
 print)
   label=${2##*/}
-  [ -f "$d/$label" ] || { echo 'Could not find service "'"$label"'" in domain for user gui: 501' >&2; exit 113; }
+  [ -f "$d/$label" ] || { cat "$d/not-found" >&2; exit 113; }
   [ "$label" = broken ] && { echo "launchctl: boom" >&2; exit 1; }
   if [ -f "$d/$label.stopped" ] && [ -f "$d/$label.seen" ] && [ -f "$d/$label.after" ]; then cat "$d/$label.after"; exit 0; fi
   [ -f "$d/$label.stopped" ] && touch "$d/$label.seen"
