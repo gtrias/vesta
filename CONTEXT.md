@@ -82,7 +82,7 @@ B: the candidate wins, the reference wins or they tie. The last one on a pair co
 _Avoid_: Verdict on its own, rating, score, vote
 
 **Exam**:
-Not built: the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
+Partly built (the builder of Exercises exists): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
 commits, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
 family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
 for a local model). Unlike an Audition it judges whole tasks, not single steps. Go package `internal/exam`.

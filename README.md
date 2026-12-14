@@ -645,6 +645,25 @@ category a step needs, or the step has no usage, that step's candidate $ is omp'
 The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /auditions/verdicts`, `POST
 /auditions/save`, `POST /auditions/import`) are control routes the web UI may call.
 
+### Exams
+
+An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
+the builder exists so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+[--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
+squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
+merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
+release, bot change, format-only change, lockfile, vendored or generated file. Each one is verified in a throwaway
+clone: the parent must build (`--build`, default `go build ./...` for a Go module), and when the merge added or changed
+tests the check (`--test`, default `go test` of their packages for a Go module) must **fail at the parent with those tests
+applied and pass at the merge**; otherwise the Exercise is judge-graded and marked so. Exercises are spread over repos and
+kinds (fix, feature, refactor, docs), half are marked held out, and the instructions have the PR's own links, mentions and
+trailers stripped. The reference diff stays in the Exercise file, so the Cookbook stays private.
+
+The Exam is written to the Cookbook as `vesta/exams/<name>/exam.json` and `exercises/<id>.json` and committed when the
+Cookbook is a git repository. `exam.json` holds a content hash of every Exercise file: building the same set again leaves
+it as is, another set is refused (`--replace` makes the next version, since reports compare only within one), and an
+edited Exercise file fails `vesta exam ls`, which lists the Exams.
+
 ## Operate
 
 ### Metrics
@@ -820,6 +839,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
+- `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
