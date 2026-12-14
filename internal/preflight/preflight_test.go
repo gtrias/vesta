@@ -290,3 +290,54 @@ func TestMissingDockerIsAnErrorForAnOwnRegistrysRecipes(t *testing.T) {
 		}
 	}
 }
+
+func driverFinding(t *testing.T, env Env) Finding {
+	t.Helper()
+	got := find(Run(context.Background(), host(t), catalog("registry"), env), "nvidia driver")
+	if len(got) != 1 {
+		t.Fatalf("%d nvidia driver findings, want 1: %+v", len(got), got)
+	}
+	return got[0]
+}
+
+func TestDriverCheck(t *testing.T) {
+	proc := "NVRM version: NVIDIA UNIX x86_64 Kernel Module  620.70  Tue Dec  2 18:44:03 UTC 2026\n"
+	env := okEnv()
+	env.ProcVersion = func() string { return proc }
+
+	env.NvidiaSMI = func(context.Context) (string, error) { return "NVIDIA GeForce RTX 3090, 620.70\n", nil }
+	if f := driverFinding(t, env); f.Level != OK || f.Message != "nvidia-smi answers: driver 620.70, kernel module 620.70" {
+		t.Errorf("working nvidia-smi: %+v", f)
+	}
+
+	env.NvidiaSMI = func(context.Context) (string, error) {
+		return "Failed to initialize NVML: Driver/library version mismatch\nNVML library version: 620.85\n", errors.New("exit status 18")
+	}
+	f := driverFinding(t, env)
+	if f.Level != Error || f.Fix != "reboot, or reload the nvidia module" ||
+		f.Message != "nvidia-smi cannot use the driver: the driver and its libraries are two versions (kernel module 620.70, libraries 620.85)" {
+		t.Errorf("mismatch: %+v", f)
+	}
+
+	env.NvidiaSMI = func(context.Context) (string, error) {
+		return "Unable to determine the device handle for GPU 0000:01:00.0", errors.New("exit status 9")
+	}
+	if f := driverFinding(t, env); f.Level != Error || !strings.HasPrefix(f.Message, "nvidia-smi failed: Unable to determine the device handle") {
+		t.Errorf("another failure: %+v", f)
+	}
+
+	env.LookPath = func(file string) (string, error) {
+		if file == "nvidia-smi" {
+			return "", errors.New("not found")
+		}
+		return "/usr/bin/" + file, nil
+	}
+	if f := driverFinding(t, env); f.Level != Warn || !strings.Contains(f.Message, "not on PATH") {
+		t.Errorf("no nvidia-smi: %+v", f)
+	}
+
+	env.NvidiaSMI = nil
+	if got := find(Run(context.Background(), host(t), catalog("registry"), env), "nvidia driver"); len(got) != 0 {
+		t.Errorf("an Env without NvidiaSMI still checks the driver: %+v", got)
+	}
+}

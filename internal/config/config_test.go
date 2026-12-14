@@ -115,18 +115,21 @@ func TestLoadDefaultsWithoutTimingsOrPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	if h.ReadyTimeout() != 15*time.Minute || h.SwitchWait() != 10*time.Minute || h.BodyTimeout() != time.Minute ||
-		h.HostPort() != 18200 {
+		h.CardWait() != 3*time.Minute || h.HostPort() != 18200 {
 		t.Fatalf("defaults: %v %v %v %d", h.ReadyTimeout(), h.SwitchWait(), h.BodyTimeout(), h.HostPort())
 	}
 }
 
 func TestLoadReadsTimingsAndPort(t *testing.T) {
-	h, err := Load(writeHost(t, `{`+minimalFields+`,"timings":{"ready_timeout":"45m","body_timeout":"2m30s"},"container_port":18250}`))
+	h, err := Load(writeHost(t, `{`+minimalFields+`,"timings":{"ready_timeout":"45m","body_timeout":"2m30s","card_wait":"90s"},"container_port":18250}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if h.ReadyTimeout() != 45*time.Minute || h.BodyTimeout() != 150*time.Second || h.HostPort() != 18250 {
 		t.Fatalf("got %v %v %d", h.ReadyTimeout(), h.BodyTimeout(), h.HostPort())
+	}
+	if h.CardWait() != 90*time.Second {
+		t.Fatalf("card_wait = %v, want 1m30s", h.CardWait())
 	}
 	if h.SwitchWait() != DefaultSwitchWait {
 		t.Fatalf("switch_wait = %v, want the default: only the set timings move", h.SwitchWait())
@@ -139,6 +142,7 @@ func TestLoadRejectsBadTimingsAndPort(t *testing.T) {
 		`"timings":{"switch_wait":600}`:      "a duration is a string",
 		`"timings":{"ready_timeout":"0s"}`:   "timings.ready_timeout is 0s; it must be longer than 0",
 		`"timings":{"body_timeout":"-5s"}`:   "timings.body_timeout is -5s",
+		`"timings":{"card_wait":"0s"}`:       "timings.card_wait is 0s; it must be longer than 0",
 		`"container_port":70000`:             "container_port is 70000",
 		`"container_port":-1`:                "container_port is -1",
 		`"yield":["idol-demo"]`:              `yield has "idol-demo"`,

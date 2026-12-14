@@ -54,11 +54,11 @@ vesta host ls                  # the Fleet: each Host's version and whether it a
 
 `vesta ps --json` prints only the list of Deployments. The Host-level warnings that the text output adds under it (cards
 that fell off the bus, a refused Cookbook commit, units stopped for a model, Keeps) are in `vesta metrics --json` as
-`gpu_lost`, `catalog_error`, `held` and `claims`; units stopped for a model and Keeps are in `vesta ps` text only.
+`gpu_lost`, `gpu_unusable`, `catalog_error`, `held` and `claims`; units stopped for a model and Keeps are in `vesta ps` text only.
 
 Deployment `state` is `starting`, `ready`, `drained`, `stopped` or `failed`. For a `failed` one, `detail` is the engine's
 line and `log` the file to read. `cause` says why it is in that state (`cli`, `switch`, `oom`, `timeout`, `gpu-lost`,
-`berth`, `claim-ended`, `orphan`, `start`, `stop`).
+`gpu-unusable`, `berth`, `claim-ended`, `orphan`, `start`, `stop`).
 
 ## Tasks
 
@@ -93,6 +93,7 @@ line and `log` the file to read. `cause` says why it is in that state (`cli`, `s
 | `held` | `vesta free` holds the cards | `vesta free --release`, if the user wants that |
 | `kept` | a Keep protects a unit | `vesta keep --release UNIT`, if the user agrees |
 | `gpu-lost` (503) | a card fell off the PCIe bus | needs a Host reboot; tell the user |
+| `gpu-unusable` (503) | `nvidia-smi` cannot start NVML (driver/library version mismatch, driver not loaded) | reboot the Host or reload the nvidia module; tell the user |
 | `timeout` | the engine did not load in time | read the log in `vesta ps`; raise `timings.ready_timeout` in host.json (restart needed) |
 | `retry` / `stuck` | the Deployment ended, or would not stop | run the command again |
 

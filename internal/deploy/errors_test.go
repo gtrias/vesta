@@ -17,6 +17,8 @@ func TestNotReadyErrorSaysWhyAndWhatToDo(t *testing.T) {
 			"big is failed: exit:3: bad flag (engine log: /logs/big.log); the engine exited with code 3: read the engine log, then vesta up big to try again"},
 		{"gpu lost", Status{Name: "big", State: Failed, Cause: "gpu-lost", Detail: "GPU is lost"},
 			"big is failed: gpu-lost: GPU is lost; the Host needs a reboot"},
+		{"gpu unusable", Status{Name: "big", State: Failed, Cause: "gpu-unusable", Detail: "NVML does not start"},
+			"big is failed: gpu-unusable: NVML does not start; reboot the Host, or reload the nvidia module"},
 		{"claim", Status{Name: "big", State: Drained, Cause: "claim:game", Log: log},
 			"big is drained: claim:game (engine log: /logs/big.log); a claim (game) took the cards: vesta up big once it ends"},
 		{"stopped by down", Status{Name: "big", State: Stopped, Cause: "cli"},

@@ -23,6 +23,7 @@ import (
 	"github.com/gtrias/vesta/internal/cookbook"
 	"github.com/gtrias/vesta/internal/executor/berth"
 	"github.com/gtrias/vesta/internal/install"
+	"github.com/gtrias/vesta/internal/nvml"
 	"github.com/gtrias/vesta/internal/units"
 	"github.com/gtrias/vesta/internal/weights"
 )
@@ -59,6 +60,11 @@ type Env struct {
 	DockerInfo   func(ctx context.Context) error // nil when docker reaches a daemon that answers docker info
 	StoreFree    func(h config.Host) uint64      // free bytes at the store, or at its nearest existing parent
 	Writable     func(dir string) error          // nil when dir can be written
+	// NvidiaSMI runs nvidia-smi once and returns what it printed, stdout and stderr together, and its error; nil skips
+	// the driver check.
+	NvidiaSMI func(ctx context.Context) (string, error)
+	// ProcVersion is the content of /proc/driver/nvidia/version, "" when the module is not loaded.
+	ProcVersion func() string
 }
 
 // Real is the Env of this machine.
@@ -70,7 +76,15 @@ func Real() Env {
 		DockerInfo:   func(ctx context.Context) error { return install.DockerInfo(ctx, "docker") },
 		StoreFree:    weights.Free,
 		Writable:     writable,
+		NvidiaSMI:    nvidiaSMI,
+		ProcVersion:  nvml.ReadProcVersion,
 	}
+}
+
+// nvidiaSMI asks nvidia-smi for each card's name and driver version.
+func nvidiaSMI(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader").CombinedOutput()
+	return string(out), err
 }
 
 func dialSocket(path string) error {
@@ -100,6 +114,7 @@ func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []F
 	if cat != nil {
 		out = append(out, cards(h, cat)...)
 	}
+	out = append(out, driver(ctx, h, env)...)
 	out = append(out, registries(h)...)
 	out = append(out, lab(h, env))
 	out = append(out, berthBin(h, env), berthSocket(h, env))
@@ -125,6 +140,45 @@ func cards(h config.Host, cat *cookbook.Catalog) []Finding {
 		out = append(out, Finding{Level: OK, Check: "cards", Message: strings.Join(h.Cards, ", ") + " known to the Catalog"})
 	}
 	return out
+}
+
+// driver runs nvidia-smi once. A Host that cannot start NVML (the loaded kernel module and the libraries are two
+// versions, the driver is not loaded) is an error that names both versions: its Deployments would wait for a card
+// nothing can grant. No nvidia-smi on the PATH is a warning, as the Sampler and the card checks need it. No finding when
+// the Host has no cards or env cannot run it.
+func driver(ctx context.Context, h config.Host, env Env) []Finding {
+	if env.NvidiaSMI == nil || len(h.Cards) == 0 {
+		return nil
+	}
+	if _, err := env.LookPath("nvidia-smi"); err != nil {
+		return []Finding{{Warn, "nvidia driver", "nvidia-smi is not on PATH, so vesta cannot read the cards",
+			"install the NVIDIA driver, or put its directory on the PATH vesta serve runs with"}}
+	}
+	module := ""
+	if env.ProcVersion != nil {
+		module = env.ProcVersion()
+	}
+	out, err := env.NvidiaSMI(ctx)
+	if err == nil {
+		driver := "unknown"
+		if line, _, _ := strings.Cut(strings.TrimSpace(out), "\n"); line != "" {
+			if _, v, ok := strings.Cut(line, ","); ok {
+				driver = strings.TrimSpace(v)
+			}
+		}
+		msg := "nvidia-smi answers: driver " + driver
+		if m := nvml.ModuleVersion(module); m != "" {
+			msg += ", kernel module " + m
+		}
+		return []Finding{{Level: OK, Check: "nvidia driver", Message: msg}}
+	}
+	text := out + " " + err.Error()
+	if p, ok := nvml.Classify(text, module); ok {
+		return []Finding{{Error, "nvidia driver", "nvidia-smi cannot use the driver: " + p.Detail(), nvml.Fix}}
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+	return []Finding{{Error, "nvidia driver", "nvidia-smi failed: " + first + " (" + err.Error() + ")",
+		"run nvidia-smi and fix what it reports; vesta cannot start a Deployment until it works"}}
 }
 
 // registries checks each Registry has a cards/ directory: one finding per Registry, named when the Host has several.

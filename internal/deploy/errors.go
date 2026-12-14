@@ -19,6 +19,13 @@ func (e gpuLostError) Error() string {
 }
 func (e gpuLostError) Unwrap() error { return ErrGPULost }
 
+// gpuUnusableError is a start refused because no card of this Host can be used; it wraps ErrGPUUnusable. why is the
+// sentence the Sampler built from nvidia-smi's message, with the fix.
+type gpuUnusableError struct{ key, why string }
+
+func (e gpuUnusableError) Error() string { return "start " + e.key + ": gpu-unusable: " + e.why }
+func (e gpuUnusableError) Unwrap() error { return ErrGPUUnusable }
+
 // imageRefusedError is a start of a Registry recipe refused because its image is not in images.allow; it wraps
 // ErrImageRefused.
 type imageRefusedError struct{ key, image string }

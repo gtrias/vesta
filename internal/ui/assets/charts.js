@@ -23,6 +23,8 @@ const MARKERS = {
   claim_ended: { shape: "square", fill: false, color: "warn" },
   gpu_lost: { shape: "triangle", fill: true, color: "danger" },
   gpu_back: { shape: "circle", fill: false, color: "success" },
+  gpu_unusable: { shape: "triangle", fill: true, color: "danger" },
+  gpu_usable: { shape: "circle", fill: false, color: "success" },
 };
 
 // st is the chart state. Times are unix seconds; VRAM values are bytes.
@@ -148,6 +150,8 @@ const EVENT_LABELS = {
   claim_ended: "Game ended",
   gpu_lost: "GPU lost",
   gpu_back: "GPU back",
+  gpu_unusable: "GPU unusable",
+  gpu_usable: "GPU usable",
 };
 
 

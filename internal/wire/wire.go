@@ -135,10 +135,20 @@ func Build(a Adapters) (Handlers, error) {
 			return err == nil && v.Card == ""
 		},
 		Control:      ctl,
+		CardState:    cardState(a.Sampler),
 		Version:      a.Version,
 		Stopping:     a.Stopping,
 		PlanStates:   control.NewPlanCache(cdeps).States,
 		HarnessRoles: a.HarnessRoles,
 	}).Handler())
 	return Handlers{Control: cdeps, Mux: mux, Models: models}, nil
+}
+
+// cardState is what the endpoint's hello says of the cards: those lost and why none can be used. A nil sampler says
+// nothing.
+func cardState(s *telemetry.Sampler) func() ([]string, string) {
+	if s == nil {
+		return nil
+	}
+	return func() ([]string, string) { return s.Lost(), s.Unusable() }
 }
