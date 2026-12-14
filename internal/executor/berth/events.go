@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // Reconnect backoff for a broken events stream: it starts at reconnectMin, doubles up to reconnectMax, and starts over

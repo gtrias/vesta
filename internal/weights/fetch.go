@@ -18,10 +18,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/duration"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 // freeSpace is how Fetch reads the store's free space; tests stub it.

@@ -20,10 +20,10 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 const hostUsage = `host add SSH-TARGET [--remote-vesta PATH]

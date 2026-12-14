@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 const rev = "ed40e7da625f594fc9c4990f5f66be24873c22d7"

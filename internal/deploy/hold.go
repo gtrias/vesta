@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // The wait between attempts to take the hold doubles from holdRetryMin to holdRetryMax (Manager fields, so tests can

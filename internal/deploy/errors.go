@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 // gpuLostError is a start refused because a card of this Host fell off the bus; it wraps ErrGPULost.

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 func decodeMetrics(t *testing.T, rr *httptest.ResponseRecorder) MetricsReply {

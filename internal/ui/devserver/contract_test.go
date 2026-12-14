@@ -5,8 +5,8 @@ package main
 import (
 	"testing"
 
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/executor/executortest"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor/executortest"
 )
 
 // The dev server's fake stands in for Berth in the UI, so it keeps the same contract.

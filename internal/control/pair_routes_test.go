@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/pairing"
 )
 
 // pairMux serves only the pairing route, with the given listen addresses and an empty client store. issued counts the

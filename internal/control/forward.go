@@ -10,9 +10,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/peerapi"
 )
 
 // WritePeerFailure replies 502 with {"error", "code"}: a peer's failure, never a 401 the caller would take for its own.

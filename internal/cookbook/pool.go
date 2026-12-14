@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/strictjson"
+	"github.com/vestahq/vesta/internal/strictjson"
 )
 
 // Pool is one entry of vesta/pools.json: its members in order, strongest first, and whether it may spend the quota a

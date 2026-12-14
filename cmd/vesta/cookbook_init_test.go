@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // initHome points HOME and XDG_CONFIG_HOME at a temp dir, gives git an identity, and returns the dir.

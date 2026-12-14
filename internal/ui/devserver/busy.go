@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // seedBusy makes the last hour look like a Host that Harnesses lean on: Provider calls a Harness reported (some chosen

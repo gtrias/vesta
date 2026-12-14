@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 func TestLockRoundTripAndChecks(t *testing.T) {

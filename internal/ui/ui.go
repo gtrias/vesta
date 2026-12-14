@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/pairing"
 )
 
 //go:embed assets

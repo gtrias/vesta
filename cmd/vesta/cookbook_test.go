@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/install"
 )
 
 func writeFile(t *testing.T, p, body string) {

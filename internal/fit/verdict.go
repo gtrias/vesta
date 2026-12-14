@@ -15,12 +15,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/install/mark"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/units"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 var (

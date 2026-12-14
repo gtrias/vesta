@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gtrias/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/dialect"
 )
 
 // Offer is one model as a set of cards serves it: the recipe a name resolves to there, the launch that recipe pins,

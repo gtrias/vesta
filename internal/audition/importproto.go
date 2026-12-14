@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // ImportReport counts what ImportPrototype added.

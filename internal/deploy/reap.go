@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // killEngine stops r's engine after a failed readiness. The run is already Failed, so reap does

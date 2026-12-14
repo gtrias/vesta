@@ -3,7 +3,7 @@ package ui
 import (
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/clients"
 )
 
 // cookieName is the browser cookie that holds a web client's token.

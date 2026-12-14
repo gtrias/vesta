@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 // syncBuffer is a bytes.Buffer a test may read while the progress line writes to it.

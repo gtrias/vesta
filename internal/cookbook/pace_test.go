@@ -1,7 +1,7 @@
 package cookbook
 
 import (
-	"github.com/gtrias/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/duration"
 	"strings"
 	"testing"
 	"time"

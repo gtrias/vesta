@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/launch"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/launch"
 )
 
 // TestFixturesLoadAndRender writes the fixture cookbook and renders one recipe with the real launch.Render. The

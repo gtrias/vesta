@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
 )
 
 var cards = []string{cookbooktest.Card}

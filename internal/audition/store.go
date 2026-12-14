@@ -16,8 +16,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Roles are the Roles an Audition covers, with where omp keeps the transcripts of the steps they take: the main

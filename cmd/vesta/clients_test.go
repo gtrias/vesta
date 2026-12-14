@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/clients"
 )
 
 func TestParseAddArgs(t *testing.T) {

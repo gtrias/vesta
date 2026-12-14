@@ -51,8 +51,8 @@ config.
 On the new Host, in order:
 
 1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
-   `GOBIN=~/.local/bin go install github.com/gtrias/vesta/cmd/vesta@latest`, or from a clone of
-   [this repo](https://github.com/gtrias/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
+   `GOBIN=~/.local/bin go install github.com/vestahq/vesta/cmd/vesta@latest`, or from a clone of
+   [this repo](https://github.com/vestahq/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
    every Host.
 2. `vesta berth install` downloads the pinned Berth release to `~/.local/bin/berth` (checking its sha256), writes
    `~/.config/berth/berth.toml` when missing, creates `~/.config/systemd/user/` and runs `berth service install` to
@@ -760,7 +760,7 @@ live in the gitignored `scripts/landing/config.local.json`, which only the owner
 logged-in `wrangler` (`npx wrangler login`). `check` also fails when the page names a local file that is not under
 `site/`, except under `docs/`, which is the documentation site.
 
-The pipeline runs from a clone at `~/src/vesta` on either Host (`gtrias/vesta`): on vicuna,
+The pipeline runs from a clone at `~/src/vesta` on either Host (`vestahq/vesta`): on vicuna,
 `refresh` reads `vesta` on alpaca over SSH and `od` talks to OpenDesign directly; on alpaca it is the other way
 round. Each Host needs Node 22 or later, Chrome or Chromium, and its own `wrangler login` to deploy.
 

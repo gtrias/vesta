@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/control"
 )
 
 // plans, pools and roles list a peer that did not answer with its reason.

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // Quant is how a recipe's weights are quantized, as their names say: a label ("Q2_0", "3.05 bpw", "NVFP4") and about

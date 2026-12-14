@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // Target is the Host that serves a model, and what a Pool member resolves to. Peer is nil when this Host serves it. Offer is the model as the serving

@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // manifestFile is the manifest a fetch writes last into a store directory (spec 2026-12-03-weights-in-llos-store).

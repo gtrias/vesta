@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 func init() {

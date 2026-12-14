@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // peerClient is the client name a peer's requests authenticate as.

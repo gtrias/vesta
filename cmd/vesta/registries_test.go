@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // recipeFile is a minimal recipe a Registry directory can hold.

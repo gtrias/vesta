@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Watch consumes the executor's events until ctx ends. It subscribes first, retrying with backoff while the executor is

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/preflight"
 )
 
 func hostCheckFake(t *testing.T, missing string) {

@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 var (

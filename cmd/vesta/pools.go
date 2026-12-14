@@ -14,8 +14,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/duration"
 )
 
 func init() {

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/nvml"
+	"github.com/vestahq/vesta/internal/nvml"
 )
 
 // Sampler writes one Sample per GPU on every tick while a Deployment is active, and one per idleEvery while none is.

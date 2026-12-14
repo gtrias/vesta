@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/apierr"
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/dialect"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/apierr"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // maxBody bounds a request body in bytes by default. A larger body is 413; Server.bodyLimit holds the live value.

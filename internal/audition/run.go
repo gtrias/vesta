@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // systemPrompt is the candidate's system prompt: it writes the next assistant turn of the session its user message

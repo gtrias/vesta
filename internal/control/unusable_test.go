@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // A Host whose nvidia-smi cannot start NVML reports why on every read of its state: ps, status and metrics carry

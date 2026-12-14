@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 func TestWriteResolveErrorStatuses(t *testing.T) {
