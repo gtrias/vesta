@@ -71,45 +71,68 @@ func Build(ctx context.Context, o Options) (Result, error) {
 			t.Remove()
 		}
 	}()
-	for len(res.Exercises) < o.N {
-		progressed := false
-		for _, b := range buckets {
-			if len(res.Exercises) >= o.N {
-				break
-			}
-			if len(b.queue) == 0 {
-				continue
-			}
-			progressed = true
-			c := b.queue[0]
-			b.queue = b.queue[1:]
-			t := trees[b.repo]
-			if t == nil {
-				var err error
-				if t, err = Clone(ctx, c.Repo.Path, o.Timeout); err != nil {
+	// Test-graded Exercises are what the Exam wants most, so first verify only Candidates that have tests, spread over
+	// the repos and kinds; those whose check does not hold are kept as judge-graded fallbacks. Then fill up with the
+	// judge-graded rest, in the same spread.
+	var fallback []Exercise
+	for _, phase := range []bool{true, false} {
+		for len(res.Exercises) < o.N {
+			progressed := false
+			for _, b := range buckets {
+				if len(res.Exercises) >= o.N {
+					break
+				}
+				if len(b.queue) == 0 || (b.queue[0].TestPatch != "") != phase {
+					continue
+				}
+				progressed = true
+				c := b.queue[0]
+				b.queue = b.queue[1:]
+				t := trees[b.repo]
+				if t == nil {
+					var err error
+					if t, err = Clone(ctx, c.Repo.Path, o.Timeout); err != nil {
+						return res, err
+					}
+					trees[b.repo] = t
+				}
+				out, err := t.Verify(ctx, c, o.Commands[c.Repo.Name])
+				if err != nil {
 					return res, err
 				}
-				trees[b.repo] = t
+				if out.Drop != "" {
+					res.Unverified[out.Drop]++
+					continue
+				}
+				if out.Note != "" {
+					res.Unverified[out.Note]++
+				}
+				if phase && out.Exercise.Graded != GradedTests {
+					fallback = append(fallback, out.Exercise)
+					continue
+				}
+				res.Exercises = append(res.Exercises, out.Exercise)
+				if o.Progress != nil {
+					o.Progress(out.Exercise, out)
+				}
 			}
-			out, err := t.Verify(ctx, c, o.Commands[c.Repo.Name])
-			if err != nil {
-				return res, err
-			}
-			if out.Drop != "" {
-				res.Unverified[out.Drop]++
-				continue
-			}
-			if out.Note != "" {
-				res.Unverified[out.Note]++
-			}
-			x := out.Exercise
-			res.Exercises = append(res.Exercises, x)
-			if o.Progress != nil {
-				o.Progress(x, out)
+			if !progressed {
+				break
 			}
 		}
-		if !progressed {
+		if !phase {
 			break
+		}
+		if len(res.Exercises) < o.N {
+			for _, x := range fallback {
+				if len(res.Exercises) >= o.N {
+					break
+				}
+				res.Exercises = append(res.Exercises, x)
+				if o.Progress != nil {
+					o.Progress(x, Outcome{Exercise: x})
+				}
+			}
 		}
 	}
 	slices.SortFunc(res.Exercises, func(a, b Exercise) int { return cmpStr(a.ID, b.ID) })
