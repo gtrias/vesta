@@ -263,7 +263,7 @@ vesta host check
 | `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
 | `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
-| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs, the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
+| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
 
 `--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
 keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
@@ -349,7 +349,8 @@ chat, reasoning, tools, context, speed) run against it, and it stops again.
 The peak card memory the run reached becomes a `measured` event that `fit` reads; a passing proof goes first in the
 Cookbook recipe's `proof` list, committed and pushed; the lab's run record is kept in `~/.local/share/vesta/proofs`. It
 prints the verdict, decode and prefill speed and the peak, and **exits 1 when a gate fails**. It runs for minutes and
-needs `python3` and the whole Registry clone. `--json` prints `{recipe, deployment, passed, gates, failed, tps, prefill,
+needs `python3` and the whole Registry clone (its `lab/`); only `prove` does, and without either it fails before loading
+anything, naming both. `--json` prints `{recipe, deployment, passed, gates, failed, tps, prefill,
 served, peak_vram, evidence, path, commit, push_error, note, running}`.
 
 ### `vesta publish`

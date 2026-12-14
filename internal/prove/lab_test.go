@@ -145,7 +145,27 @@ func TestRegistryLabNeedsTheWholeClone(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, l := fakeRecipe(cookbooktest.Weights)
-	if _, err := (Registry{Dir: dir}).Open(context.Background(), r, l); err == nil || !strings.Contains(err.Error(), "no lab/lab.py") {
-		t.Fatalf("Open error = %v, want the missing lab named", err)
+	if _, err := (Registry{Dir: dir}).Open(context.Background(), r, l); err == nil || !strings.Contains(err.Error(), "no lab/lab.py") ||
+		!strings.Contains(err.Error(), "python3") {
+		t.Fatalf("Open error = %v, want the missing lab named with python3 as the other need", err)
+	}
+}
+
+// Without the interpreter prove says so, naming python3 and the lab/ it also needs, instead of exec's bare "not found".
+func TestRegistryLabNeedsPython(t *testing.T) {
+	root := newClone(t, fakeLabPy)
+	g := Registry{Dir: filepath.Join(root, "registry"), Cookbook: cookbooktest.New(t).Dir, Python: "vesta-no-such-python3"}
+	r, l := fakeRecipe(cookbooktest.Weights)
+	_, err := g.Open(context.Background(), r, l)
+	if err == nil {
+		t.Fatal("Open succeeded without an interpreter")
+	}
+	for _, want := range []string{"vesta-no-such-python3 is not on the PATH", "python3", "lab/", "install Python 3"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("Open error = %q, want %q in it", err, want)
+		}
+	}
+	if list := gitOut(t, root, "worktree", "list"); strings.Count(list, "\n") != 0 {
+		t.Fatalf("worktrees left after the refusal:\n%s", list)
 	}
 }
