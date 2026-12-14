@@ -80,6 +80,9 @@ func eachClient(h config.Host, cat *cookbook.Catalog, peers []fleet.Peer, keys *
 			out = append(out, Finding{Level: LevelError, Harness: hr.Name(), Client: c.Name, Message: err.Error()})
 			continue
 		}
+		if s.Empty != "" {
+			out = append(out, Finding{Level: LevelWarn, Harness: hr.Name(), Client: c.Name, Message: s.Empty})
+		}
 		fs, err := fn(hr, s)
 		if err != nil {
 			out = append(out, Finding{Level: LevelError, Harness: hr.Name(), Client: c.Name, Message: err.Error()})

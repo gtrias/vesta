@@ -63,14 +63,28 @@ func TestCookbookCheckOK(t *testing.T) {
 	}
 }
 
-func TestCookbookCheckReportsProblems(t *testing.T) {
+// A launch with no entry in dialects.json and no built-in default is a warning, not an error: it answers, untranslated.
+func TestCookbookCheckWarnsOfALaunchWithoutADialect(t *testing.T) {
 	fixture(t, `{}`)
+	var out bytes.Buffer
+	if err := cookbookCheck(&out); err != nil {
+		t.Fatalf("a missing dialect fails the check: %v", err)
+	}
+	want := "ok    cookbook: 1 recipe\nwarn  dialect: launch l (rtx/m.l): reasoning effort is not translated, " +
+		"requests go to the engine as sent; add the launch to vesta/dialects.json to translate it\n1 ok, 1 warn, 0 error\n"
+	if out.String() != want {
+		t.Fatalf("got %q, want %q", out.String(), want)
+	}
+}
+
+func TestCookbookCheckReportsProblems(t *testing.T) {
+	fixture(t, `{"l": "nope"}`)
 	var out bytes.Buffer
 	err := cookbookCheck(&out)
 	if err == nil {
-		t.Fatal("missing dialect: want error")
+		t.Fatal("unknown dialect: want error")
 	}
-	if !strings.HasPrefix(out.String(), "error cookbook: ") || !strings.Contains(out.String(), "no dialect") || !strings.HasSuffix(out.String(), "\n0 ok, 0 warn, 1 error\n") {
+	if !strings.HasPrefix(out.String(), "error cookbook: ") || !strings.Contains(out.String(), "unknown dialect") || !strings.HasSuffix(out.String(), "\n0 ok, 0 warn, 1 error\n") {
 		t.Fatalf("output lacks the problem or the summary: %q", out.String())
 	}
 	if err.Error() != "cookbook check: 1 error" {
@@ -101,7 +115,7 @@ func TestCookbookCheckHonorsJSON(t *testing.T) {
 		t.Fatalf("output %q has keys %v, want exactly ok, recipes and findings", out.String(), keys)
 	}
 
-	fixture(t, `{}`)
+	fixture(t, `{"l": "nope"}`)
 	out.Reset()
 	err := run([]string{"--json", "cookbook", "check"}, &out, &errb)
 	if err == nil || errors.Is(err, errUsage) {
@@ -112,7 +126,7 @@ func TestCookbookCheckHonorsJSON(t *testing.T) {
 		Findings []finding
 	}
 	if err := json.Unmarshal(out.Bytes(), &bad); err != nil || bad.OK || len(bad.Findings) != 1 ||
-		bad.Findings[0].Level != "error" || bad.Findings[0].Check != "cookbook" || !strings.Contains(bad.Findings[0].Message, "no dialect") {
+		bad.Findings[0].Level != "error" || bad.Findings[0].Check != "cookbook" || !strings.Contains(bad.Findings[0].Message, "unknown dialect") {
 		t.Fatalf("output %q: %+v, %v; want the problem as an error finding", out.String(), bad, err)
 	}
 }
