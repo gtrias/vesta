@@ -377,18 +377,23 @@ sign-in.
 vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD]
                  [--timeout 600] [--replace]
 vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
-vesta exam ls
+vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
+               [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
+vesta exam rm EXAM ID...
+vesta exam ls [EXAM]
 ```
 
-Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far only the builder
-and the Probe exist. `build` and `ls` run locally, not through the daemon, and read and write the Cookbook; `probe` calls the
-Host's endpoint.
+Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far the builder, the
+Probe and your own Exercises exist. `build`, `add`, `rm` and `ls` run locally, not through the daemon, and read and write the
+Cookbook; `probe` calls the Host's endpoint.
 
 | Subcommand | What it does |
 | --- | --- |
 | `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
 | `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
-| `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts; an Exercise file edited after the freeze is an error |
+| `add` | adds one Exercise you choose to an Exam, from a commit, a merged pull request, an omp session or a task you write; verifies it like `build` does, prints what it verified, and saves the Exam as its next version (a new Exam starts at version 1), committed when the Cookbook is a git repository |
+| `rm` | takes Exercises out of an Exam, which becomes its next version; an Exam keeps at least one |
+| `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts, or with an Exam's name the Exercises of that Exam; an Exercise file edited after the freeze is an error |
 
 An Exercise is test-graded when its check fails at the parent with the merge's tests applied and passes at the merge,
 and judge-graded otherwise. A second `build` of the same set changes nothing; another set under the same name is refused
@@ -398,6 +403,20 @@ unless `--replace`, which makes the next version.
 duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; default `go build ./...` for a Go module),
 `--test COMMAND` (the check; `{files}` stands for the merge's test files; default `go test` of the merge's test packages for a Go module, else the Exercise is
 judge-graded), `--timeout SECONDS` (600), `--replace`.
+
+`add` takes exactly one entry point. `--commit COMMIT` makes the Exercise of a commit: its first parent is the start, its message the
+instructions and its diff, without the test files, the reference. `--pr N` is the same for merged pull request N, found with `gh`
+(its title and body are the instructions). `--session ID` takes an omp session (a unique part of its id, or the path of its file): its
+first message is the task, the last commit before it started the start and the last commit made while it ran the reference.
+`--base COMMIT --task TEXT` is a task you write, starting at that commit. None of them applies the size, goal and kind
+filters of `build`. Flags: `--repo PATH` (the current directory; for `--session`, the directory it ran in), `--reference COMMIT` (the
+commit that does a task you wrote, or replaces a session's fix), `--task TEXT` (the instructions; replaces the commit's or the
+session's), `--check COMMAND` (the check: it must fail at the start, with the reference's test files applied, and pass at the
+reference, which a task you wrote must name with `--reference`; `{files}` stands for those test files; if it does not hold, or there
+is no check and the reference changed no test, a judge grades the Exercise and the output says why), `--build COMMAND` (must pass at
+the start; default `go build ./...` for a Go module), `--kind fix|feature|refactor|docs` (default: guessed), `--timeout SECONDS`
+(600 for each build or check). An Exercise already in the Exam changes nothing; another under the same id is refused.
+`--json` prints `{exam, version, hash, exercises, id, kind, source, graded, verified, note, unchanged, commit}`.
 
 `probe` flags: `--candidate MODEL` (required; an alias or Pool the endpoint serves), `--client NAME` (`exam`; the Client whose
 key file `~/.config/vesta/keys/NAME.key` is sent, made by `vesta clients add NAME --harness other`), `--url URL` (default:
