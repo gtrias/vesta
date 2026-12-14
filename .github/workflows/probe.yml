@@ -1,0 +1,11 @@
+name: probe
+on: pull_request
+jobs:
+  p:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-latest, macos-26, macos-15-xlarge, macos-14-xlarge, macos-13]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: uname -m
