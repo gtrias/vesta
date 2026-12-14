@@ -222,8 +222,8 @@ giving the cards up to a game; Vesta reaches it only through its own interface, 
 _Avoid_: runner, broker, scheduler
 
 **Yield**:
-A systemd user unit of a Host that gives up the card to a Deployment: host.json lists it, and a start whose card is
-contested stops it when it is active. Vesta never starts it again.
+A systemd user unit (on a Mac, a launchd job by label) of a Host that gives up the card to a Deployment: host.json lists
+it, and a start whose card is contested stops it when it is active. Vesta never starts it again.
 _Avoid_: preempt, kill, evict
 
 **Keep**:

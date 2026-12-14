@@ -27,6 +27,7 @@ import (
 	"github.com/gtrias/vesta/internal/nvml"
 	"github.com/gtrias/vesta/internal/units"
 	"github.com/gtrias/vesta/internal/weights"
+	"github.com/gtrias/vesta/internal/yield"
 )
 
 // Levels of a Finding, the same ones the Harness checks of internal/clients report.
@@ -64,13 +65,16 @@ type Env struct {
 	// NvidiaSMI runs nvidia-smi once and returns what it printed, stdout and stderr together, and its error; nil skips
 	// the driver check.
 	NvidiaSMI func(ctx context.Context) (string, error)
+	// KeepAlive reports whether launchd restarts the job label when it exits; nil skips the check of the yield jobs
+	// (Hosts that are not a Mac).
+	KeepAlive func(ctx context.Context, label string) (bool, error)
 	// ProcVersion is the content of /proc/driver/nvidia/version, "" when the module is not loaded.
 	ProcVersion func() string
 }
 
 // Real is the Env of this machine.
 func Real() Env {
-	return Env{
+	env := Env{
 		LookPath:     exec.LookPath,
 		DialSocket:   dialSocket,
 		NixAvailable: install.NixRunner{}.Available,
@@ -80,6 +84,10 @@ func Real() Env {
 		NvidiaSMI:    nvidiaSMI,
 		ProcVersion:  nvml.ReadProcVersion,
 	}
+	if runtime.GOOS == "darwin" {
+		env.KeepAlive = yield.NewLaunchd(os.Getuid()).KeepAlive
+	}
+	return env
 }
 
 // nvidiaSMI asks nvidia-smi for each card's name and driver version.
@@ -118,6 +126,7 @@ func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []F
 	out = append(out, driver(ctx, h, env)...)
 	out = append(out, registries(h)...)
 	out = append(out, lab(h, env))
+	out = append(out, yieldJobs(ctx, h, env)...)
 	if h.ExecutorKind(runtime.GOOS) == config.ExecutorBerth {
 		out = append(out, berthBin(h, env), berthSocket(h, env))
 	}
@@ -128,6 +137,30 @@ func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []F
 	out = append(out, store(h, env))
 	out = append(out, sources(h, env)...)
 	out = append(out, adopted(h)...)
+	return out
+}
+
+// yieldJobs warns about each launchd job of host.json's yield that has KeepAlive: launchd starts it again as soon as
+// Vesta has stopped it, so the card is not free for the Deployment, and Vesta never stops it a second time.
+func yieldJobs(ctx context.Context, h config.Host, env Env) []Finding {
+	if env.KeepAlive == nil || len(h.Yield) == 0 {
+		return nil
+	}
+	var out []Finding
+	for _, label := range h.Yield {
+		keep, err := env.KeepAlive(ctx, label)
+		switch {
+		case err != nil:
+			out = append(out, Finding{Warn, "yield", fmt.Sprintf("cannot read the launchd job %s: %v", label, err),
+				"check that launchctl runs for this user, from the login session of the Host"})
+		case keep:
+			out = append(out, Finding{Warn, "yield", fmt.Sprintf("%s has KeepAlive, so launchd starts it again after vesta stops it and it holds the card again", label),
+				fmt.Sprintf("remove KeepAlive from its plist and `launchctl bootout gui/$(id -u)/%s && launchctl bootstrap gui/$(id -u) PLIST`, or take it out of yield", label)})
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, Finding{Level: OK, Check: "yield", Message: fmt.Sprintf("%d launchd jobs, none has KeepAlive", len(h.Yield))})
+	}
 	return out
 }
 

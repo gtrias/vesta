@@ -341,3 +341,36 @@ func TestDriverCheck(t *testing.T) {
 		t.Errorf("an Env without NvidiaSMI still checks the driver: %+v", got)
 	}
 }
+
+// A yield job with KeepAlive is a warning that names it and the fix; a job launchctl cannot read is one too; jobs without
+// it are one ok; a Host that is not a Mac (no KeepAlive reader) or lists none has no finding.
+func TestYieldJobsWarnWhenLaunchdRestartsThem(t *testing.T) {
+	h := host(t)
+	h.Yield = []string{"com.example.plain", "com.example.kept", "com.example.broken"}
+	env := okEnv()
+	env.KeepAlive = func(_ context.Context, label string) (bool, error) {
+		switch label {
+		case "com.example.kept":
+			return true, nil
+		case "com.example.broken":
+			return false, errors.New("launchctl: boom")
+		}
+		return false, nil
+	}
+	got := find(Run(context.Background(), h, catalog("cookbook"), env), "yield")
+	if len(got) != 2 || got[0].Level != Warn || !strings.Contains(got[0].Message, "com.example.kept has KeepAlive") ||
+		!strings.Contains(got[0].Fix, "remove KeepAlive") || got[1].Level != Warn || !strings.Contains(got[1].Message, "boom") {
+		t.Fatalf("findings = %v, want a KeepAlive warning for com.example.kept and one for com.example.broken", got)
+	}
+
+	h.Yield = []string{"com.example.plain"}
+	got = find(Run(context.Background(), h, catalog("cookbook"), env), "yield")
+	if len(got) != 1 || got[0].Level != OK {
+		t.Fatalf("findings = %v, want one ok", got)
+	}
+
+	env.KeepAlive = nil
+	if got := find(Run(context.Background(), h, catalog("cookbook"), env), "yield"); len(got) != 0 {
+		t.Fatalf("findings = %v, want none without a KeepAlive reader", got)
+	}
+}

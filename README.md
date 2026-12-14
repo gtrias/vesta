@@ -33,7 +33,7 @@ The examples below use three Hosts: alpaca (RTX 5090), vicuna (RTX 3090) and gua
 
 ## How it fits together
 
-`vesta serve` runs on each Host as a systemd user unit and does three things:
+`vesta serve` runs on each Host as a systemd user unit (a LaunchAgent on a Mac) and does three things:
 
 - It serves the endpoint on port 7700: an OpenAI- and Anthropic-compatible API that Clients call with their own keys,
   with Dialect translation of reasoning effort per engine. It starts the model a request names and forwards the request
@@ -87,6 +87,34 @@ On the new Host, in order:
    enable-linger` keeps it running without a login session.
 
 Then [connect a Harness](#connect-a-harness) and, for a second Host, [join the Fleet](#join-a-fleet).
+
+### Run `vesta serve` on a Mac
+
+On macOS (Apple Silicon, [ADR 0018](docs/adr/0018-hosts-without-berth-run-a-local-executor.md)) there is no Berth and
+no systemd, so steps 2 and 7 differ: steps 1 and 3 to 6 are the same, with `go build` run on the Mac or the
+`vesta-darwin-arm64` build of CI put at `~/.local/bin/vesta`. `vesta serve` runs as a LaunchAgent of your own user,
+`app.getvesta.vesta`, loaded in your GUI session: it runs while you are logged in, and no `sudo` is involved. In a clone
+of this repo:
+
+```sh
+mkdir -p ~/Library/LaunchAgents ~/.local/state/vesta
+sed "s|@HOME@|$HOME|g" deploy/app.getvesta.vesta.plist.in > ~/Library/LaunchAgents/app.getvesta.vesta.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.getvesta.vesta.plist
+```
+
+launchd has no `~` or `%h`, hence the `sed`. The agent starts at load and again after a crash or a kill (`KeepAlive`
+with `SuccessfulExit` false, so a clean exit stays stopped), waits up to 270 seconds when it is stopped, as
+`vesta.service` does (`ExitTimeOut`: serve drains for up to 2 minutes, then stops the engines for up to 2 more), and runs
+as `ProcessType` Interactive so launchd does not throttle it as a background job. Its output goes to
+`~/.local/state/vesta/serve.log`, which launchd does not rotate and Vesta does not cap yet. To stop it and take it away:
+
+```sh
+launchctl bootout gui/$(id -u)/app.getvesta.vesta
+rm ~/Library/LaunchAgents/app.getvesta.vesta.plist
+```
+
+After an update, `launchctl kickstart -k gui/$(id -u)/app.getvesta.vesta` restarts it. [Yield](#start-and-stop) takes
+launchd labels on a Mac.
 
 ### Moving existing services in
 
@@ -304,13 +332,19 @@ routing to that Host: a Pool moves on to its next member, an Alias pinned to it 
 Deployment, claim or hold ahead of it says so under its row in `vesta ps`: whatever holds the card is then outside vesta,
 or the card does not answer.
 
-A start whose card is contested (other processes hold memory the recipe needs) first stops the systemd user units that
-`yield` in `host.json` lists and that are active, then judges the card again on a fresh sample: a demo that keeps a
-model in GPU memory gives the card up instead of refusing the start with a 409. Vesta never starts a unit again; `vesta
+A start whose card is contested (other processes hold memory the recipe needs) first stops the systemd user units (on a
+Mac, the launchd jobs, see below) that `yield` in `host.json` lists and that are active, then judges the card again on a
+fresh sample: a demo that keeps a model in GPU memory gives the card up instead of refusing the start with a 409. Vesta never starts a unit again; `vesta
 ps` says which it stopped, for which Deployment and when, and the start's refusal, if the card is still short, names
 them. List only units that hold the card and that you can run again by hand. `vesta.service` cannot be listed, and
 nothing outside the list is stopped. The same stop happens before an OOM refusal of a Deployment whose engine ran out of
 memory, since the unit may be what held the card then.
+
+On a Mac `yield` lists launchd labels of your own LaunchAgents (`"com.example.idol-demo"`; `app.getvesta.vesta`, which
+runs `vesta serve`, cannot be listed). A job is active when `launchctl print gui/UID/LABEL` shows it running; Vesta stops
+it with `launchctl stop LABEL`, waits for its process to exit and leaves the job loaded, and you start it again with
+`launchctl kickstart gui/$(id -u)/LABEL`. A job with `KeepAlive` in its plist would be restarted by launchd the moment it
+stops and take the card back, so give a yielded job no `KeepAlive`; `vesta host check` warns about each one that has it.
 
 A unit you are using must not be stopped: **keep** the card for it. `vesta keep idol-demo.service` (or the pin on its
 card, under "Outside vesta" in the web UI, which lists every unit `yield` names with whether it runs) stops Vesta from
@@ -823,7 +857,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
 - `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
 - `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
-- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
+- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
 - `peer join`, `peer leave --name NAME`: the other half of `host add` and `host rm`, run over SSH; not by hand.
 - `cookbook init [DIR]`: create your own Cookbook ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). `cookbook` in `host.json` is set when the file exists without one; with no file, or one that names a Cookbook, the line to put there is printed. Works offline and without the daemon; `--json` prints `{dir, files, committed, host, line, note}`.
 - `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
@@ -874,7 +908,7 @@ not know.
 | `torrent.max_upload` | `"256K"` | bytes per second, optionally with `K` or `M` | aria2c's upload limit during a torrent download |
 | `serve_weights` | `false` | | let the Fleet's peers fetch this Host's verified weights (their `peers` source) |
 | `images.allow` | `ghcr.io/sybil-solutions`, `ghcr.io/0xsero`, `vllm/vllm-openai`, `lmsysorg/sglang`, `ghcr.io/ggml-org` | repository prefixes (an empty list allows none) | the container images a Registry recipe may start; another one is refused at `up`, the Models view and `host check` until its repository is listed or `up --allow-image` allows it once. The Cookbook's own recipes are trusted ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) |
-| `yield` | none | service unit names, not `vesta.service` | systemd user units (`"idol-demo.service"`) a start with a contested card stops first |
+| `yield` | none | service unit names, not `vesta.service`; on a Mac launchd labels, not `app.getvesta.vesta` | systemd user units (`"idol-demo.service"`), on a Mac launchd jobs (`"com.example.idol-demo"`), that a start with a contested card stops first |
 
 ```json
 {"timings": {"ready_timeout": "30m"}, "container_port": 18250}

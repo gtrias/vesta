@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Vesta control plane (vesta serve) as a LaunchAgent of the logged-in user: the macOS counterpart of vesta.service.
+     launchd does not expand ~ or %h, so install it with: sed "s|@HOME@|$HOME|g" app.getvesta.vesta.plist.in
+     > ~/Library/LaunchAgents/app.getvesta.vesta.plist (README, "Set up a Host"). -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>app.getvesta.vesta</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>@HOME@/.local/bin/vesta</string>
+		<string>serve</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- Restart=on-failure: start again after a crash or a kill, not after a clean exit. -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<!-- RestartSec=5 -->
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<!-- TimeoutStopSec=270: serve drains up to 2m for in-flight requests, then up to 2m to stop engines. After this
+	     many seconds launchd kills what is left of the job. -->
+	<key>ExitTimeOut</key>
+	<integer>270</integer>
+	<!-- Keeps launchd from throttling a GPU server as a background job. -->
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<!-- launchd does not rotate this file. -->
+	<key>StandardOutPath</key>
+	<string>@HOME@/.local/state/vesta/serve.log</string>
+	<key>StandardErrorPath</key>
+	<string>@HOME@/.local/state/vesta/serve.log</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>@HOME@/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+</dict>
+</plist>

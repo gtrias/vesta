@@ -62,5 +62,5 @@ func (m *Manager) Yielded() []Yielded {
 	return append([]Yielded{}, m.yielded...)
 }
 
-// SetYielder sets what stops the units of host.json's yield (yield.Units by default). Call it before the Manager serves.
+// SetYielder sets what stops the units of host.json's yield (the service manager of the OS, yield.For, by default). Call it before the Manager serves.
 func (m *Manager) SetYielder(y Yielder) { m.yielder = y }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -82,8 +83,9 @@ type Host struct {
 	// ServeWeights lets the Fleet's peers fetch this Host's verified weights from its endpoint (their "peers" source).
 	ServeWeights bool `json:"serve_weights,omitempty"`
 
-	// Yield lists the systemd user units that give up the card to a Deployment: a start whose card is contested
-	// stops each of them that is active, then judges the card again. Nothing starts them again.
+	// Yield lists the jobs that give up the card to a Deployment: systemd user units on Linux, launchd labels on
+	// macOS. A start whose card is contested stops each of them that is active, then judges the card again. Nothing
+	// starts them again.
 	Yield []string `json:"yield,omitempty"`
 
 	// Images is what container images a Registry recipe may start.
@@ -303,12 +305,21 @@ func (h Host) HostPort() int {
 	return h.ContainerPort
 }
 
+// LaunchdLabel is the label of the LaunchAgent that runs `vesta serve` on a Mac (deploy/app.getvesta.vesta.plist.in).
+const LaunchdLabel = "app.getvesta.vesta"
+
 // yieldUnit is a systemd service unit name; it cannot start with "-", which systemctl would read as an option.
 var yieldUnit = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9:_.@-]*\.service$`)
 
-// validate reports the first timing that is not positive, container port outside 1 to 65535 or yield entry that is not
-// the name of a service unit other than vesta's own.
-func (h Host) validate() error {
+// yieldLabel is a launchd label; it cannot start with "-", which launchctl would read as an option.
+var yieldLabel = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.@-]*$`)
+
+// validate checks h for the operating system it runs on.
+func (h Host) validate() error { return h.validateOn(runtime.GOOS) }
+
+// validateOn reports the first timing that is not positive, container port outside 1 to 65535 or yield entry that is
+// not the name of a job of the service manager of goos (a runtime.GOOS value) other than vesta's own.
+func (h Host) validateOn(goos string) error {
 	if h.Executor != "" && h.Executor != ExecutorBerth && h.Executor != ExecutorLocal {
 		return fmt.Errorf("executor is %q; it must be %q or %q", h.Executor, ExecutorBerth, ExecutorLocal)
 	}
@@ -324,7 +335,10 @@ func (h Host) validate() error {
 		return fmt.Errorf("container_port is %d; it must be a port from 1 to 65535", h.ContainerPort)
 	}
 	for _, u := range h.Yield {
-		if !yieldUnit.MatchString(u) || u == "vesta.service" {
+		switch {
+		case goos == "darwin" && (!yieldLabel.MatchString(u) || u == LaunchdLabel):
+			return fmt.Errorf("yield has %q; each entry must be the label of a launchd job, such as \"com.example.idol-demo\", other than %s", u, LaunchdLabel)
+		case goos != "darwin" && (!yieldUnit.MatchString(u) || u == "vesta.service"):
 			return fmt.Errorf("yield has %q; each entry must be the name of a systemd user service, such as \"idol-demo.service\", other than vesta.service", u)
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/gtrias/vesta/internal/control"
 	"github.com/gtrias/vesta/internal/deploy"
 	"github.com/gtrias/vesta/internal/duration"
+	"github.com/gtrias/vesta/internal/yield"
 )
 
 func init() {
@@ -233,8 +235,8 @@ func runPs(args []string, out io.Writer) error {
 		printWrapped(out, "", "  ", fmt.Sprintf("gpu-unusable: %s: %s", cmp.Or(hostName, "this Host"), ans.GPUUnusable))
 	}
 	for _, y := range ans.Yielded {
-		printWrapped(out, "", "  ", fmt.Sprintf("yielded: %s was stopped %s for %s; vesta does not start it again (systemctl --user start %s)",
-			y.Unit, fmtAgo(time.Now(), y.At), y.For, y.Unit))
+		printWrapped(out, "", "  ", fmt.Sprintf("yielded: %s was stopped %s for %s; vesta does not start it again (%s)",
+			y.Unit, fmtAgo(time.Now(), y.At), y.For, yield.StartCommand(runtime.GOOS, y.Unit)))
 	}
 	for _, line := range keptLines(ans.Kept) {
 		printWrapped(out, "", "  ", line)
