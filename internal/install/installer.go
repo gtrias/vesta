@@ -57,6 +57,8 @@ var (
 	// ErrNothing: the recipe's launch has no Nix package, no container image and no weights of the store, so there is
 	// nothing to install.
 	ErrNothing = errors.New("nothing to install")
+	// ErrNotInstallable: the launch's install is a pip or shell hint, which Vesta does not run.
+	ErrNotInstallable = errors.New("not installable by Vesta")
 	// ErrBusy: another launch is installing; a Host installs one at a time.
 	ErrBusy = errors.New("another install is running")
 	// ErrNoDocker: a container image is to be pulled and docker does not answer.
@@ -170,6 +172,9 @@ func (i *Installer) StartFrom(name string, force bool, source string) (Status, e
 		return Status{}, err
 	}
 	l := v.Launch
+	if hint, ok := l.ManualInstall(); ok {
+		return Status{}, fmt.Errorf("%s: %w: run %s", l.ID, ErrNotInstallable, hint)
+	}
 	var out string
 	if l.Nix != nil {
 		var ok bool

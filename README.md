@@ -319,7 +319,9 @@ links the weights into the run directory, runs `archive.prepare` there once (`${
 `command` too) and writes the mark last. A changed archive is a changed pin, so a recipe's proofs of the old build stop
 counting, and `--force` does not download an archive again whose directory is already there. The Cookbook example in
 `internal/cookbook/testdata/apple` has the Apple cards (`cards/apple/`, `unifiedMemory`, backend `metal`), the llama.cpp
-Metal engine profile and a small recipe to copy.
+Metal engine profile and a small recipe to copy. `vesta cookbook init` on a Mac writes the Apple cards and the Metal engine profile into the new Cookbook. A Registry
+Metal launch whose `install` is a plain `https://...tar.gz#sha256=<hex>` is read as the archive kind. A host launch
+whose `install` is a pip or shell hint is not installable by Vesta: `vesta install` refuses it and prints the hint.
 
 The install checks the disk where each part lands, and adds the parts that share a filesystem: the weights to fetch in
 the store, the preparation in the run directory (`needs.disk_gb` of a launch with `prepare` is what the preparation

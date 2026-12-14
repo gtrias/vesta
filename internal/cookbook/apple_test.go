@@ -70,3 +70,34 @@ func TestCheckRejectsAnUnpinnedArchive(t *testing.T) {
 }
 
 const sha64 = "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b"
+
+func TestRegistryMetalInstallIsTheArchiveKind(t *testing.T) {
+	url := "https://h/llama-macos-arm64.tar.gz"
+	for _, install := range []string{url + "#sha256=" + sha64, "archive:" + url + "#sha256=" + sha64} {
+		raw := `{"id":"x","kind":"host","backend":"metal","install":"` + install + `"`
+		if install[0] == 'a' {
+			raw += `,"archive":{}`
+		}
+		l, err := parseLaunch([]byte(raw + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u, s, ok := l.ArchivePin(); !ok || u != url || s != sha64 {
+			t.Errorf("%q: pin %q %q %v", install, u, s, ok)
+		}
+		if _, ok := l.ManualInstall(); ok {
+			t.Errorf("%q is manual", install)
+		}
+	}
+	other, _ := parseLaunch([]byte(`{"id":"x","kind":"host","backend":"cuda","install":"` + url + `#sha256=` + sha64 + `"}`))
+	if _, _, ok := other.ArchivePin(); ok {
+		t.Error("a non-Metal launch became an archive")
+	}
+}
+
+func TestManualInstallHint(t *testing.T) {
+	l := Launch{Kind: "host", Install: "python3 -m pip install mlx-lm"}
+	if h, ok := l.ManualInstall(); !ok || h != "python3 -m pip install mlx-lm" {
+		t.Errorf("got %q %v", h, ok)
+	}
+}
