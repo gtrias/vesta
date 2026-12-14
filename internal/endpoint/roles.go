@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // chooseRequest is the POST /v1/vesta/choose body: the Role of the calling Client's Harness to choose a model for.

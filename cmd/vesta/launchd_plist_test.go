@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // plistDict is the top-level dict of a property list as key -> value: the text of a string or integer, else the name of

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/nvml"
+	"github.com/vestahq/vesta/internal/nvml"
 )
 
 // Sampler writes one Sample per GPU on every tick while a Deployment is active, and one per idleEvery while none is.
@@ -207,8 +207,10 @@ func NewSampler(st *Store, host string, usage func(context.Context) (map[string]
 
 // UseMetal makes s read an Apple Silicon Mac's GPU and RAM instead of nvidia-smi and /proc/meminfo. A Mac has one
 // integrated GPU, so no card can fall off the bus and the gpu_lost events never fire.
-func (s *Sampler) UseMetal() {
-	s.src, s.trackLost = newMetalSource(), false
+//
+// limit is the GPU memory limit in bytes, read at every sample: it is Sample.VRAMTotal.
+func (s *Sampler) UseMetal(limit func() uint64) {
+	s.src, s.trackLost = newMetalSource(limit), false
 	s.hostRAM = HostRAM
 }
 

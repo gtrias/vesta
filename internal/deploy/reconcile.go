@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Reconcile stops the engines vesta would have started on this Host that this Manager has no live run for, so

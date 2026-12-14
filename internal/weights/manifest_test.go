@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // installed writes into the store dir of org/m@rev the files with the given sizes and a manifest completing keys.

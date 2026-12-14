@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // wrapperWait is how long a Deployment waits for the card before Berth refuses it (passed to the wrapper as --wait).

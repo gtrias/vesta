@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // The values below come from the prototype's Python (hashlib.sha1 on the same strings, which name the provider by its old

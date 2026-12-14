@@ -1,4 +1,4 @@
-module github.com/gtrias/vesta
+module github.com/vestahq/vesta
 
 go 1.27
 

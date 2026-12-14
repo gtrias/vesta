@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 // lockResult is what `cookbook lock` did for one pin.

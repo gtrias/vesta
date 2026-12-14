@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // maxKeep bounds what the tally holds of a response it parses: a streamed line, or a whole non-stream body, over this

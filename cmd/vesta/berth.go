@@ -4,13 +4,13 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 
-	"github.com/gtrias/vesta/internal/executor/berth"
+	"github.com/vestahq/vesta/internal/executor/berth"
 )
 
 func init() {

@@ -3,7 +3,7 @@ package deploy
 import (
 	"strings"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Cause is why a Deployment was requested, stopped, drained or failed: the token Status.Cause and an Event's cause

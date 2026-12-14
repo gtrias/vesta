@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 func startWatch(t *testing.T, m *Manager) {

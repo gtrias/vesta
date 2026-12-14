@@ -10,17 +10,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/install/mark"
-	"github.com/gtrias/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/install/mark"
+	"github.com/vestahq/vesta/internal/weights"
 )
 
 // Machine is a fit.Machine with a fixed room, the Nix store paths it has and the container images docker has. The zero
 // Machine has unknown room, which never says no, an empty Nix store and every image.
 type Machine struct {
 	RAM, DiskFree uint64
+	// WiredLimitMiB is sysctl iogpu.wired_limit_mb: 0 is the default.
+	WiredLimitMiB uint64
 	StorePaths    []string
 	// Images are the references docker has; nil means it has them all, an empty list none.
 	Images []string
@@ -30,6 +33,10 @@ type Machine struct {
 }
 
 func (m Machine) Room(config.Host) fit.Room { return fit.Room{RAM: m.RAM, DiskFree: m.DiskFree} }
+
+func (m Machine) Memory(h config.Host, unified bool) gpumem.Memory {
+	return gpumem.Of(h, unified, m.RAM, m.WiredLimitMiB)
+}
 
 func (m Machine) Disk(path string) fit.Disk {
 	best, found := "", false

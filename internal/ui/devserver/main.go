@@ -30,18 +30,20 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/draft"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/nvml"
-	"github.com/gtrias/vesta/internal/pairing"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/weights"
-	"github.com/gtrias/vesta/internal/wire"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/draft"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/nvml"
+	"github.com/vestahq/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/weights"
+	"github.com/vestahq/vesta/internal/wire"
 )
 
 const (
@@ -158,7 +160,19 @@ const (
 	fixtureTrio   = "trio"
 	fixtureSingle = "single"
 	fixtureEmpty  = "empty"
+	// fixtureMac is single on an Apple Silicon Mac: a unified-memory card, 32 GiB of RAM and a 21.3 GiB GPU memory limit.
+	fixtureMac = "mac"
 )
+
+// macFixture is whether the dev server plays a Mac; sampleFor and the card read it.
+var macFixture bool
+
+// macMachine is this machine with the memory of a 32 GiB Mac, so the status says the same wherever the dev server runs.
+type macMachine struct{ fit.Machine }
+
+func (macMachine) Memory(h config.Host, unified bool) gpumem.Memory {
+	return gpumem.Of(h, unified, 32*gib, 0)
+}
 
 // fleeted reports whether a fixture is a Fleet with peers, Pools, Plans and Roles: full and trio.
 func fleeted(fixture string) bool { return fixture == fixtureFull || fixture == fixtureTrio }
@@ -168,7 +182,7 @@ func recipesOf(fixture string) []fleetRecipe {
 	switch fixture {
 	case fixtureEmpty:
 		return nil
-	case fixtureSingle:
+	case fixtureSingle, fixtureMac:
 		var own []fleetRecipe
 		for _, r := range fleetRecipes {
 			if r.card == cardID {
@@ -182,7 +196,7 @@ func recipesOf(fixture string) []fleetRecipe {
 
 var (
 	listen   = flag.String("addr", listenAddr, "listen address")
-	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers) or empty (one Host, nothing to run)")
+	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory) or empty (one Host, nothing to run)")
 	claimAt  = flag.Duration("claim-at", 0, "start a fake claim this long after boot; 0 never starts one")
 	claimFor = flag.Duration("claim-for", 20*time.Second, "how long a fake claim holds the cards")
 	gpu      = flag.String("gpu", gpuOK, "state of the cards: ok (no Sampler, as before) or unusable (a Sampler reads an nvidia-smi that fails with the driver/library version mismatch)")
@@ -245,8 +259,8 @@ func main() {
 	if !slices.Contains([]string{gpuOK, gpuUnusable}, *gpu) {
 		log.Fatalf("-gpu %q: want %s or %s", *gpu, gpuOK, gpuUnusable)
 	}
-	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty}, *fixture) {
-		log.Fatalf("-fixture %q: want %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty)
+	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty, fixtureMac}, *fixture) {
+		log.Fatalf("-fixture %q: want %s, %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureMac, fixtureEmpty)
 	}
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -307,6 +321,12 @@ func writeFixtures(root, exe string, portBase int, fixture string) error {
 			"id": cardID, "name": "Fake 32 GB card", "vendor": "nvidia", "backend": "none", "vram_gb": 32,
 		},
 		"models.json": map[string]any{"models": known},
+	}
+	if fixture == fixtureMac {
+		files[filepath.Join("cards", cardID+".json")] = map[string]any{
+			"id": cardID, "name": "Fake Mac, 32 GB", "vendor": "apple", "backend": "metal", "vram_gb": 32,
+			"match": map[string]any{"unifiedMemory": true},
+		}
 	}
 	if fleeted(fixture) {
 		for _, card := range []string{peerCard, downCard} {
@@ -476,6 +496,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	macFixture = *fixture == fixtureMac // before seed, which takes the Mac's limit and RAM
 	cookbookDir := filepath.Join(dir, "cookbook")
 	if err := writeFixtures(cookbookDir, exe, portBase, *fixture); err != nil {
 		return err
@@ -520,6 +541,10 @@ func run() error {
 	if err := writeStore(h.Store); err != nil {
 		return err
 	}
+	var machine fit.Machine
+	if macFixture {
+		machine = macMachine{fit.Real}
+	}
 	ex := newFakeExec(*claimAt, *claimFor)
 	mgr := deploy.New(h, liveCat, ex, st)
 	mgr.SetYielder(newFakeYielder(*fixture))
@@ -561,7 +586,7 @@ func run() error {
 	}
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
-		Usage: usage, Sampler: sampler})
+		Usage: usage, Sampler: sampler, Machine: machine})
 	if err != nil {
 		return err
 	}

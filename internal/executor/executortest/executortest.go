@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // Harness is one adapter under test.

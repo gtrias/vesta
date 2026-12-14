@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // planCacheMaxAge is how old the peers' last readings may get before a read starts refreshing them. A Plan's quota

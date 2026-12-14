@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -9,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 func init() {
@@ -77,8 +78,8 @@ func printMetrics(out io.Writer, m control.MetricsReply) {
 	}
 	if m.Sample != nil {
 		s := *m.Sample
-		fmt.Fprintf(out, "sample %s: VRAM %s / %s (%s)  util %.0f%%  %.0f W  %.0f °C  RAM %s / %s\n",
-			fmtAgo(m.Now, s.At), fmtBytes(s.VRAMUsed), fmtBytes(s.VRAMTotal), units.Pct(float64(s.VRAMUsed)/float64(s.VRAMTotal)),
+		fmt.Fprintf(out, "sample %s: %s %s / %s (%s)  util %.0f%%  %.0f W  %.0f °C  RAM %s / %s\n",
+			fmtAgo(m.Now, s.At), cmp.Or(m.Memory.Label, "VRAM"), fmtBytes(s.VRAMUsed), fmtBytes(s.VRAMTotal), units.Pct(float64(s.VRAMUsed)/float64(s.VRAMTotal)),
 			s.UtilPct, s.PowerW, s.TempC, fmtBytes(s.RAMUsed), fmtBytes(s.RAMTotal))
 	} else {
 		fmt.Fprintln(out, "sample unavailable (no sample in the last 2 minutes)")

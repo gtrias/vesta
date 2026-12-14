@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // GitHub is what publish needs of GitHub; GH runs the gh CLI.

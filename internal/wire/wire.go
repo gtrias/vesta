@@ -9,23 +9,23 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/draft"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/endpoint"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/install"
-	"github.com/gtrias/vesta/internal/pairing"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/prove"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/telemetry"
-	"github.com/gtrias/vesta/internal/ui"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/draft"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/endpoint"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/ui"
 )
 
 // Adapters are what serve (real) and the dev server (fake) each bring to Build. The required ones back routes that
@@ -46,6 +46,7 @@ type Adapters struct {
 	Installer    *install.Installer // nil answers 503
 	Harnesses    *clients.Syncer    // nil answers 503
 	FleetChanged func()             // nil means nothing
+	Machine      fit.Machine        // what Fit reads from this machine; nil means fit.Real
 	Sampler      *telemetry.Sampler // per-card GPU lost state in GET /status and the stream; nil means none
 	// Usage reads this Host's quota readings (omp's, quota.ReadOmp); nil means none.
 	Usage func(ctx context.Context) ([]quota.Reading, error)
@@ -78,7 +79,11 @@ func Build(a Adapters) (Handlers, error) {
 	case a.Keys == nil:
 		return Handlers{}, fmt.Errorf("wire: client Keys are required")
 	}
-	room := func() fit.Report { return fit.Rooms(a.Host, fit.Real, a.Catalog.Current(), a.Store) }
+	machine := a.Machine
+	if machine == nil {
+		machine = fit.Real
+	}
+	room := func() fit.Report { return fit.Rooms(a.Host, machine, a.Catalog.Current(), a.Store) }
 	models := control.NewModelsSource(a.Host.Registry.Dirs(), room)
 	peers := peerapi.New() // one transport and one memory of down peers for the control routes and the endpoint
 	cdeps := control.Deps{
@@ -100,6 +105,7 @@ func Build(a Adapters) (Handlers, error) {
 		Models:       models,
 		Installer:    a.Installer,
 		Sampler:      a.Sampler,
+		Machine:      machine,
 		Usage:        a.Usage,
 		HarnessRoles: a.HarnessRoles,
 		Warnings:     a.Warnings,
@@ -131,7 +137,7 @@ func Build(a Adapters) (Handlers, error) {
 		// loads a recipe whose card is contested. Fit errors (not installed, no launch) leave the member in — the
 		// start path refuses with its own named cause.
 		RecipeFit: func(r cookbook.Recipe) bool {
-			v, err := fit.Of(a.Host, fit.Real, a.Catalog.Current(), a.Store, r)
+			v, err := fit.Of(a.Host, machine, a.Catalog.Current(), a.Store, r)
 			return err == nil && v.Card == ""
 		},
 		Control:      ctl,

@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // stageDir is where the torrent source downloads, inside the weights directory so that moving a verified file into

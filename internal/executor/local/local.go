@@ -23,9 +23,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/guard"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/guard"
 )
 
 // Config is what New needs.

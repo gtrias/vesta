@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/sockettest"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/sockettest"
 )
 
 // fakeControl serves the routes the CLI calls on a unix socket under t.TempDir, and points

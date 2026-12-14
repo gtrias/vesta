@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 func TestLoadDownloads(t *testing.T) {

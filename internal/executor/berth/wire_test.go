@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // fakeSocket serves each accepted connection with serve, on a Unix socket under /tmp (short path).

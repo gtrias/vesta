@@ -145,6 +145,8 @@ func TestLoadRejectsBadTimingsAndPort(t *testing.T) {
 		`"timings":{"card_wait":"0s"}`:       "timings.card_wait is 0s; it must be longer than 0",
 		`"container_port":70000`:             "container_port is 70000",
 		`"container_port":-1`:                "container_port is -1",
+		`"gpu":{"memory_limit":"48"}`:        `gpu.memory_limit: size "48"`,
+		`"gpu":{"reserve":"lots"}`:           `gpu.reserve: size "lots"`,
 		`"sources":["hf","ipfs"]`:            `sources has "ipfs"`,
 		`"sources":["hf","hf"]`:              `sources lists "hf" twice`,
 		`"torrent":{"max_upload":"fast"}`:    `torrent.max_upload is "fast"`,

@@ -4,9 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // fitRoutes registers GET /fit, which answers whether a model fits this Host's card.
@@ -21,7 +21,7 @@ func fitRoute(d Deps) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, errors.New("model is required"))
 			return
 		}
-		a, err := fit.Fit(d.Host, fit.Real, d.Catalog.Current(), d.Store, model)
+		a, err := fit.Fit(d.Host, d.machine(), d.Catalog.Current(), d.Store, model)
 		if err != nil {
 			writeError(w, fitStatus(err), err)
 			return

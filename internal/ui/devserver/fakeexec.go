@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // fakeExec is the executor for the dev server. Models run as real child processes. Usage, Hold and Events stand in

@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/dialect"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // originHeader names, on a forwarded request, the client the forwarding Host received it from.

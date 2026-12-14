@@ -18,8 +18,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 // ctlSocket returns the control socket path. Tests replace it.

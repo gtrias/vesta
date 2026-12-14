@@ -72,6 +72,7 @@ with what `vesta ps` prints:
   "gpu_lost": [],
   "gpu_unusable": "",
   "catalog_error": null,
+  "memory": {"kind": "dedicated", "label": "VRAM"},
   "yielded": [{"unit": "idol-demo.service", "for": "inkling", "at": "…"}],
   "kept": [{"unit": "idol-demo.service", "at": "…", "until": null, "note": "demo"}]
 }
@@ -81,7 +82,10 @@ with what `vesta ps` prints:
 `nvidia-smi` cannot start NVML (a driver/library version mismatch, a driver not loaded), with both versions and the fix,
 and `""` while the cards work; `GET /status`, `/stream`, `/metrics` and the peers' `/v1/vesta/hello` carry it too.
 `catalog_error` is
-`{heads, error, at, serving}` when a Cookbook or Registry commit was refused, else `null`.
+`{heads, error, at, serving}` when a Cookbook or Registry commit was refused, else `null`. `memory` is how the Host
+counts its card memory, which `GET /status` and `/metrics` carry too: `{"kind": "dedicated", "label": "VRAM"}`, or, on a
+Mac whose card shares the RAM, `{"kind": "unified", "label": "GPU memory", "limit": <bytes>, "ram": <bytes>}`. The
+`vram_*` names of samples, series and answers do not change; only the word does.
 
 ### `POST /free`
 
@@ -103,7 +107,7 @@ as `GET /keep`, with `released` saying whether a Keep ended.
 
 ### `GET /fit?model=NAME`
 
-Replies `{recipe, card, fits, vram, ram, disk, source, detail}`: `fits` is `yes`, `no` or `unknown`; `source` is
+Replies `{recipe, card, fits, vram, ram, disk, source, detail, memory}` (`memory` is `"GPU memory"` on a Mac and absent elsewhere): `fits` is `yes`, `no` or `unknown`; `source` is
 `measured`, `registry` or `estimate`; sizes are bytes and `0` is unknown. An unknown model is 404.
 
 ## Install and prove
@@ -136,7 +140,7 @@ running}`. A failed gate is a 200 with `passed: false`; the CLI turns that into 
 {
   "host": "alpaca", "now": "…", "window": "24h",
   "deployment": null, "sample": null, "claims": [], "held": false, "gpu_lost": [], "gpu_unusable": "",
-  "aliases": ["inkling"], "speeds": {"<recipe id>": {}}, "plans": [], "catalog_error": null
+  "memory": {"kind": "dedicated", "label": "VRAM"}, "aliases": ["inkling"], "speeds": {"<recipe id>": {}}, "plans": [], "catalog_error": null
 }
 ```
 
@@ -184,7 +188,7 @@ peer, with speeds, room and install state.
 
 ### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
 
-The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, aliases,
+The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, aliases, memory,
 catalog_error}`. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
 lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
 (1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. `GET /stream` is a server-sent-events

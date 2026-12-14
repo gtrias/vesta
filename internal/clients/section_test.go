@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/cookbooktest"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/cookbooktest"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // testCatalog is one proven-shaped recipe: alias "inkling" -> basalt launch, 262144 context, reasoning model.

@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // cookbookReadme is the README of a new Cookbook: what goes where.

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/quota"
 )
 
 // Choice is one claimed Role of one Harness: the model it uses now on this Host, the one its Pool recommends, and why.

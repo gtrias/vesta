@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/sockettest"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/sockettest"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // host lays out a Host's llamos directories under root and returns the Dirs of its vesta ones.

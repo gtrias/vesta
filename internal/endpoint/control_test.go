@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/control"
 )
 
 // controlSeen is what the stand-in control handler received.

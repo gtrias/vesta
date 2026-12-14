@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 type fakeSpeeds struct {

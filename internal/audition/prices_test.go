@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // use is omp's usage for tokens and per-category costs, its total the sum of the categories.

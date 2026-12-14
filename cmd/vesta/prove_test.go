@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/prove"
 )
 
 // proveControl answers POST /prove with res and records the request it got.

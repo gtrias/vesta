@@ -8,8 +8,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // loaded reports whether a fake model is loaded at an offset from now. Inkling is loaded 35 to 5 minutes ago with a
@@ -94,19 +95,23 @@ func seedVariety(st *telemetry.Store, now time.Time, m fakeModel) error {
 // sampleFor is a deterministic telemetry sample for one model at one tick.
 func sampleFor(at time.Time, m fakeModel, i int) telemetry.Sample {
 	wobble := uint64(i%7) * 64 << 20
+	total, ram := uint64(32*gib), uint64(64*gib)
+	if macFixture {
+		total, ram = gpumem.Rule(32*gib), 32*gib
+	}
 	return telemetry.Sample{
 		At:             at,
 		Host:           host,
 		Deployment:     m.stem,
 		GPU:            0,
 		VRAMUsed:       m.vram + 2*gib + wobble,
-		VRAMTotal:      32 * gib,
+		VRAMTotal:      total,
 		DeploymentVRAM: m.vram,
 		UtilPct:        float64(40 + i%30),
 		PowerW:         float64(180 + i%40),
 		TempC:          float64(55 + i%10),
 		RAMUsed:        22 * gib,
-		RAMTotal:       64 * gib,
+		RAMTotal:       ram,
 	}
 }
 

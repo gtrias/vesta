@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // fakeWrapper writes an executable shell script that stands in for `berth`; body is its shell body.

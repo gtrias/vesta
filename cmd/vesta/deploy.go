@@ -16,10 +16,12 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/duration"
-	"github.com/gtrias/vesta/internal/yield"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/yield"
 )
 
 func init() {
@@ -232,6 +234,9 @@ func runPs(args []string, out io.Writer) error {
 	}
 	if ans.GPUUnusable != "" {
 		printWrapped(out, "", "  ", fmt.Sprintf("gpu-unusable: %s: %s", cmp.Or(hostName, "this Host"), ans.GPUUnusable))
+	}
+	if m := ans.Memory; m.Kind == gpumem.KindUnified && m.Limit > 0 {
+		fmt.Fprintf(out, "%s: limit %s of %s RAM, one pool\n", m.Label, units.Bytes(m.Limit), units.Bytes(m.RAM))
 	}
 	for _, y := range ans.Yielded {
 		printWrapped(out, "", "  ", fmt.Sprintf("yielded: %s was stopped %s for %s; vesta does not start it again (%s)",

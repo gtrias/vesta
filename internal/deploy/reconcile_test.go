@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 const inklingName = "inkling-2-mini.basalt.256k"

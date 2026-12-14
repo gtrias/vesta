@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // maxPlainFile bounds a file the hub keeps outside LFS that BuildLock reads to hash it: those are small by the hub's own

@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // The paths a peer's endpoint serves for other Hosts.

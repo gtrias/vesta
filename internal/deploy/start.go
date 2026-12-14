@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/executor"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // start resolves name, renders it, checks this Host's room for it unless force, stops the other live Deployments,

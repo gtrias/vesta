@@ -1,3 +1,5 @@
+<p align="center"><img src="brand/vesta-avatar.svg" width="96" height="96" alt="Vesta logo: a chip with a flame"></p>
+
 # Vesta
 
 A control plane for local AI models on your own GPU machines (formerly llamOS): it installs and starts models on the
@@ -51,8 +53,8 @@ config.
 On the new Host, in order:
 
 1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
-   `GOBIN=~/.local/bin go install github.com/gtrias/vesta/cmd/vesta@latest`, or from a clone of
-   [this repo](https://github.com/gtrias/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
+   `GOBIN=~/.local/bin go install github.com/vestahq/vesta/cmd/vesta@latest`, or from a clone of
+   [this repo](https://github.com/vestahq/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
    every Host.
 2. `vesta berth install` downloads the pinned Berth release to `~/.local/bin/berth` (checking its sha256), writes
    `~/.config/berth/berth.toml` when missing, creates `~/.config/systemd/user/` and runs `berth service install` to
@@ -794,7 +796,7 @@ live in the gitignored `scripts/landing/config.local.json`, which only the owner
 logged-in `wrangler` (`npx wrangler login`). `check` also fails when the page names a local file that is not under
 `site/`, except under `docs/`, which is the documentation site.
 
-The pipeline runs from a clone at `~/src/vesta` on either Host (`gtrias/vesta`): on vicuna,
+The pipeline runs from a clone at `~/src/vesta` on either Host (`vestahq/vesta`): on vicuna,
 `refresh` reads `vesta` on alpaca over SSH and `od` talks to OpenDesign directly; on alpaca it is the other way
 round. Each Host needs Node 22 or later, Chrome or Chromium, and its own `wrangler login` to deploy.
 
@@ -857,7 +859,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
 - `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
 - `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
-- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
+- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH), and on a Mac the card id of this machine from `machdep.cpu.brand_string` and `hw.memsize` (`apple-m2-pro-16gb`; a warning when `cards` does not list it). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
 - `peer join`, `peer leave --name NAME`: the other half of `host add` and `host rm`, run over SSH; not by hand.
 - `cookbook init [DIR]`: create your own Cookbook ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). `cookbook` in `host.json` is set when the file exists without one; with no file, or one that names a Cookbook, the line to put there is printed. Works offline and without the daemon; `--json` prints `{dir, files, committed, host, line, note}`.
 - `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
@@ -908,6 +910,8 @@ not know.
 | `torrent.max_upload` | `"256K"` | bytes per second, optionally with `K` or `M` | aria2c's upload limit during a torrent download |
 | `serve_weights` | `false` | | let the Fleet's peers fetch this Host's verified weights (their `peers` source) |
 | `images.allow` | `ghcr.io/sybil-solutions`, `ghcr.io/0xsero`, `vllm/vllm-openai`, `lmsysorg/sglang`, `ghcr.io/ggml-org` | repository prefixes (an empty list allows none) | the container images a Registry recipe may start; another one is refused at `up`, the Models view and `host check` until its repository is listed or `up --allow-image` allows it once. The Cookbook's own recipes are trusted ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) |
+| `gpu.memory_limit` | the `iogpu.wired_limit_mb` sysctl when not 0, else two thirds of the RAM up to 32 GB and three quarters above | a size (`"48GiB"`, `"49152MiB"`) | on a Mac (a card with `match.unifiedMemory`, vendor `apple`), the GPU memory limit, for a Mac whose limit the sysctl and the rule get wrong; it is the total of the meter and of Fit |
+| `gpu.reserve` | 4 GiB up to 24 GiB of RAM, 8 GiB above | a size | on a Mac, the RAM kept for macOS and your apps: a recipe's GPU memory and host RAM needs together must fit in the RAM less this, or Fit says no |
 | `yield` | none | service unit names, not `vesta.service`; on a Mac launchd labels, not `app.getvesta.vesta` | systemd user units (`"idol-demo.service"`), on a Mac launchd jobs (`"com.example.idol-demo"`), that a start with a contested card stops first |
 
 ```json

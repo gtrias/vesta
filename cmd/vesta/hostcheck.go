@@ -6,8 +6,8 @@ import (
 	"io"
 	"log/slog"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/preflight"
 )
 
 // hostCheckEnv is the machine the checks ask; tests replace it.

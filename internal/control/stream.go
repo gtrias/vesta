@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
 )
 
 // Stream timings. Tests shorten them before they start a server.

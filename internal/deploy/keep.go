@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
-	"github.com/gtrias/vesta/internal/strictjson"
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/strictjson"
 )
 
 // ErrKept is wrapped by a start's error while a unit is kept: the card is reserved for it, so no Deployment is started.

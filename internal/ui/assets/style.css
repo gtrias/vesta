@@ -177,6 +177,8 @@ h1, h2, h3, h4 { margin: 0; }
 .bar > span { height: 100%; transition: width var(--motion-base) var(--ease-standard); }
 .bar .seg-model, .sw.seg-model { background: var(--accent-fill); }
 .bar .seg-other, .sw.seg-other { background: var(--series-other); }
+/* a unified Host's RAM above the GPU memory limit: not GPU-addressable */
+.bar .seg-locked, .sw.seg-locked { background: repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 5px); }
 .meter-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: var(--text-xs); color: var(--muted); }
 .meter-legend b { color: var(--fg-2); font-weight: 600; }
 .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
@@ -939,6 +941,7 @@ body { font-size: 15px; font-variant-numeric: tabular-nums; position: relative; 
 .app { gap: 32px; }
 .brand h1 { font: 800 28px/1 var(--font-display); letter-spacing: -.04em; }
 .brand-link:hover { color: var(--accent); }
+.brand-mark { flex: none; margin-right: 8px; width: 24px; height: 24px; color: var(--accent); }
 @media (min-width: 861px) {
   .side { padding-right: 24px; border-right: 1px solid var(--border); gap: 20px; }
   .side > * + *, .rail-host > * + * { padding-top: 20px; border-top: 1px solid var(--border); }

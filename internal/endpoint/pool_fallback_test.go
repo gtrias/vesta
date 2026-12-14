@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
 )
 
 // A member here that cannot start leaves the Pool's request to the member on a peer, whatever the cause.

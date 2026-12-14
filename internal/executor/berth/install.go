@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 // Release is the Berth version vesta pins. SHA256 is the linux/amd64 binary's digest from SHA256SUMS of that release;

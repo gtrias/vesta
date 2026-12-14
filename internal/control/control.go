@@ -16,21 +16,23 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtrias/vesta/internal/apierr"
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/cookbook/draft"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/fleet"
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/install"
-	"github.com/gtrias/vesta/internal/pairing"
-	"github.com/gtrias/vesta/internal/peerapi"
-	"github.com/gtrias/vesta/internal/prove"
-	"github.com/gtrias/vesta/internal/quota"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/apierr"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook/draft"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/fleet"
+	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/pairing"
+	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // shutdownTimeout bounds how long Serve waits for in-flight requests after ctx ends. Their contexts
@@ -72,6 +74,8 @@ type Deps struct {
 	Installer *install.Installer
 	// Sampler reports the per-card GPU lost state in GET /status and the stream; nil means no card state.
 	Sampler *telemetry.Sampler
+	// Machine is what Fit reads from this machine; nil means fit.Real. The dev server brings a fixed one.
+	Machine fit.Machine
 	// Usage reads this Host's quota readings for GET /plans and GET /metrics; nil means none.
 	Usage func(ctx context.Context) ([]quota.Reading, error)
 	// HarnessRoles reads the models the Roles of this Host's Harnesses use now, for GET /roles; nil means none known.
@@ -219,6 +223,8 @@ type PsReply struct {
 	GPULost      []string          `json:"gpu_lost"`
 	GPUUnusable  string            `json:"gpu_unusable"`
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
+	// Memory is how the Host counts its card memory (see StatusReply.Memory).
+	Memory gpumem.View `json:"memory"`
 	// Yielded is the units a start stopped for the card (host.json's yield) since vesta serve began.
 	Yielded []deploy.Yielded `json:"yielded"`
 	// Kept is the Keeps in force: the units the card is kept for (vesta keep).
@@ -232,7 +238,7 @@ func ps(d Deps) http.HandlerFunc {
 			httpjson.Write(w, http.StatusOK, list)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, PsReply{Deployments: list, GPULost: gpuLost(d), GPUUnusable: gpuUnusable(d), CatalogError: d.Catalog.Refusal(), Yielded: d.Manager.Yielded(), Kept: d.Manager.Kept()})
+		httpjson.Write(w, http.StatusOK, PsReply{Deployments: list, GPULost: gpuLost(d), GPUUnusable: gpuUnusable(d), CatalogError: d.Catalog.Refusal(), Memory: hostMemory(d).View(), Yielded: d.Manager.Yielded(), Kept: d.Manager.Kept()})
 	}
 }
 
@@ -370,4 +376,12 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // writeError writes err as {"error": "..."} with the given status code.
 func writeError(w http.ResponseWriter, code int, err error) {
 	httpjson.Error(w, code, err.Error())
+}
+
+// machine is the Machine Fit reads: Deps.Machine, else this one.
+func (d Deps) machine() fit.Machine {
+	if d.Machine != nil {
+		return d.Machine
+	}
+	return fit.Real
 }

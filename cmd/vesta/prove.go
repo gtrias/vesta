@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/prove"
+	"github.com/vestahq/vesta/internal/prove"
 )
 
 func init() {

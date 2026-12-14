@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Picks a judge makes, as the side they saw, and what a pick means.

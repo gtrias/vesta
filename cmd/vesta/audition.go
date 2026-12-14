@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtrias/vesta/internal/audition"
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/roles"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 func init() {

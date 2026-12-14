@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 // Host is one Host of the Fleet as the Models view sees it.

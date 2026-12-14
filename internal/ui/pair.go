@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/httpjson"
 )
 
 // cookieMaxAge is one year in seconds.

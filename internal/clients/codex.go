@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
 // codex writes Codex profiles in $CODEX_HOME: vesta.config.toml for the primary model and vesta-<alias>.config.toml

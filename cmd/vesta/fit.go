@@ -1,13 +1,15 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 func init() {
@@ -33,8 +35,8 @@ func runFit(args []string, out io.Writer) error {
 // printFit writes the verdict and numbers on one line (name as typed, fits, VRAM, RAM and disk, card), then the
 // source and its detail indented below, wrapped.
 func printFit(out io.Writer, name string, a fit.Answer) {
-	fmt.Fprintf(out, "%s  fits: %s  vram %s  ram %s  disk %s  card %s\n",
-		name, a.Fits, fmtBytes(a.VRAM), fmtBytes(a.RAM), fmtBytes(a.Disk), a.Card)
+	fmt.Fprintf(out, "%s  fits: %s  %s %s  ram %s  disk %s  card %s\n",
+		name, a.Fits, cmp.Or(strings.ToLower(a.Memory), "vram"), fmtBytes(a.VRAM), fmtBytes(a.RAM), fmtBytes(a.Disk), a.Card)
 	if a.Detail != "" {
 		label := a.Source
 		if a.Registry != "" && a.Registry != a.Source {

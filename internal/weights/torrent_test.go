@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/config"
 )
 
 // TestMain lets the test binary stand in for aria2c: the torrent source runs it with VESTA_FAKE_ARIA2 set.

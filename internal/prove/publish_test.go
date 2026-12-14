@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // publishLabPy stands in for lab.py's try --dry-run (the recipe, its engine pinned) and check (a finding about a

@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/clients"
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/duration"
-	"github.com/gtrias/vesta/internal/fit"
-	"github.com/gtrias/vesta/internal/telemetry"
+	"github.com/vestahq/vesta/internal/clients"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 type fakeKeys map[string]clients.Client

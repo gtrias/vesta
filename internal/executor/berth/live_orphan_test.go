@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // orphanHelperEnv makes the test binary act as vesta: start an engine through Berth, print its wrapper pid, then wait

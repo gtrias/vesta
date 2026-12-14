@@ -4,7 +4,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/gtrias/vesta/internal/guard"
+	"github.com/vestahq/vesta/internal/guard"
 )
 
 func init() {

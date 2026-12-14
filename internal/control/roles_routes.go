@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/gtrias/vesta/internal/httpjson"
-	"github.com/gtrias/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/httpjson"
+	"github.com/vestahq/vesta/internal/roles"
 )
 
 // RolesReply is the GET /roles body: the recommendation for every Role the Cookbook claims, then what could not be

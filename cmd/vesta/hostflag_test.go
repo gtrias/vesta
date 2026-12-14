@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtrias/vesta/internal/control"
-	"github.com/gtrias/vesta/internal/deploy"
-	"github.com/gtrias/vesta/internal/install"
+	"github.com/vestahq/vesta/internal/control"
+	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/install"
 )
 
 func TestSplitHostStandsAnywhereAndStopsAtDoubleDash(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gtrias/vesta/internal/dialect"
+	"github.com/vestahq/vesta/internal/dialect"
 )
 
 var weightsRE = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+@[0-9a-f]{40}$`)

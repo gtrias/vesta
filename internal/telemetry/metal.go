@@ -35,12 +35,12 @@ func runTool(ctx context.Context, name string, args ...string) (string, error) {
 type metalSource struct {
 	run    func(ctx context.Context, name string, args ...string) (string, error)
 	macmon *macmonStream
-	// limit is the GPU memory limit, Sample.VRAMTotal. The card stubs it: 0 until the unified-memory slice.
+	// limit is the GPU memory limit, Sample.VRAMTotal (gpumem.Memory.Limit).
 	limit func() uint64
 }
 
-func newMetalSource() *metalSource {
-	return &metalSource{run: runTool, macmon: newMacmonStream(), limit: func() uint64 { return 0 }}
+func newMetalSource(limit func() uint64) *metalSource {
+	return &metalSource{run: runTool, macmon: newMacmonStream(), limit: limit}
 }
 
 // SetActive keeps macmon streaming while a Deployment is active, and reads it once per call otherwise.

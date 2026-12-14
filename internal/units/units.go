@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // GiB is a gibibyte in bytes.
@@ -42,3 +43,24 @@ func Pct(f float64) string { return fmt.Sprintf("%.0f%%", f*100) }
 
 // TrimBytes is n bytes as Trim writes GiB: "16", "25.9".
 func TrimBytes(n uint64) string { return Trim(float64(n) / GiB) }
+
+// ParseSize reads a size written as a number and a binary unit: "48GiB", "48 GB", "48G", "49152MiB" (K, M, G and T, each
+// 1024 times the one before). A number alone is an error: it would not say whether it counts bytes or GiB.
+func ParseSize(s string) (uint64, error) {
+	t := strings.TrimSpace(s)
+	i := strings.IndexFunc(t, func(r rune) bool { return (r < '0' || r > '9') && r != '.' })
+	if i <= 0 {
+		return 0, fmt.Errorf("size %q: write a number and a unit, such as \"48GiB\"", s)
+	}
+	n, err := strconv.ParseFloat(t[:i], 64)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("size %q: %q is not a positive number", s, t[:i])
+	}
+	unit := strings.ToUpper(strings.TrimSpace(t[i:]))
+	unit = strings.TrimSuffix(strings.TrimSuffix(unit, "B"), "I")
+	mult := map[string]float64{"K": 1 << 10, "M": 1 << 20, "G": 1 << 30, "T": 1 << 40}[unit]
+	if mult == 0 {
+		return 0, fmt.Errorf("size %q: unit %q is not K, M, G or T (KiB, MiB, GiB, TiB)", s, strings.TrimSpace(t[i:]))
+	}
+	return uint64(n * mult), nil
+}

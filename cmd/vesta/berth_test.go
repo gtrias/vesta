@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtrias/vesta/internal/executor/berth"
+	"github.com/vestahq/vesta/internal/executor/berth"
 )
 
 func TestBerthCommandRejectsUnknownSubcommand(t *testing.T) {
