@@ -164,7 +164,7 @@ func TestPeerForwardedRequestKeepsOneIDOnBothHosts(t *testing.T) {
 		t.Fatalf("code %d body %s", rr.Code, rr.Body)
 	}
 	id := replyID(t, rr.Header())
-	if rows := cubeRec.all(); len(rows) != 1 || rows[0].RequestID != id {
+	if rows := cubeRec.waitFor(t, 1); len(rows) != 1 || rows[0].RequestID != id {
 		t.Fatalf("vicuna recorded %+v, want one row with the caller's request id %s", rows, id)
 	}
 	if got := rr.Header().Get("X-Engine-Request-Id"); got != "engine-7" {
