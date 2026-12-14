@@ -39,8 +39,9 @@ func newRig(t *testing.T) *rig {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Skip("no jq")
 	}
-	// A short root: the control socket path of the trial folder must stay under 104 bytes.
-	root, err := os.MkdirTemp("", "mt")
+	// A short root, not t.TempDir() or $TMPDIR (a Mac's is /private/var/folders/...): the control socket path of the trial
+	// folder must stay under 104 bytes.
+	root, err := os.MkdirTemp("/tmp", "mt")
 	if err != nil {
 		t.Fatal(err)
 	}
