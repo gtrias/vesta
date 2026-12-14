@@ -3,9 +3,9 @@ package gpumem
 import (
 	"testing"
 
-	"github.com/gtrias/vesta/internal/config"
-	"github.com/gtrias/vesta/internal/cookbook"
-	"github.com/gtrias/vesta/internal/units"
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/units"
 )
 
 func TestRuleAndReserve(t *testing.T) {
