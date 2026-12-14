@@ -31,10 +31,11 @@ func For(goos string) Units {
 }
 
 // StartCommand is the command that starts unit again by hand, for a message: Vesta stops a yielded unit and never starts
-// it. A unit of a systemd user service ends in ".service"; anything else, and every unit on darwin, is a launchd label
-// (the unit may come from a peer on the other OS).
-func StartCommand(goos, unit string) string {
-	if goos != "darwin" && strings.HasSuffix(unit, ".service") {
+// it. A name that ends in ".service" is a systemd user service and anything else a launchd label; the name, not this
+// machine's OS, decides, since the message may come from a peer on the other OS. (A launchd label that ends in ".service"
+// gets the systemctl command.)
+func StartCommand(unit string) string {
+	if strings.HasSuffix(unit, ".service") {
 		return "systemctl --user start " + unit
 	}
 	return "launchctl kickstart gui/$(id -u)/" + unit

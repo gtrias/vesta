@@ -95,14 +95,12 @@ func TestActiveReadsWithoutStopping(t *testing.T) {
 }
 
 func TestStartCommandNamesTheServiceManagerOfTheUnit(t *testing.T) {
-	for _, c := range []struct{ goos, unit, want string }{
-		{"linux", "idol-demo.service", "systemctl --user start idol-demo.service"},
-		{"linux", "com.example.idol", "launchctl kickstart gui/$(id -u)/com.example.idol"},
-		{"darwin", "com.example.idol", "launchctl kickstart gui/$(id -u)/com.example.idol"},
-		{"darwin", "com.example.idol.service", "launchctl kickstart gui/$(id -u)/com.example.idol.service"},
+	for unit, want := range map[string]string{
+		"idol-demo.service":     "systemctl --user start idol-demo.service",
+		"com.example.idol-demo": "launchctl kickstart gui/$(id -u)/com.example.idol-demo",
 	} {
-		if got := StartCommand(c.goos, c.unit); got != c.want {
-			t.Errorf("StartCommand(%s, %s) = %q, want %q", c.goos, c.unit, got, c.want)
+		if got := StartCommand(unit); got != want {
+			t.Errorf("StartCommand(%s) = %q, want %q", unit, got, want)
 		}
 	}
 }
