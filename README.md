@@ -797,7 +797,7 @@ landing deploy never drops `/docs`. Nothing deploys without that command; `docsc
 ### Commands
 
 `vesta help [command]`, `-h` and `--help` print usage on stdout and exit 0, and for a command with flags each flag with its
-unit and default; a mistake prints the reason, then only the usage and flags of its command, on stderr and exits 2. `--json` can stand anywhere on the line; `serve`, `berth`, `migrate`, `peer` and `audition run` refuse it.
+unit and default; a mistake prints the reason, then only the usage and flags of its command, on stderr and exits 2. `--json` can stand anywhere on the line; `serve`, `berth`, `guard`, `migrate`, `peer` and `audition run` refuse it.
 `--host NAME` can stand anywhere too; `up`, `down`, `ps`, `fit`, `free`, `keep`, `install` and `metrics` then run on that
 Fleet Host: this Host's daemon sends the call to NAME's endpoint with its key for NAME (the route the web UI's Host switcher uses), so
 `vesta ps --host vicuna` needs no ssh. A Host that does not answer, runs an older vesta or refuses the key is named in
@@ -829,12 +829,13 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
 - `cookbook check`, `cookbook render NAME`, `cookbook pin ID`: validate the Cookbook (it ends with the same `N ok, N warn, N error` line, problems count as errors; every finding is a row `ok|warn|error CHECK: message`; `--json` prints `{ok, recipes, findings}` with findings `[{level, check, message}]` like `host check`), print a recipe's launch, print an engine's pin.
 - `audition sample`, `run`, `ls`, `save`, `import`: the Audition pipeline (see [Auditions](#auditions)).
-- `berth install [--bin PATH] [--config PATH]`: install Berth and its user service.
+- `berth install [--bin PATH] [--config PATH]`: install Berth and its user service. A Host whose `executor` is `local` has none.
+- `guard --parent PID [--grace DURATION] -- COMMAND [ARG...]`: internal; the local executor starts every engine behind it so the engine stops when `vesta serve` exits (kqueue on macOS).
 - `migrate [--dry-run] [--reverse]`: move this Host from llamOS's names once (see [Move a Host from llamOS](#move-a-host-from-llamos)). With the daemon stopped, it moves `~/.config/llamos`, `~/.local/share/llamos` and `~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites the old paths in their top-level JSON files (each kept as `NAME.pre-vesta`) and in symlinks, renames the `.llamos-install.json` and `.llamos-weights.json` markers, and renames the provider in saved Audition answers and verdicts. Each step goes to `~/.local/state/vesta/migrated.json` as it is done; `--reverse` undoes them from it; `--dry-run` prints them and changes nothing.
 - `ui pair NAME`: print a pairing URL and QR code for a browser.
 - `version`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes).
 
-Most commands call `vesta serve` on its control socket; `serve`, `berth`, `cookbook`, `host check`, `migrate`, `publish`,
+Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `host check`, `migrate`, `publish`,
 `clients rename-roles`, `version` and `audition sample` do not. The ALIASES and RECIPE columns of `vesta models` are the
 names `up`, `fit` and `install` take; a name those do not know gets "did you mean" with at most three of this Host's
 aliases and recipe names, and a recipe on a card this Host lacks names the Hosts that have it (`add --host NAME`). With
@@ -860,6 +861,7 @@ not know.
 | `registry` | `~/.local/share/vesta/registry` | a directory, or a list of `{name, path, role}` | the `registry/` subdirectory of the Registry clone, or the clones to merge, in order ([Several Registries](#several-registries)) |
 | `store` | `~/.local/share/vesta/store` | | where fetched weights go |
 | `adopted` | none | | `org/repo@<40 hex>` to a directory of weights already on disk |
+| `executor` | `berth` on Linux, `local` elsewhere | `berth`, `local` | what starts the engines: Berth, or `vesta guard` per engine on a Host without Berth (ADR 0018); `berth.*` is ignored by `local`, and `host check` skips the Berth findings |
 | `berth.bin` | `berth` on PATH | | the Berth binary (`~/.local/bin/berth` after `vesta berth install`) |
 | `berth.socket` | `$BERTH_SOCKET`, else `$XDG_RUNTIME_DIR/berth.sock` | | Berth's socket |
 | `timings.ready_timeout` | `"15m"` | over 0 | how long a Deployment may take to report a loaded model |

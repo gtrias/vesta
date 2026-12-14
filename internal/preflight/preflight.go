@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -117,7 +118,9 @@ func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []F
 	out = append(out, driver(ctx, h, env)...)
 	out = append(out, registries(h)...)
 	out = append(out, lab(h, env))
-	out = append(out, berthBin(h, env), berthSocket(h, env))
+	if h.ExecutorKind(runtime.GOOS) == config.ExecutorBerth {
+		out = append(out, berthBin(h, env), berthSocket(h, env))
+	}
 	if cat != nil {
 		out = append(out, tools(ctx, h, cat, env)...)
 		out = append(out, images(h, cat))

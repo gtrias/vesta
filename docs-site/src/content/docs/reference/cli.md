@@ -17,7 +17,7 @@ This page is checked against the commands the binary registers: a command or fla
 ### `--json`
 
 `--json` can stand anywhere on the command line and prints one JSON document instead of text. Times are cut to the
-whole second. A command that does not honor it exits 2: `serve`, `berth`, `migrate`, `peer` and `audition run`.
+whole second. A command that does not honor it exits 2: `serve`, `berth`, `guard`, `migrate`, `peer` and `audition run`.
 
 ### `--host NAME`
 
@@ -425,6 +425,24 @@ when missing, and runs `berth service install` to start `berthd`. Runs without t
 | `--bin PATH` | put the berth binary at this PATH (default `~/.local/bin/berth`); then set `berth.bin` in `host.json` |
 | `--config PATH` | the `berth.toml` the berthd service reads; created when missing; other paths are refused |
 
+### `vesta guard`
+
+```
+vesta guard --parent PID [--grace DURATION] [--parent-file PATH] [--started-fd N] -- COMMAND [ARG...]
+```
+
+Internal: on a Host whose `executor` is `local` (no Berth), `vesta serve` starts every engine behind it. It runs
+COMMAND in a process group of its own, forwards `SIGTERM` and `SIGINT` to it, exits with its status, and stops it
+(`SIGTERM`, then `SIGKILL` after the grace) when the process PID exits. On macOS that exit is seen through kqueue.
+Refuses `--json`.
+
+| Flag | What it does |
+| --- | --- |
+| `--parent PID` | the process whose exit stops the engine |
+| `--grace DURATION` | how long the engine gets after `SIGTERM` before its group is killed (default `30s`) |
+| `--parent-file PATH` | on `SIGUSR1`, watch the pid in this file instead and cancel a stop under way: how a restarted serve adopts the engine |
+| `--started-fd N` | the descriptor that receives the `started <pid>` line |
+
 ### `vesta migrate`
 
 ```
@@ -453,5 +471,5 @@ prints `{version}`. Every Host must run the same `vesta`; `vesta host ls` marks 
 
 ## Which commands need the daemon
 
-Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `cookbook`, `host check`,
+Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `host check`,
 `migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.

@@ -40,6 +40,24 @@ type BerthConfig struct {
 	Socket string `json:"socket"` // "" = $BERTH_SOCKET, else $XDG_RUNTIME_DIR/berth.sock
 }
 
+// The values of host.json's executor.
+const (
+	ExecutorBerth = "berth"
+	ExecutorLocal = "local"
+)
+
+// ExecutorKind is the executor h uses on the operating system goos (a runtime.GOOS value): its executor, else Berth on
+// Linux and the local one anywhere else, where Berth does not run.
+func (h Host) ExecutorKind(goos string) string {
+	if h.Executor != "" {
+		return h.Executor
+	}
+	if goos == "linux" {
+		return ExecutorBerth
+	}
+	return ExecutorLocal
+}
+
 // Host is one machine's configuration, read from host.json.
 type Host struct {
 	Name     string            `json:"name"`
@@ -50,6 +68,9 @@ type Host struct {
 	Adopted  map[string]string `json:"adopted"` // "org/repo@<40 hex>" -> directory holding its files
 	Listen   []string          `json:"listen"`
 	Berth    BerthConfig       `json:"berth"`
+	// Executor is what starts the engines: ExecutorBerth or ExecutorLocal. Unset means Berth on Linux and local
+	// elsewhere (see ExecutorKind); the Berth settings are ignored by the local one.
+	Executor string `json:"executor,omitempty"`
 
 	Timings       Timings `json:"timings"`
 	ContainerPort int     `json:"container_port,omitempty"` // 0 = DefaultContainerPort
@@ -288,6 +309,9 @@ var yieldUnit = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9:_.@-]*\.service$`)
 // validate reports the first timing that is not positive, container port outside 1 to 65535 or yield entry that is not
 // the name of a service unit other than vesta's own.
 func (h Host) validate() error {
+	if h.Executor != "" && h.Executor != ExecutorBerth && h.Executor != ExecutorLocal {
+		return fmt.Errorf("executor is %q; it must be %q or %q", h.Executor, ExecutorBerth, ExecutorLocal)
+	}
 	for _, t := range []struct {
 		name string
 		d    *duration.Duration
