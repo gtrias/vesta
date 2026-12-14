@@ -67,8 +67,13 @@ func (m *Manager) admit(ctx context.Context, key string, rec cookbook.Recipe, fo
 	if err := m.oomRefusal(ctx, key, rec.ID, force); err != nil {
 		return nil, err
 	}
-	// A lost card is refused before anything else: no engine can get it, and berth would only wait until the
-	// request's context ends. Not forced either: a reboot is the only way back.
+	// A lost card, or a driver that does not work, is refused before anything else: no engine can get a card, and berth
+	// would only wait until the request's context ends. Not forced either: a reboot is the way back.
+	if m.gpuUnusable != nil {
+		if why := m.gpuUnusable(); why != "" {
+			return nil, m.refuse(key, rec.ID, CauseGPUUnusable, gpuUnusableError{key: key, why: why})
+		}
+	}
 	if m.gpuLost != nil {
 		if lost := m.gpuLost(); len(lost) > 0 {
 			return nil, m.refuse(key, rec.ID, CauseGPULost, gpuLostError{key: key, ids: lost})
@@ -237,9 +242,9 @@ func (m *Manager) launchEngine(startCtx context.Context, rec cookbook.Recipe, ur
 }
 
 // checkImage refuses a Registry recipe whose container image is not in images.allow, unless the start allows it. The
-// Cookbook's own recipes are the owner's and pass. A launch that does not render or runs no container is left to the render.
+// Cookbook's own recipes, and those of a Registry the Host marks as its own, are the owner's and pass. A launch that does not render or runs no container is left to the render.
 func (m *Manager) checkImage(cat *cookbook.Catalog, rec cookbook.Recipe, opts StartOpts) error {
-	if opts.AllowImage || rec.Source != "registry" {
+	if opts.AllowImage || !m.host.Foreign(rec.Source) {
 		return nil
 	}
 	l, err := cat.Launch(rec)

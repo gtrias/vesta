@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -361,6 +362,9 @@ while :; do sleep 0.05; done`)
 
 // With berthd gone there is no lease to name the engine: it is found as the wrapper's child.
 func TestStopKillsATermIgnoringEngineWhenBerthdIsGone(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: the fake wrapper uses setsid, which macOS does not ship")
+	}
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "engine.pid")
 	bin := fakeWrapper(t, `trap '' TERM

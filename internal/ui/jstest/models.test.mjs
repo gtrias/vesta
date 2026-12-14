@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ordered,
-  cardLabel, chipOf, hostGroups, iqWidth, installNote, lowBits, modelMatches, recipeLabel, shortTag,
+  cardLabel, chipOf, hostGroups, iqWidth, installNote, lowBits, modelMatches, recipeLabel, replayable, replayFrom, shortTag,
 } from "../assets/models.js";
 
 test("iqWidth scales to the best index and never draws an empty bar", () => {
@@ -71,4 +71,19 @@ test("a reversed list turns the ranked models around and keeps the unranked ones
   assert.deepEqual(ordered(list, "smartest", false).map((x) => x.id), ["a", "b", "c", "d"]);
   assert.deepEqual(ordered(list, "smartest", true).map((x) => x.id), ["b", "a", "c", "d"]);
   assert.deepEqual(ordered(list, "used", true).map((x) => x.id), ["c", "b", "a", "d"]);
+});
+
+test("only a speed Vesta measured can be replayed", () => {
+  assert.ok(replayable({ source: "measured", decode_tps: 70, runs: 86 }));
+  assert.ok(!replayable({ source: "lab", decode_tps: 95, runs: 1 }), "a lab proof was not measured on this Fleet");
+  assert.ok(!replayable({ source: "measured", decode_tps: 0, runs: 3 }));
+  assert.ok(!replayable(null));
+});
+
+test("replayFrom names the Host, the answers behind the median and the first token", () => {
+  const r = { host: "alpaca", speed: { source: "measured", decode_tps: 372.2, runs: 86, ttft_ms: 450, at: "2026-12-14" } };
+  assert.equal(replayFrom(r),
+    "Measured by Vesta on alpaca: the median of 86 answers in the last 30 days, the latest on 14 Dec 2026. First token after 0.45 s, also a median.");
+  r.speed = { source: "measured", decode_tps: 50, runs: 1, at: "2026-12-14" };
+  assert.ok(replayFrom(r).includes("the median of 1 answer in") && !replayFrom(r).includes("First token"));
 });

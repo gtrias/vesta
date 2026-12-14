@@ -29,6 +29,7 @@ func TestWriteResolveErrorStatuses(t *testing.T) {
 		{"unknown", cookbook.ErrNoRecipe, clients.Client{}, http.StatusNotFound, `unknown model \"m\"`},
 		{"unknown for a peer", cookbook.ErrNoRecipe, peer, http.StatusNotFound, "not served by alpaca (its Cookbook may be behind vicuna's)"},
 		{"gpu lost", fmt.Errorf("x: %w", deploy.ErrGPULost), clients.Client{}, http.StatusServiceUnavailable, "x"},
+		{"gpu unusable", fmt.Errorf("x: %w", deploy.ErrGPUUnusable), clients.Client{}, http.StatusServiceUnavailable, "x"},
 		{"other", errors.New("boom"), clients.Client{}, http.StatusInternalServerError, "boom"},
 	}
 	for _, c := range cases {

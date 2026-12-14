@@ -34,7 +34,7 @@ func TestLoadReadsHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if h.Name != "alpaca" || h.Cookbook != "/cb" || h.Adopted["org/m@abc"] != "/adopted" ||
-		h.Berth.Bin != "/bin/berth" || len(h.Listen) != 1 || h.Store != "/store" || h.Registry != "/reg" {
+		h.Berth.Bin != "/bin/berth" || len(h.Listen) != 1 || h.Store != "/store" || len(h.Registry) != 1 || h.Registry[0] != (Registry{Name: "registry", Path: "/reg", Role: RoleUpstream}) {
 		t.Fatalf("unexpected host: %+v", h)
 	}
 }
@@ -102,7 +102,7 @@ func TestLoadDefaultsStoreAndRegistryUnderDataDir(t *testing.T) {
 	if want := filepath.Join(data, "vesta", "store"); h.Store != want {
 		t.Fatalf("Store = %q, want %q", h.Store, want)
 	}
-	if want := filepath.Join(data, "vesta", "registry"); h.Registry != want {
+	if want := filepath.Join(data, "vesta", "registry"); len(h.Registry) != 1 || h.Registry[0].Path != want {
 		t.Fatalf("Registry = %q, want %q", h.Registry, want)
 	}
 }
@@ -115,18 +115,21 @@ func TestLoadDefaultsWithoutTimingsOrPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	if h.ReadyTimeout() != 15*time.Minute || h.SwitchWait() != 10*time.Minute || h.BodyTimeout() != time.Minute ||
-		h.HostPort() != 18200 {
+		h.CardWait() != 3*time.Minute || h.HostPort() != 18200 {
 		t.Fatalf("defaults: %v %v %v %d", h.ReadyTimeout(), h.SwitchWait(), h.BodyTimeout(), h.HostPort())
 	}
 }
 
 func TestLoadReadsTimingsAndPort(t *testing.T) {
-	h, err := Load(writeHost(t, `{`+minimalFields+`,"timings":{"ready_timeout":"45m","body_timeout":"2m30s"},"container_port":18250}`))
+	h, err := Load(writeHost(t, `{`+minimalFields+`,"timings":{"ready_timeout":"45m","body_timeout":"2m30s","card_wait":"90s"},"container_port":18250}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if h.ReadyTimeout() != 45*time.Minute || h.BodyTimeout() != 150*time.Second || h.HostPort() != 18250 {
 		t.Fatalf("got %v %v %d", h.ReadyTimeout(), h.BodyTimeout(), h.HostPort())
+	}
+	if h.CardWait() != 90*time.Second {
+		t.Fatalf("card_wait = %v, want 1m30s", h.CardWait())
 	}
 	if h.SwitchWait() != DefaultSwitchWait {
 		t.Fatalf("switch_wait = %v, want the default: only the set timings move", h.SwitchWait())
@@ -139,6 +142,7 @@ func TestLoadRejectsBadTimingsAndPort(t *testing.T) {
 		`"timings":{"switch_wait":600}`:      "a duration is a string",
 		`"timings":{"ready_timeout":"0s"}`:   "timings.ready_timeout is 0s; it must be longer than 0",
 		`"timings":{"body_timeout":"-5s"}`:   "timings.body_timeout is -5s",
+		`"timings":{"card_wait":"0s"}`:       "timings.card_wait is 0s; it must be longer than 0",
 		`"container_port":70000`:             "container_port is 70000",
 		`"container_port":-1`:                "container_port is -1",
 		`"yield":["idol-demo"]`:              `yield has "idol-demo"`,
@@ -235,5 +239,89 @@ func TestImagesAllowIsValidated(t *testing.T) {
 	}
 	if err := (Host{Images: Images{Allow: []string{}}}).validate(); err != nil {
 		t.Fatalf("an empty allowlist is a choice: %v", err)
+	}
+}
+
+func loadRegistry(t *testing.T, registry string) (Host, error) {
+	t.Helper()
+	return Load(writeHost(t, `{`+minimalFields+`,"registry":`+registry+`}`))
+}
+
+// The string form stays one Registry named "registry", an upstream one; the list form reads each member, an unset
+// role meaning upstream, in the order written.
+func TestRegistryStringAndListForms(t *testing.T) {
+	h, err := loadRegistry(t, `"/reg"`)
+	if err != nil || !slices.Equal(h.Registry, Registries{{Name: "registry", Path: "/reg", Role: RoleUpstream}}) {
+		t.Fatalf("string form = %+v, %v", h.Registry, err)
+	}
+	h, err = loadRegistry(t, `[{"name":"mine","path":"/mine","role":"own"},{"name":"sybil","path":"/sybil"}]`)
+	want := Registries{{Name: "mine", Path: "/mine", Role: RoleOwn}, {Name: "sybil", Path: "/sybil", Role: RoleUpstream}}
+	if err != nil || !slices.Equal(h.Registry, want) {
+		t.Fatalf("list form = %+v, %v", h.Registry, err)
+	}
+	if got := h.Registry.Dirs(); !slices.Equal(got, []string{"/mine", "/sybil"}) {
+		t.Fatalf("Dirs = %v", got)
+	}
+	for _, empty := range []string{`""`, `[]`, `null`} {
+		data := t.TempDir()
+		t.Setenv("XDG_DATA_HOME", data)
+		h, err := loadRegistry(t, empty)
+		if err != nil || len(h.Registry) != 1 || h.Registry[0].Path != filepath.Join(data, "vesta", "registry") {
+			t.Fatalf("registry %s = %+v, %v; want the default one", empty, h.Registry, err)
+		}
+	}
+}
+
+func TestRegistryRefusesWhatItCannotRead(t *testing.T) {
+	for registry, want := range map[string]string{
+		`7`:                        "a directory",
+		`{"name":"a","path":"/a"}`: "a directory",
+		`[{"name":"a","path":"/a","color":"red"}]`: "unknown field",
+		`[{"name":"a"}]`:                                      "has no path",
+		`[{"path":"/a"}]`:                                     "is named",
+		`[{"name":"Sybil","path":"/a"}]`:                      "is named",
+		`[{"name":"cookbook","path":"/a"}]`:                   "the Cookbook's",
+		`[{"name":"a","path":"/a"},{"name":"a","path":"/b"}]`: "twice",
+		`[{"name":"a","path":"/a","role":"mirror"}]`:          "role",
+	} {
+		if _, err := loadRegistry(t, registry); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("registry %s: error %v, want one saying %q", registry, err, want)
+		}
+	}
+}
+
+// Foreign is what the image allowlist asks: the Cookbook and an own Registry are the owner's; an upstream one, and a
+// source no Registry of the Host has, are not.
+func TestHostForeign(t *testing.T) {
+	h := Host{Registry: Registries{{Name: "mine", Path: "/m", Role: RoleOwn}, {Name: "sybil", Path: "/s", Role: RoleUpstream}, {Name: "bare", Path: "/b"}}}
+	for source, want := range map[string]bool{"cookbook": false, "mine": false, "sybil": true, "bare": true, "gone": true} {
+		if got := h.Foreign(source); got != want {
+			t.Errorf("Foreign(%q) = %v, want %v", source, got, want)
+		}
+	}
+}
+
+// The lab is the first Registry whose clone has lab/lab.py beside its registry/ directory, else the first.
+func TestHostLabDir(t *testing.T) {
+	root := t.TempDir()
+	dirs := map[string]string{}
+	for _, n := range []string{"mine", "sybil"} {
+		dirs[n] = filepath.Join(root, n, "registry")
+		if err := os.MkdirAll(dirs[n], 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := Host{Registry: Registries{{Name: "mine", Path: dirs["mine"]}, {Name: "sybil", Path: dirs["sybil"]}}}
+	if got := h.LabDir(); got != dirs["mine"] {
+		t.Fatalf("LabDir without a lab = %q, want the first Registry", got)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "sybil", "lab"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "sybil", "lab", "lab.py"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.LabDir(); got != dirs["sybil"] {
+		t.Fatalf("LabDir = %q, want the Registry whose clone has lab/lab.py", got)
 	}
 }

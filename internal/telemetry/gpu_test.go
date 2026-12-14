@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -61,6 +62,9 @@ func TestParseMeminfoRequiresTotalAndAvailable(t *testing.T) {
 }
 
 func TestReadProcMeminfo(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: there is no /proc/meminfo (macOS Host, slice 3)")
+	}
 	out, err := readProcMeminfo()
 	if err != nil {
 		t.Fatal(err)

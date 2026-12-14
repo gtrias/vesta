@@ -210,6 +210,31 @@ func TestReadyLoadTimeExcludesGrantWait(t *testing.T) {
 	}
 }
 
+// listed is the Status of the named Deployment as List (and so vesta ps) reports it.
+func listed(m *Manager, name string) Status {
+	for _, st := range m.List() {
+		if st.Name == name {
+			return st
+		}
+	}
+	return Status{}
+}
+
+// countEvents counts the events of kind with cause in the telemetry database at dbPath.
+func countEvents(t *testing.T, dbPath, kind, cause string) int {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = ? AND cause = ?`, kind, cause).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 // readyLoadMS returns load_ms of the single ready event recorded for deployment name.
 func readyLoadMS(t *testing.T, dbPath, name string) int64 {
 	t.Helper()
@@ -303,6 +328,88 @@ func TestStartFailsFastWhileAGPUIsLost(t *testing.T) {
 	lost = nil
 	if _, err := m.Ensure(context.Background(), "inkling", "client:b"); err != nil {
 		t.Fatalf("Ensure after the card came back: %v", err)
+	}
+}
+
+// A start on a Host whose nvidia-smi cannot start NVML fails at once with gpu-unusable, the sentence naming both
+// versions and the fix, before the running Deployment is stopped or an engine is launched, and records a failed event.
+func TestStartFailsFastWhileNoGPUIsUsable(t *testing.T) {
+	ex := newFakeExec()
+	eng := newEngine(t, "x", 0)
+	m, dbPath := newTestManager(t, ex, eng.URL)
+	if _, err := m.Ensure(context.Background(), "coder-3d", "client:a"); err != nil {
+		t.Fatal(err)
+	}
+	startsBefore := ex.startCount()
+
+	why := "the driver and its libraries are two versions (kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"
+	m.SetGPUUnusable(func() string { return why })
+	_, err := m.Ensure(context.Background(), "inkling", "client:b")
+	if !errors.Is(err, ErrGPUUnusable) || !strings.Contains(err.Error(), "gpu-unusable: "+why) {
+		t.Fatalf("Ensure = %v, want gpu-unusable with %q", err, why)
+	}
+	if h, ok := HintOf(err); !ok || h.Kind != HintGPUUnusable || h.Reason != why || h.Force {
+		t.Fatalf("HintOf = %+v, %v; want gpu-unusable with the reason, not forced", h, ok)
+	}
+	if _, err := m.Force(context.Background(), "inkling", "client:b"); !errors.Is(err, ErrGPUUnusable) {
+		t.Fatalf("Force = %v: a forced start does not get past an unusable card", err)
+	}
+	if st := m.statusOf(coderName); st.State != Ready || ex.stopCount() != 0 || ex.startCount() != startsBefore {
+		t.Fatalf("coder-3d = %s, %d stops, %d starts: the refusal must leave the Host alone", st.State, ex.stopCount(),
+			ex.startCount()-startsBefore)
+	}
+	if n := countEvents(t, dbPath, "failed", "gpu-unusable"); n != 2 {
+		t.Fatalf("failed events with cause gpu-unusable = %d, want 2", n)
+	}
+
+	why = ""
+	if _, err := m.Ensure(context.Background(), "inkling", "client:b"); err != nil {
+		t.Fatalf("Ensure after nvidia-smi works again: %v", err)
+	}
+}
+
+// A start that waited for the card past card_wait, with no other Deployment, claim or hold ahead of it, says so in its
+// Status; one with a Deployment ahead of it, or one that has not waited long enough, does not.
+func TestStartWaitingForTheCardSaysSoPastCardWait(t *testing.T) {
+	ex := newFakeExec()
+	ex.startGate = make(chan struct{})
+	ex.startEntered = make(chan struct{}, 1)
+	eng := newEngine(t, inklingName, 0)
+	m, _ := newTestManager(t, ex, eng.URL)
+	m.timing.cardWait = time.Hour
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := m.Ensure(context.Background(), "inkling", "cli")
+		done <- err
+	}()
+	<-ex.startEntered
+	if st := listed(m, inklingName); st.State != Starting || st.Detail != "" {
+		t.Fatalf("status before card_wait = %s %q, want starting with no detail", st.State, st.Detail)
+	}
+	m.timing.cardWait = time.Millisecond
+	time.Sleep(5 * time.Millisecond)
+	st := listed(m, inklingName)
+	if st.State != Starting || !strings.Contains(st.Detail, "waiting for the card for ") ||
+		!strings.Contains(st.Detail, "no other Deployment, claim or hold ahead of it") {
+		t.Fatalf("status past card_wait = %s %q, want the wait said", st.State, st.Detail)
+	}
+	// With a claim ahead of it the start is not stalled: the claim is why it waits.
+	m.mu.Lock()
+	m.claims = []string{"game"}
+	m.mu.Unlock()
+	if st := listed(m, inklingName); st.Detail != "" {
+		t.Fatalf("detail with a claim ahead = %q, want none", st.Detail)
+	}
+	m.mu.Lock()
+	m.claims = nil
+	m.mu.Unlock()
+	close(ex.startGate)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if st := listed(m, inklingName); st.Detail != "" {
+		t.Fatalf("detail once granted = %q, want none", st.Detail)
 	}
 }
 

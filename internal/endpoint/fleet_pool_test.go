@@ -30,6 +30,7 @@ type fakePeer struct {
 	refuse    int      // when not 0, a chat request is answered with this status before anything is served
 	oldPeer   bool     // the refusal does not carry notStartedHeader, as a vesta that predates it
 	lost      []string // PCI bus ids GET /status reports in gpu_lost
+	unusable  string   // GET /status's gpu_unusable
 	psCalls   atomic.Int32
 
 	statusDelay time.Duration // GET /status waits this long (or until the caller leaves) before it answers
@@ -53,7 +54,7 @@ func newFakePeer(t *testing.T, holds string) *fakePeer {
 					return
 				}
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"gpu_lost": append([]string{}, p.lost...)})
+			_ = json.NewEncoder(w).Encode(map[string]any{"gpu_lost": append([]string{}, p.lost...), "gpu_unusable": p.unusable})
 			return
 		}
 		if r.URL.Path == "/v1/vesta/control/ps" {
@@ -361,6 +362,34 @@ func TestFleetPoolOnlyOnALostCardFailsWithGPULost(t *testing.T) {
 	}
 	if len(h.mgr.calls) != 0 {
 		t.Fatalf("Acquire %v, want nothing loaded", h.mgr.calls)
+	}
+}
+
+// A peer whose driver does not work (NVML cannot start) is out of the Pool's choice like one with a lost card, and a Pool
+// with nothing else answers with the cause.
+func TestFleetPoolSkipsAndNamesAPeerWithAnUnusableDriver(t *testing.T) {
+	p := newFakePeer(t, idOther)
+	p.unusable = "the driver and its libraries are two versions (kernel module 620.70, libraries 620.85): reboot, or reload the nvidia module"
+	h := fleetPoolHarness(t, p, "")
+	h.do("POST", "/v1/chat/completions", "Bearer key-omp", textChat)
+	if acquired(t, h) != idCoder {
+		t.Fatalf("Acquire %v; want coder-3d loaded here, the peer skipped", h.mgr.calls)
+	}
+	p.mu.Lock()
+	n := len(p.reqs)
+	p.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("%d chat requests reached the peer with the unusable driver, want none", n)
+	}
+
+	h = fleetPoolHarness(t, p, "")
+	rr := h.do("POST", "/v1/chat/completions", "Bearer key-omp", `{"model":"away","messages":[{"role":"user","content":"hi"}]}`)
+	if rr.Code != http.StatusServiceUnavailable || !strings.Contains(rr.Body.String(), "vicuna") || !strings.Contains(rr.Body.String(), "kernel module 620.70, libraries 620.85") {
+		t.Fatalf("code %d body %s; want 503 naming vicuna and both versions", rr.Code, rr.Body)
+	}
+	rr = h.do("POST", "/v1/chat/completions", "Bearer key-omp", `{"model":"elsewhere","messages":[]}`)
+	if rr.Code != http.StatusServiceUnavailable || !strings.Contains(rr.Body.String(), "runs on vicuna") {
+		t.Fatalf("Alias: code %d body %s; want 503 naming vicuna", rr.Code, rr.Body)
 	}
 }
 

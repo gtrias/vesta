@@ -22,15 +22,15 @@ import (
 // catalogEvery is how often serve looks for a new Cookbook or Registry commit.
 const catalogEvery = 10 * time.Second
 
-// loadCatalog reads h's Cookbook and Registry, merges them and checks the result: what serve does at start and on
+// loadCatalog reads h's Cookbook and Registries, merges them and checks the result: what serve does at start and on
 // every reload.
 func loadCatalog(h config.Host) (*cookbook.Catalog, error) {
 	return loadCatalogFrom(h.Cookbook, h.Registry)
 }
 
-// loadCatalogFrom is loadCatalog for the Cookbook at cookbookDir and the Registry at registryDir.
-func loadCatalogFrom(cookbookDir, registryDir string) (*cookbook.Catalog, error) {
-	_, cat, err := loadMergedFrom(cookbookDir, registryDir)
+// loadCatalogFrom is loadCatalog for the Cookbook at cookbookDir and the Registries regs.
+func loadCatalogFrom(cookbookDir string, regs config.Registries) (*cookbook.Catalog, error) {
+	_, cat, err := loadMergedFrom(cookbookDir, regs)
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +197,7 @@ type catalogWatcher struct {
 	live   *cookbook.Live
 	onSwap func()
 	good   *lastGood // records the commits of every good Catalog; nil records none
+	names  []string  // what each of dirs is called in a Refusal (catalogNames); nil names none
 }
 
 // newCatalogWatcher watches dirs from heads, the HEADs read before the Catalog was loaded, so a commit that landed
@@ -270,7 +271,7 @@ func (w *catalogWatcher) swap(next []string) error {
 	cat, err := w.load()
 	if err != nil {
 		slog.Error("catalog reload refused", "heads", shortHeads(next), "err", err)
-		w.live.Refuse(cookbook.Refusal{Heads: shortHeads(next), Error: err.Error(), At: time.Now(), Serving: w.serving()})
+		w.live.Refuse(cookbook.Refusal{Heads: shortHeads(next), Names: w.names, Error: err.Error(), At: time.Now(), Serving: w.serving()})
 		return err
 	}
 	w.good.save(w.dirs, next)

@@ -27,6 +27,8 @@ func TestHintOfNamesTheStepEachErrorTakes(t *testing.T) {
 			Hint{Kind: HintNotInstalled, Model: "big", Host: "vicuna", Recipe: "big.q4", Reason: "not installed on vicuna", Next: "run vesta install{host} big.q4"}},
 		{"gpu lost", gpuLostError{key: "big", ids: []string{"gpu-a", "gpu-b"}},
 			Hint{Kind: HintGPULost, Model: "big", Reason: "gpu-a, gpu-b fell off the bus"}},
+		{"gpu unusable", gpuUnusableError{key: "big", why: "NVML does not start: reboot, or reload the nvidia module"},
+			Hint{Kind: HintGPUUnusable, Model: "big", Reason: "NVML does not start: reboot, or reload the nvidia module"}},
 		{"held, wrapped", fmt.Errorf("start big: %w", ErrHeld),
 			Hint{Kind: HintHeld, Reason: "the cards are held by Free the GPU", Next: "run \"vesta free{host} --release\" first"}},
 		{"engine out of memory", notReadyError{Status{Name: "big", State: Failed, Cause: "oom", Detail: "CUDA error: out of memory", Log: "/logs/big.log"}},
