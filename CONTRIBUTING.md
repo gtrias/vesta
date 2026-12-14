@@ -52,7 +52,7 @@ It prints a pairing URL once; open it. `-h` lists the flags (`-fixture full|sing
 ## Issues
 
 Use GitHub issues: pick the bug or feature template. A bug report needs the `vesta version`, how Vesta runs (the
-`vesta.service` unit or by hand), the cards and engines involved, and the output of `vesta host check` and of the
+`vesta.service` unit or by hand), the cards and engines involved, and the output of `vesta doctor` and of the
 failing command. Do not paste API keys, Fleet tokens or `host.json` files that hold them.
 
 Security problems do not go in a public issue: see [SECURITY.md](SECURITY.md).

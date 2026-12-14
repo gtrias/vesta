@@ -21,6 +21,8 @@ func TestHintOfNamesTheStepEachErrorTakes(t *testing.T) {
 			Hint{Kind: HintNoRoom, Model: "big", Reason: "needs 55 GiB RAM; gpu-a has 31.3 GiB", Force: true, Next: "pick a smaller recipe (vesta models --here), or vesta up{host} --force big to try anyway"}},
 		{"card contested", cardContestedError{key: "big", why: "needs 30 GiB; the card has 12 GiB free"},
 			Hint{Kind: HintCardContested, Model: "big", Reason: "needs 30 GiB; the card has 12 GiB free", Force: true, Next: "stop what else holds the card or wait for it, or vesta up{host} --force big to try anyway"}},
+		{"no gpu sample", noGPUSampleError{key: "big"},
+			Hint{Kind: HintNoGPUSample, Model: "big", Reason: "no readable GPU sample: run vesta doctor", Force: true, Next: "or vesta up{host} --force big to try anyway"}},
 		{"oom refused", oom,
 			Hint{Kind: HintOOM, Model: "big", Reason: "its engine ran out of GPU memory at 10:30:05 (other processes held 20.0 GiB then)", Next: "not started again until the card has room (vesta down{host} big, or vesta up{host} --force big)", Force: true}},
 		{"not installed", notInstalledError{key: "big", host: "vicuna", name: "big.q4", err: fit.ErrNotInstalled},

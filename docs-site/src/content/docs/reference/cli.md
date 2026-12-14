@@ -6,7 +6,8 @@ sidebar:
 ---
 
 `vesta` is one Go binary. `vesta serve` is the daemon; every other command is a client of it, except where a command
-says it runs without the daemon. `vesta help` lists the commands, `vesta help COMMAND` (or `COMMAND --help`) prints a
+says it runs without the daemon. `vesta` with no arguments prints a short getting-started page (five commands, in the
+order of a first run); `vesta help` lists the commands by group, `vesta help COMMAND` (or `COMMAND --help`) prints a
 command's usage and each flag with its unit and default.
 
 This page is checked against the commands the binary registers: a command or flag missing here fails
@@ -34,7 +35,7 @@ With `--host`, the commands an error tells you to run carry it too (`vesta insta
 | Status | Meaning |
 | --- | --- |
 | `0` | success, including `vesta fit` answering `fits: no` |
-| `1` | the command ran and failed; a check command found errors (`host check`, `cookbook check`, `clients check`); `prove` failed a gate |
+| `1` | the command ran and failed; a check command found errors (`doctor`, `cookbook check`, `clients check`); `prove` failed a gate |
 | `2` | a mistake on the command line: the reason, then the usage and flags of that command only, on stderr |
 
 Errors go to stderr: the reason first, then the next step as a command to run. A command that needs the daemon and
@@ -50,10 +51,10 @@ Hosts that have it.
 
 ### Check commands
 
-`host check`, `cookbook check` and `clients check` print one line per finding, `ok|warn|error CHECK: message`, and end
-with `N ok, N warn, N error`. They exit 1 on any error. With `--json` they print `{ok, findings}` and every finding has
-`level` and `message`, plus `check` and, when set, `fix` (`host check`, `cookbook check`) or `harness`, `client` and `host`
-(`clients check`).
+`cookbook check` and `clients check` print one line per finding, `ok|warn|error CHECK: message`, and end with
+`N ok, N warn, N error`. They exit 1 on any error. With `--json` they print `{ok, findings}` and every finding has
+`level` and `message`, plus `check` and, when set, `fix` (`cookbook check`) or `harness`, `client` and `host`
+(`clients check`). [`vesta doctor`](#vesta-doctor) groups its findings by what to do about them instead.
 
 ## Run models
 
@@ -255,7 +256,7 @@ Harness config. `--json` prints `{roles, warnings, errors, unreachable}`.
 vesta host add SSH-TARGET [--remote-vesta PATH]
 vesta host rm NAME [--remote-vesta PATH]
 vesta host ls
-vesta host check
+vesta host check [--deep]
 ```
 
 | Subcommand | What it does |
@@ -263,11 +264,11 @@ vesta host check
 | `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
 | `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
-| `check` | preflights this Host without the daemon: cards in the Catalog, the Registry's `cards/`, the lab `prove` runs (`lab/lab.py` and `python3`; a warning, since only `prove` needs them), the Berth binary and socket, docker and Nix when recipes need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), the weights `sources` set, whether aria2c is there, and `nvidia-smi`: an error when it cannot start NVML (a driver/library version mismatch, a driver not loaded), naming the loaded kernel module's version and the libraries', a warning when it is not on the PATH |
+| `check [--deep]` | the older name of [`vesta doctor`](#vesta-doctor): the same checks, output and `--deep` flag |
 
 `--remote-vesta PATH` says where `vesta` is on the other Host (default `~/.local/bin/vesta`). `add` and `rm` need ssh
 keys; `ls` and `check` do not. `add --json` prints the peer as registered, `{name, ssh, url, cards, warning}`, `rm --json` prints `{removed, warning}`,
-`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as, down}`, `down` being `gpu-lost: …` or `gpu-unusable: …` when the peer's cards cannot take an engine. `vesta serve` runs the same checks as `host check` at
+`ls --json` the rows `{name, ssh, url, cards, state, version, reason, answers_as, down}`, `down` being `gpu-lost: …` or `gpu-unusable: …` when the peer's cards cannot take an engine. `vesta serve` runs the file checks of `doctor` at
 start and logs the warnings and errors; it starts anyway. See [Join a Fleet](/docs/guides/join-a-fleet/).
 
 ### `vesta clients`
@@ -433,6 +434,50 @@ refuses `--json`. See [Auditions](/docs/guides/plans-roles-auditions/#auditions)
 
 ## Set up and maintain a Host
 
+### `vesta doctor`
+
+```
+vesta doctor [--deep]
+```
+
+Checks this Host and the machine under it without the daemon, and says what to do about each finding. `vesta host check`
+is the same command under its older name. The findings come in three groups, what blocks first, each with its fix
+beneath it, and one last line:
+
+```
+blocking
+  fail  docker: the NVIDIA container toolkit is missing (docker has no gpu runtime): models in containers cannot see the card
+        fix: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html  (Ubuntu: sudo apt install ...)
+good to fix
+  warn  PATH: ~/.local/bin is not on PATH, so typing `vesta` in a shell does not find it
+        fix: add it in your shell profile: export PATH="$HOME/.local/bin:$PATH"
+ok
+  ok    card: rtx-4060-laptop-8gb is the card in this machine (NVIDIA GeForce RTX 4060 Laptop GPU (8 GiB))
+  ...
+1 blocking, 1 to fix, 9 ok
+```
+
+It exits 1 only when something blocks (a `fail` line); warnings exit 0. Vesta never runs a `sudo` command for you: each
+fix is a command or a link to copy.
+
+| Check | What it looks at |
+| --- | --- |
+| `host.json`, `cookbook`, `cards`, `registry`, `lab`, `store`, `adopted`, `images` | the files: `host.json` loads, the Cookbook and Registry load and the cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs, a writable store with free space, the `adopted` paths, the image allowlist |
+| `berth binary`, `berth socket`, `berth gpu` | Berth runs and answers; when it does not and `journalctl --user -u berthd` shows its GPU inventory refused the machine, the finding says the card is not supported by Berth |
+| `docker`, `nix` | the tools the recipes of the Host's cards need, docker reached by this user (a permission error says to join the `docker` group) |
+| `docker gpu` | docker's GPU runtime for an NVIDIA card: the NVIDIA container toolkit's runtime or a CDI device (the finding is `docker`, blocking when recipes run in a container); `--deep` runs `ubuntu:24.04` with `--gpus all` and `nvidia-smi -L` to prove docker, the toolkit and the driver work together, and pulls the image the first time |
+| `nvidia driver`, `gpu` | `nvidia-smi` starts NVML; a machine with no NVIDIA card it reads and no AMD card is "not supported by Berth: Vesta runs on NVIDIA and AMD RDNA3/RDNA4 on Linux, and Apple Silicon on macOS" |
+| `card` | the card `cards` names against the card in the machine: `nvidia-smi`'s name and memory against the Catalog's card names and `match.names`; a wrong card is an error that names the right card id, a card the Catalog lacks a warning |
+| `PATH` | the directory of `vesta`, and of an absolute `berth.bin`, is on `PATH` (a warning) |
+| `user session`, `linger` | a systemd user session (`systemctl --user` answers, `XDG_RUNTIME_DIR` set; an error on a Host that runs Berth) and `loginctl enable-linger` (a warning) |
+| `port` | each address of `listen` (`127.0.0.1:7700` without a `host.json`) can be bound, or is held by this Host's own `vesta serve` |
+| `executor` | on a Host whose `executor` is `local`, the recipes of its cards that run in a container, which the local executor cannot start |
+| `yield`, `apple card` | on a Mac: launchd jobs with `KeepAlive`, and the card id of this machine |
+
+Without a `host.json` (or with one that does not load) the machine's checks still run. `--json` prints
+`{ok, blocking, to_fix, passed}`: three lists of findings `{level, check, message, fix}`, with `level` `error`, `warn` or
+`ok`. `vesta serve` runs the file checks at start and logs the warnings and errors; it starts anyway.
+
 ### `vesta serve`
 
 ```
@@ -509,5 +554,5 @@ prints just that commit (12 hex digits, `+dirty` with uncommitted changes), and 
 
 ## Which commands need the daemon
 
-Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `host check`,
+Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `doctor`, `host check`,
 `migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.

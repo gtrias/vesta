@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -115,10 +116,23 @@ func (e *Executor) emit(ev executor.Event) {
 	}
 }
 
+// containerRefusal is why the local executor does not start the container launch name on the operating system goos: it
+// names that system and the real reason, not the Mac's on every machine.
+func containerRefusal(goos, name string) error {
+	switch goos {
+	case "darwin":
+		return fmt.Errorf("%s is a container launch and this Host has no Berth: Docker on a Mac has no Metal, so a container cannot use the GPU", name)
+	case "linux":
+		return fmt.Errorf("%s is a container launch and the local executor on Linux starts host launches only: containers run through Berth, "+
+			"which needs an NVIDIA card or an AMD RDNA3/RDNA4 card (vesta doctor says what this machine has)", name)
+	}
+	return fmt.Errorf("%s is a container launch and the local executor on %s starts host launches only", name, goos)
+}
+
 // Start runs s behind a guard and returns once the guard says the engine runs.
 func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, error) {
 	if s.Container != "" {
-		return nil, fmt.Errorf("%s is a container launch and this Host has no Berth: Docker on a Mac has no Metal, so a container cannot use the GPU", s.Name)
+		return nil, containerRefusal(runtime.GOOS, s.Name)
 	}
 	e.starts.Lock()
 	defer e.starts.Unlock()
