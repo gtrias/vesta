@@ -46,6 +46,7 @@ type Adapters struct {
 	Installer    *install.Installer // nil answers 503
 	Harnesses    *clients.Syncer    // nil answers 503
 	FleetChanged func()             // nil means nothing
+	Machine      fit.Machine        // what Fit reads from this machine; nil means fit.Real
 	Sampler      *telemetry.Sampler // per-card GPU lost state in GET /status and the stream; nil means none
 	// Usage reads this Host's quota readings (omp's, quota.ReadOmp); nil means none.
 	Usage func(ctx context.Context) ([]quota.Reading, error)
@@ -78,7 +79,11 @@ func Build(a Adapters) (Handlers, error) {
 	case a.Keys == nil:
 		return Handlers{}, fmt.Errorf("wire: client Keys are required")
 	}
-	room := func() fit.Report { return fit.Rooms(a.Host, fit.Real, a.Catalog.Current(), a.Store) }
+	machine := a.Machine
+	if machine == nil {
+		machine = fit.Real
+	}
+	room := func() fit.Report { return fit.Rooms(a.Host, machine, a.Catalog.Current(), a.Store) }
 	models := control.NewModelsSource(a.Host.Registry.Dirs(), room)
 	peers := peerapi.New() // one transport and one memory of down peers for the control routes and the endpoint
 	cdeps := control.Deps{
@@ -100,6 +105,7 @@ func Build(a Adapters) (Handlers, error) {
 		Models:       models,
 		Installer:    a.Installer,
 		Sampler:      a.Sampler,
+		Machine:      machine,
 		Usage:        a.Usage,
 		HarnessRoles: a.HarnessRoles,
 		Warnings:     a.Warnings,
@@ -131,7 +137,7 @@ func Build(a Adapters) (Handlers, error) {
 		// loads a recipe whose card is contested. Fit errors (not installed, no launch) leave the member in — the
 		// start path refuses with its own named cause.
 		RecipeFit: func(r cookbook.Recipe) bool {
-			v, err := fit.Of(a.Host, fit.Real, a.Catalog.Current(), a.Store, r)
+			v, err := fit.Of(a.Host, machine, a.Catalog.Current(), a.Store, r)
 			return err == nil && v.Card == ""
 		},
 		Control:      ctl,

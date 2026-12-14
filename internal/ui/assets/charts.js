@@ -3,6 +3,7 @@
 // loaded before this module.
 /* global uPlot */
 import { get } from "./api.js";
+import { DEDICATED, hostMemory, isUnified } from "./memory.js";
 import { colorKey, colorOf, colorVar } from "./colors.js";
 import { GIB, WINDOW_SECONDS, axisLabels, esc, gib, num, percent, stamp, unixSec } from "./format.js";
 
@@ -506,7 +507,7 @@ function otherFree(row) {
   };
 }
 
-export function vramReadout(row) {
+export function vramReadout(row, mem = DEDICATED) {
   const { other, free } = otherFree(row);
   return [
     ro("Used", `${g(row.used)} <small>/ ${g(row.total)} GiB</small>`),
@@ -516,7 +517,7 @@ export function vramReadout(row) {
     ro("GPU power", `${num(row.power)} <small>W</small>`),
     ro("Temp", `${num(row.temp)} <small>°C</small>`),
     ro("Load", `${num(row.load)}<small>%</small>`),
-    ro("Host RAM", `${g(row.ram)} <small>/ ${g(row.ramTotal)} GiB</small>`),
+    ro(isUnified(mem) ? "RAM (shared)" : "Host RAM", `${g(row.ram)} <small>/ ${g(row.ramTotal)} GiB</small>`),
   ].join("");
 }
 
@@ -534,7 +535,7 @@ function renderVramReadout() {
   const latest = st.rows.at(-1);
   const pinned = st.pinnedT == null ? null : (st.rows.find((r) => r.t === st.pinnedT) ?? null);
   const row = pinned ?? (st.hover == null ? latest : st.rows[st.hover]) ?? null;
-  $("vram-ro").innerHTML = row ? vramReadout(row) : "";
+  $("vram-ro").innerHTML = row ? vramReadout(row, hostMemory()) : "";
   $("vram-when").textContent = !row ? "—" : !pinned && row === latest ? "Latest" : stamp(row.t, st.win);
   $("vram-reset").hidden = !pinned;
 }
@@ -616,7 +617,8 @@ function onVramKey(event) {
 function paintAlternatives(cols) {
   const none = (title) => `${title}: no data for this window.`;
   const names = st.models.map((_, i) => modelLabel(i));
-  setText($("vram-summary"), st.failed ? none("VRAM over time") : vramSummary(st.rows, st.win));
+  const over = `${hostMemory().label} over time`;
+  setText($("vram-summary"), st.failed ? none(over) : vramSummary(st.rows, st.win, over));
   if (document.activeElement !== $("vram-chart")) syncSlider(); // a focused chart keeps its value while samples arrive
   $("tps-chart").setAttribute("aria-label", st.failed ? none("Decode speed per request")
     : speedSummary("Decode speed per request", speedColumns(cols, "tps"), names, "tokens per second", 1));

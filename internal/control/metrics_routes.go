@@ -8,6 +8,7 @@ import (
 
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/gpumem"
 	"github.com/vestahq/vesta/internal/httpjson"
 	"github.com/vestahq/vesta/internal/quota"
 	"github.com/vestahq/vesta/internal/telemetry"
@@ -34,11 +35,13 @@ type MetricsReply struct {
 	Held       bool              `json:"held"`
 	GPULost    []string          `json:"gpu_lost"`
 	// GPUUnusable is why no card can be used (NVML does not start); "" when they can.
-	GPUUnusable string                     `json:"gpu_unusable"`
-	Aliases     []string                   `json:"aliases"`
-	Speeds      map[string]telemetry.Speed `json:"speeds"`
-	Plans       []quota.PlanState          `json:"plans"`
-	Window      string                     `json:"window"`
+	GPUUnusable string   `json:"gpu_unusable"`
+	Aliases     []string `json:"aliases"`
+	// Memory is how the Host counts its card memory (see StatusReply.Memory).
+	Memory gpumem.View                `json:"memory"`
+	Speeds map[string]telemetry.Speed `json:"speeds"`
+	Plans  []quota.PlanState          `json:"plans"`
+	Window string                     `json:"window"`
 	// CatalogError is the Cookbook or Registry commit serve refused, and what it uses instead; null when none.
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
 }
@@ -74,6 +77,7 @@ func metrics(ctx context.Context, d Deps, window string, since time.Time) (Metri
 		GPULost:     gpuLost(d),
 		GPUUnusable: gpuUnusable(d),
 		Aliases:     []string{},
+		Memory:      hostMemory(d).View(),
 		Speeds:      map[string]telemetry.Speed{},
 		Window:      window,
 

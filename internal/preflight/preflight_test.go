@@ -341,3 +341,23 @@ func TestDriverCheck(t *testing.T) {
 		t.Errorf("an Env without NvidiaSMI still checks the driver: %+v", got)
 	}
 }
+
+func TestAppleCard(t *testing.T) {
+	env := okEnv()
+	env.Sysctl = func(_ context.Context, key string) (string, error) {
+		return map[string]string{"machdep.cpu.brand_string": "Apple M2 Pro", "hw.memsize": "17179869184"}[key], nil
+	}
+	h := host(t)
+	got := appleCard(context.Background(), h, env)
+	if len(got) != 1 || got[0].Level != Warn || !strings.Contains(got[0].Message, "this Mac is apple-m2-pro-16gb") || !strings.Contains(got[0].Fix, `"apple-m2-pro-16gb"`) {
+		t.Errorf("card not listed: %+v", got)
+	}
+	h.Cards = []string{"apple-m2-pro-16gb"}
+	if got := appleCard(context.Background(), h, env); len(got) != 1 || got[0].Level != OK {
+		t.Errorf("card listed: %+v", got)
+	}
+	env.Sysctl = nil
+	if got := appleCard(context.Background(), h, env); got != nil {
+		t.Errorf("off a Mac: %+v", got)
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -64,13 +65,15 @@ type Env struct {
 	// NvidiaSMI runs nvidia-smi once and returns what it printed, stdout and stderr together, and its error; nil skips
 	// the driver check.
 	NvidiaSMI func(ctx context.Context) (string, error)
+	// Sysctl reads one sysctl key of a Mac (`sysctl -n KEY`); nil on any other machine, which skips the Apple card check.
+	Sysctl func(ctx context.Context, key string) (string, error)
 	// ProcVersion is the content of /proc/driver/nvidia/version, "" when the module is not loaded.
 	ProcVersion func() string
 }
 
 // Real is the Env of this machine.
 func Real() Env {
-	return Env{
+	env := Env{
 		LookPath:     exec.LookPath,
 		DialSocket:   dialSocket,
 		NixAvailable: install.NixRunner{}.Available,
@@ -80,6 +83,15 @@ func Real() Env {
 		NvidiaSMI:    nvidiaSMI,
 		ProcVersion:  nvml.ReadProcVersion,
 	}
+	if runtime.GOOS == "darwin" {
+		env.Sysctl = sysctl
+	}
+	return env
+}
+
+func sysctl(ctx context.Context, key string) (string, error) {
+	out, err := exec.CommandContext(ctx, "sysctl", "-n", key).Output()
+	return strings.TrimSpace(string(out)), err
 }
 
 // nvidiaSMI asks nvidia-smi for each card's name and driver version.
@@ -116,6 +128,7 @@ func Run(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []F
 		out = append(out, cards(h, cat)...)
 	}
 	out = append(out, driver(ctx, h, env)...)
+	out = append(out, appleCard(ctx, h, env)...)
 	out = append(out, registries(h)...)
 	out = append(out, lab(h, env))
 	if h.ExecutorKind(runtime.GOOS) == config.ExecutorBerth {
@@ -413,4 +426,40 @@ func adopted(h config.Host) []Finding {
 		out = append(out, Finding{Level: OK, Check: "adopted", Message: fmt.Sprintf("%d adopted paths exist", len(h.Adopted))})
 	}
 	return out
+}
+
+// appleCard names the card id of this Mac: its chip (machdep.cpu.brand_string, "Apple M2 Pro") and its memory
+// (hw.memsize) make "apple-m2-pro-16gb", since the same chip ships with several memory sizes. It is a warning when the
+// Host's cards do not list it, as a Mac's recipes target that card. No finding off a Mac.
+func appleCard(ctx context.Context, h config.Host, env Env) []Finding {
+	if env.Sysctl == nil {
+		return nil
+	}
+	brand, err := env.Sysctl(ctx, "machdep.cpu.brand_string")
+	if err != nil {
+		return []Finding{{Warn, "apple card", "sysctl machdep.cpu.brand_string failed: " + err.Error(), "run it by hand and fix what it reports"}}
+	}
+	mem, err := env.Sysctl(ctx, "hw.memsize")
+	bytes, perr := strconv.ParseUint(strings.TrimSpace(mem), 10, 64)
+	if err != nil || perr != nil || bytes == 0 {
+		return []Finding{{Warn, "apple card", fmt.Sprintf("sysctl hw.memsize answered %q", mem), "run it by hand and fix what it reports"}}
+	}
+	id := AppleCardID(brand, bytes)
+	if slices.Contains(h.Cards, id) {
+		return []Finding{{Level: OK, Check: "apple card", Message: fmt.Sprintf("%s (%s, %s of memory)", id, strings.TrimSpace(brand), units.Bytes(bytes))}}
+	}
+	return []Finding{{Warn, "apple card", fmt.Sprintf("this Mac is %s (%s, %s of memory); host.json cards is %s",
+		id, strings.TrimSpace(brand), units.Bytes(bytes), strings.Join(h.Cards, ", ")),
+		fmt.Sprintf("put %q in cards, with a card file for it in the Cookbook (cards/apple/%s.json: vendor apple, backend metal, vram_gb %d, match.unifiedMemory true)",
+			id, id, bytes/units.GiB)}}
+}
+
+// AppleCardID is the id of the card of a Mac with chip brand (machdep.cpu.brand_string) and memsize bytes of memory:
+// "apple-m2-pro-16gb".
+func AppleCardID(brand string, memsize uint64) string {
+	chip := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(brand)), "-"))
+	if !strings.HasPrefix(chip, "apple-") {
+		chip = "apple-" + chip
+	}
+	return fmt.Sprintf("%s-%dgb", chip, (memsize+units.GiB/2)/units.GiB)
 }

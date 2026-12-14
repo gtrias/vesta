@@ -146,6 +146,8 @@ func TestLoadRejectsBadTimingsAndPort(t *testing.T) {
 		`"container_port":70000`:             "container_port is 70000",
 		`"container_port":-1`:                "container_port is -1",
 		`"yield":["idol-demo"]`:              `yield has "idol-demo"`,
+		`"gpu":{"memory_limit":"48"}`:        `gpu.memory_limit: size "48"`,
+		`"gpu":{"reserve":"lots"}`:           `gpu.reserve: size "lots"`,
 		`"yield":["-x.service"]`:             `yield has "-x.service"`,
 		`"yield":["vesta.service"]`:          `yield has "vesta.service"`,
 		`"sources":["hf","ipfs"]`:            `sources has "ipfs"`,

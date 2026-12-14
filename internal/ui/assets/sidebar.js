@@ -1,6 +1,7 @@
 // The left rail: the VRAM meter, the claim banner, model cards with Start and
 // Stop, the units outside vesta with Pin, and the two-tap "Free the GPU" control.
 import { post } from "./api.js";
+import { DEDICATED, NOT_ADDRESSABLE, barParts, hostMemory, lockedTip } from "./memory.js";
 import { clock, ctxK, esc, gib, unitLabel, unixSec } from "./format.js";
 import { plainError, reportStartFailure } from "./hints.js";
 
@@ -138,21 +139,8 @@ export function freeMode(state) {
 
 // meterParts splits a telemetry sample into byte counts and bar percentages.
 // Returns null when the card total is unknown.
-export function meterParts(sample) {
-  const total = sample.vram_total || 0;
-  if (!total) return null;
-  const used = Math.min(sample.vram_used || 0, total);
-  const model = Math.min(sample.deployment_vram || 0, used);
-  const other = used - model;
-  return {
-    total,
-    used,
-    model,
-    other,
-    free: total - used,
-    modelPct: (model / total) * 100,
-    otherPct: (other / total) * 100,
-  };
+export function meterParts(sample, mem = DEDICATED) {
+  return barParts(sample, mem);
 }
 
 const ICON_CHEVRON = `<svg class="ico chev" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
@@ -209,7 +197,7 @@ function card(model, nowSec, held, kept) {
   return `<article class="model${idle ? " idle" : ""}${where ? " stack" : ""}${open ? " open" : ""}" tabindex="-1" data-alias="${esc(model.alias)}"${since}>
   <div class="model-head">
     <button type="button" class="model-toggle" data-toggle="${esc(model.alias)}" aria-expanded="${open}"><span class="model-id">${esc(model.alias)}</span>${state}${ICON_CHEVRON}</button>
-    ${idle ? "" : `<span class="model-vram num" title="VRAM">${vram}</span>`}
+    ${idle ? "" : `<span class="model-vram num" title="${esc(hostMemory().label)}">${vram}</span>`}
     ${actionButton(model, held, kept)}
   </div>
   <div class="model-more"${open ? "" : " hidden"}>
@@ -366,22 +354,30 @@ function unitCard(unit) {
 
 // renderSample updates the VRAM meter from a telemetry sample; null clears it.
 export function renderSample(sample) {
-  const m = sample && meterParts(sample);
+  const mem = hostMemory();
+  const m = sample && meterParts(sample, mem);
+  $("meter-k").textContent = `${mem.label} now`;
+  $("meter-bar").setAttribute("aria-label", `${mem.label} by owner`);
+  const locked = $("bar-locked");
   if (!m) {
     $("meter-val").textContent = "—";
-    $("rail-vram").textContent = "VRAM —";
+    $("rail-vram").textContent = `${mem.label} —`;
     $("bar-model").style.width = "0%";
     $("bar-other").style.width = "0%";
+    locked.style.width = "0%";
     return;
   }
   $("meter-val").innerHTML = `<b>${gib(m.used)}</b> / ${gib(m.total)} GiB`;
-  $("rail-vram").textContent = `VRAM ${gib(m.used)} / ${gib(m.total)} GiB`;
+  $("rail-vram").textContent = `${mem.label} ${gib(m.used)} / ${gib(m.total)} GiB`;
   $("bar-model").style.width = `${m.modelPct}%`;
   $("bar-other").style.width = `${m.otherPct}%`;
+  locked.style.width = `${m.lockedPct}%`;
+  locked.title = m.lockedPct > 0 ? lockedTip(mem) : "";
   $("meter-legend").innerHTML =
     `<span><i class="sw seg-model"></i>vesta ${gib(m.model)} GiB</span>` +
     `<span><i class="sw seg-other"></i>other ${gib(m.other)} GiB</span>` +
-    `<span><i class="sw round"></i>free ${gib(m.free)} GiB</span>`;
+    `<span><i class="sw round"></i>free ${gib(m.free)} GiB</span>` +
+    (m.lockedPct > 0 ? `<span title="${esc(lockedTip(mem))}"><i class="sw seg-locked"></i>${NOT_ADDRESSABLE} ${gib(m.locked)} GiB</span>` : "");
 }
 
 function tickStarting() {

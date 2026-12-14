@@ -11,6 +11,7 @@ import (
 	"github.com/vestahq/vesta/internal/config"
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/duration"
+	"github.com/vestahq/vesta/internal/gpumem"
 	"github.com/vestahq/vesta/internal/telemetry"
 	"github.com/vestahq/vesta/internal/units"
 )
@@ -27,6 +28,9 @@ type Answer struct {
 	// Registry is the name of the Registry whose proven recipe answered; set only when Source is "registry".
 	Registry string `json:"registry,omitempty"`
 	Detail   string `json:"detail"`
+	// Memory is what the Host calls its card memory when that is not "VRAM" ("GPU memory" on a unified Host); the
+	// field VRAM keeps its name.
+	Memory string `json:"memory,omitempty"`
 }
 
 const ( // fitPercent is how much of the room an estimated VRAM use may take and still fit. A peak measured on this Host
@@ -59,6 +63,13 @@ func Fit(h config.Host, m Machine, cat *cookbook.Catalog, st *telemetry.Store, n
 	if err != nil {
 		return Answer{}, err
 	}
+	if v.mem.Unified {
+		a.Memory = v.mem.Label()
+	}
+	if why := v.unifiedShortfall(a.VRAM); why != "" {
+		a.Fits = "no"
+		a.Detail += "; " + why
+	}
 	if v.Installed() != nil {
 		a.Fits = "no"
 		a.Detail = v.notInstalled() + "; " + a.Detail
@@ -76,7 +87,7 @@ func answer(h config.Host, cat *cookbook.Catalog, st *telemetry.Store, v Verdict
 	base := Answer{Recipe: r.ID, Card: r.Card, Disk: v.disk}
 
 	if p := v.peak; v.ran && p.VRAM > 0 {
-		room, how, err := headroom(st, h, card)
+		room, how, err := headroom(st, h, v.mem, card)
 		if err != nil {
 			return Answer{}, err
 		}
@@ -88,8 +99,8 @@ func answer(h config.Host, cat *cookbook.Catalog, st *telemetry.Store, v Verdict
 		if p.Runs == 1 {
 			runs = "1 run"
 		}
-		base.Detail = fmt.Sprintf("%s, last %s, median load %s; deployment VRAM peak %s",
-			runs, p.Last.Format(time.DateOnly), duration.Short(time.Duration(p.LoadMS)*time.Millisecond), units.Bytes(p.VRAM))
+		base.Detail = fmt.Sprintf("%s, last %s, median load %s; deployment %s peak %s",
+			runs, p.Last.Format(time.DateOnly), duration.Short(time.Duration(p.LoadMS)*time.Millisecond), v.mem.Label(), units.Bytes(p.VRAM))
 		if p.RAM > 0 {
 			base.Detail += fmt.Sprintf("; host RAM peak %s while running (host-wide)", units.Bytes(p.RAM))
 		}
@@ -128,7 +139,7 @@ func answer(h config.Host, cat *cookbook.Catalog, st *telemetry.Store, v Verdict
 		return base, nil
 	}
 	base.VRAM = v.disk * 11 / 10
-	room, how, err := headroom(st, h, card)
+	room, how, err := headroom(st, h, v.mem, card)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -206,19 +217,30 @@ func fitsIn(need, free uint64, measured bool) bool {
 // within sampleWindow exists, it is the sample's card total less the VRAM other processes hold on the card (see
 // latestOther). Without one, it is the card's total from the catalog and other is 0. how says which, so a Fit can
 // name what it measured.
-func cardVRAM(st *telemetry.Store, h config.Host, card cookbook.Card) (free, other uint64, how string, err error) {
+//
+// On a unified Host the total is the GPU memory limit, and the catalog's is the limit rule applied to the card's memory
+// (host.json's gpu.memory_limit when set), not vram_gb itself.
+func cardVRAM(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbook.Card) (free, other uint64, how string, err error) {
 	at := now()
+	what := mem.TotalName()
 	x, other, ok, err := latestOther(st, h)
 	if err != nil {
 		return 0, 0, "", err
 	}
 	if !ok {
 		total := uint64(card.VRAMGB) * units.GiB
-		return total, 0, fmt.Sprintf("against %s (no recent sample; card total)", units.Bytes(total)), nil
+		if mem.Unified {
+			// The machine's own limit when it is known, else the rule on the card's memory.
+			total = mem.Limit
+			if mem.RAM == 0 {
+				total = gpumem.Of(h, true, total, 0).Limit
+			}
+		}
+		return total, 0, fmt.Sprintf("against %s (no recent sample; %s)", units.Bytes(total), what+totalSuffix(mem)), nil
 	}
 	free = x.VRAMTotal - min(other, x.VRAMTotal)
-	return free, other, fmt.Sprintf("against %s free (card %s, other processes %s, sample %s old)",
-		units.Bytes(free), units.Num(x.VRAMTotal), units.Num(other), duration.Short(at.Sub(x.At))), nil
+	return free, other, fmt.Sprintf("against %s free (%s %s, other processes %s, sample %s old)",
+		units.Bytes(free), what, units.Num(x.VRAMTotal), units.Num(other), duration.Short(at.Sub(x.At))), nil
 }
 
 // latestOther returns the latest sample of h within sampleWindow and the VRAM other processes hold on the card: each
@@ -241,7 +263,15 @@ func OtherHolds(st *telemetry.Store, h config.Host) (other uint64, ok bool) {
 }
 
 // headroom is what a use of card on h may take, and what that is measured against.
-func headroom(st *telemetry.Store, h config.Host, card cookbook.Card) (uint64, string, error) {
-	free, _, how, err := cardVRAM(st, h, card)
+func headroom(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbook.Card) (uint64, string, error) {
+	free, _, how, err := cardVRAM(st, h, mem, card)
 	return free, how, err
+}
+
+// totalSuffix is " total" for a dedicated card ("card total"), nothing for the GPU memory limit.
+func totalSuffix(mem gpumem.Memory) string {
+	if mem.Unified {
+		return ""
+	}
+	return " total"
 }

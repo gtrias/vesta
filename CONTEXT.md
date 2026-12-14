@@ -26,6 +26,14 @@ _Avoid_: recipes repo, config repo
 A GPU model with its memory and how a program recognises it (an RTX 5090 32 GB), not one physical board in one machine.
 _Avoid_: GPU model, SKU
 
+**GPU memory**:
+What a Host calls the memory of its card when that memory is the RAM too (a Mac; a Card with `unifiedMemory` on the
+`metal` backend); every other Host says VRAM. On a Mac it is a policy, not a size: the **limit** macOS lets the GPU take
+(`gpu.memory_limit`, else `sysctl iogpu.wired_limit_mb`, else two thirds of the RAM up to 32 GB and three quarters
+above), and the rest of the RAM is not GPU-addressable. GPU memory and RAM are one pool, so Fit also sums a recipe's GPU
+and host-RAM needs against the RAM less the **reserve** (`gpu.reserve`). Storage and wire names stay `vram_*`.
+_Avoid_: VRAM (for a Mac), shared memory
+
 **Engine profile**:
 A template for starting one inference engine: how it is launched, its arguments, environment, port and the defaults a
 recipe may change; either a pinned container image or a native launch on the machine itself.
