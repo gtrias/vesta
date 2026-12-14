@@ -13,7 +13,7 @@ import (
 	"github.com/gtrias/vesta/internal/strictjson"
 )
 
-// Load reads a Registry-shaped directory. source is "cookbook" or "registry" and marks each recipe.
+// Load reads a Registry-shaped directory. source marks each recipe: "cookbook", or the name of the Registry dir is.
 // A missing path means empty: missing directories and vesta/ files yield empty maps.
 // launches/ and engines/ hold the same kinds of file: one with a "defaults" object is a template Profile, any other a
 // frozen Launch. engines/ is read last, so it wins an id both directories use, as lab.py's profile_file prefers it.

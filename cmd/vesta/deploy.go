@@ -213,7 +213,8 @@ func runPs(args []string, out io.Writer) error {
 		if i == 0 {
 			continue
 		}
-		if s := list[i-1]; s.State == deploy.Failed && s.Detail != "" {
+		// A start waiting for the card past card_wait says so in its detail too.
+		if s := list[i-1]; (s.State == deploy.Failed || s.State == deploy.Starting) && s.Detail != "" {
 			detail := "detail: " + s.Detail
 			if s.Log != "" {
 				detail += " (log: " + s.Log + ")"
@@ -221,12 +222,15 @@ func runPs(args []string, out io.Writer) error {
 			printWrapped(out, indent, indent+"  ", detail)
 		}
 	}
-	// A lost card explains the gpu-lost failures above it.
+	// A lost card explains the gpu-lost failures above it, an unusable one the starts refused as gpu-unusable.
 	if ans.CatalogError != nil {
 		printRefusal(out, ans.CatalogError)
 	}
 	for _, id := range ans.GPULost {
 		fmt.Fprintf(out, "gpu-lost: %s fell off the bus; %s needs a reboot\n", id, cmp.Or(hostName, "this Host"))
+	}
+	if ans.GPUUnusable != "" {
+		printWrapped(out, "", "  ", fmt.Sprintf("gpu-unusable: %s: %s", cmp.Or(hostName, "this Host"), ans.GPUUnusable))
 	}
 	for _, y := range ans.Yielded {
 		printWrapped(out, "", "  ", fmt.Sprintf("yielded: %s was stopped %s for %s; vesta does not start it again (systemctl --user start %s)",

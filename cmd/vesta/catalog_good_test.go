@@ -24,7 +24,7 @@ func goodFile(t *testing.T) *lastGood {
 
 func TestStartCatalogGoodLoadIsRecordedAndHasNoRefusal(t *testing.T) {
 	cb := gitCookbook(t)
-	h := config.Host{Cookbook: cb, Registry: emptyCookbook(t)}
+	h := config.Host{Cookbook: cb, Registry: config.Registries{{Name: "registry", Path: emptyCookbook(t)}}}
 	good := goodFile(t)
 	cat, heads, refusal := startCatalog(h, good)
 	if cat == nil || refusal != nil || heads[0] != revParse(t, cb) {
@@ -38,7 +38,7 @@ func TestStartCatalogGoodLoadIsRecordedAndHasNoRefusal(t *testing.T) {
 func TestStartCatalogWithoutALastGoodServesAnEmptyCatalog(t *testing.T) {
 	cb := gitCookbook(t)
 	commitFile(t, cb, "vesta/aliases.json", ghostAlias)
-	h := config.Host{Cookbook: cb, Registry: emptyCookbook(t)}
+	h := config.Host{Cookbook: cb, Registry: config.Registries{{Name: "registry", Path: emptyCookbook(t)}}}
 	cat, heads, refusal := startCatalog(h, goodFile(t))
 	if refusal == nil || !strings.Contains(refusal.Error, "ghost") || !strings.Contains(refusal.Serving, "empty Catalog") {
 		t.Fatalf("refusal = %+v, want the check error and an empty Catalog", refusal)
@@ -56,7 +56,7 @@ func TestStartCatalogServesTheLastGoodCommits(t *testing.T) {
 	cb := gitCookbook(t)
 	commitFile(t, cb, "models.json", `{"models": {"qwen3.8-27b": {"name": "Qwen3.8-27B"}}}`)
 	good := goodFile(t)
-	h := config.Host{Cookbook: cb, Registry: emptyCookbook(t)}
+	h := config.Host{Cookbook: cb, Registry: config.Registries{{Name: "registry", Path: emptyCookbook(t)}}}
 	if _, _, refusal := startCatalog(h, good); refusal != nil {
 		t.Fatalf("first start refused: %+v", refusal)
 	}
@@ -76,7 +76,7 @@ func TestStartCatalogRestoresASubdirectoryOfTheRepository(t *testing.T) {
 	repo := gitCookbook(t)
 	sub := filepath.Join(repo, "registry")
 	commitFile(t, repo, "registry/models.json", `{"models": {"m": {"name": "M"}}}`)
-	h := config.Host{Cookbook: emptyCookbook(t), Registry: sub}
+	h := config.Host{Cookbook: emptyCookbook(t), Registry: config.Registries{{Name: "registry", Path: sub}}}
 	good := goodFile(t)
 	if _, _, refusal := startCatalog(h, good); refusal != nil {
 		t.Fatalf("first start refused: %+v", refusal)
@@ -110,8 +110,8 @@ func TestWatcherKeepsTheRefusalUntilAGoodCommit(t *testing.T) {
 // A commit that lands between the HEAD read and the load is loaded by the first check, not lost.
 func TestWatcherLoadsACommitThatLandedAfterTheHeadsWereRead(t *testing.T) {
 	cb := gitCookbook(t)
-	h := config.Host{Cookbook: cb, Registry: emptyCookbook(t)}
-	dirs := []string{h.Cookbook, h.Registry}
+	h := config.Host{Cookbook: cb, Registry: config.Registries{{Name: "registry", Path: emptyCookbook(t)}}}
+	dirs := catalogDirs(h)
 	heads := readDirHeads(dirs)
 	cat, err := loadCatalog(h)
 	if err != nil {
@@ -145,7 +145,7 @@ func getJSON(t *testing.T, o serveOpts, path string, v any) {
 func TestServeStartsOnABadCookbookAndHeals(t *testing.T) {
 	cb := gitCookbook(t)
 	commitFile(t, cb, "vesta/aliases.json", ghostAlias)
-	h := config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Cookbook: cb, Registry: emptyCookbook(t)}
+	h := config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Cookbook: cb, Registry: config.Registries{{Name: "registry", Path: emptyCookbook(t)}}}
 	good := goodFile(t)
 	cat, heads, refusal := startCatalog(h, good)
 	if refusal == nil {

@@ -31,8 +31,8 @@ func Status(err error) (status int, retryAfter string, ok bool) {
 		// say the wrong thing (400/422 blame the request, which is valid; the Host's state is what conflicts with it),
 		// and the control socket and the CLI read the same 409.
 		return http.StatusConflict, "", true
-	case errors.Is(err, deploy.ErrGPULost):
-		// A lost card comes back only with a Host reboot: no Retry-After.
+	case deploy.IsCardDown(err):
+		// A lost card, or a driver that does not work, comes back only with a Host reboot: no Retry-After.
 		return http.StatusServiceUnavailable, "", true
 	default:
 		return 0, "", false

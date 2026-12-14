@@ -79,7 +79,7 @@ func TestPsWarningsAreOptInAndAlwaysArrays(t *testing.T) {
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &reply) != nil {
 		t.Fatalf("GET /ps?warnings=1 = %d %q", rec.Code, rec.Body.String())
 	}
-	if body := rec.Body.String(); !strings.Contains(body, `"deployments":[]`) || !strings.Contains(body, `"gpu_lost":[]`) ||
+	if body := rec.Body.String(); !strings.Contains(body, `"deployments":[]`) || !strings.Contains(body, `"gpu_lost":[]`) || !strings.Contains(body, `"gpu_unusable":""`) ||
 		!strings.Contains(body, `"catalog_error":null`) {
 		t.Fatalf("GET /ps?warnings=1 = %q, want empty arrays and a null catalog_error", body)
 	}

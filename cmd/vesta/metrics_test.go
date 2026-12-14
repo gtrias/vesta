@@ -33,14 +33,15 @@ func testMetrics() control.MetricsReply {
 		RAMTotal:   48 << 30,
 	}
 	return control.MetricsReply{
-		Host:       "alpaca",
-		Now:        time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC),
-		Deployment: &deployment,
-		Sample:     &sample,
-		Claims:     []string{"gaming"},
-		Held:       true,
-		GPULost:    []string{"0000:01:00.0"},
-		Aliases:    []string{"coder-3d", "inkling"},
+		Host:        "alpaca",
+		Now:         time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC),
+		Deployment:  &deployment,
+		Sample:      &sample,
+		Claims:      []string{"gaming"},
+		Held:        true,
+		GPULost:     []string{"0000:01:00.0"},
+		GPUUnusable: "NVML does not start: reboot, or reload the nvidia module",
+		Aliases:     []string{"coder-3d", "inkling"},
 		Speeds: map[string]telemetry.Speed{
 			"rtx-5090-32gb/coder-3d.llama.cpp.64k": {
 				Runs:       128,
@@ -68,6 +69,7 @@ func TestPrintMetricsShowsHostDeploymentSampleAndSpeeds(t *testing.T) {
 		"util 62%",
 		"RAM 31.0 GiB / 48.0 GiB",
 		"gpu-lost: 0000:01:00.0",
+		"gpu-unusable: NVML does not start: reboot, or reload the nvidia module",
 		"claims: gaming",
 		"held: true",
 		"aliases: coder-3d inkling",

@@ -124,7 +124,7 @@ func newServeOpts(t *testing.T, out io.Writer, listen listenFunc) serveOpts {
 		t.Fatal(err)
 	}
 	return serveOpts{
-		Host:    config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Cookbook: dir, Registry: dir},
+		Host:    config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Cookbook: dir, Registry: config.Registries{{Name: "registry", Path: dir}}},
 		Catalog: cookbook.NewLive(cat),
 		Exec:    fakeExec{},
 		Store:   st,
