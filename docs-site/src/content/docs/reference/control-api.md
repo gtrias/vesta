@@ -222,7 +222,7 @@ one. `GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /auditions/
 
 ## Exams (web UI routes)
 
-The Exams view uses these; the shapes follow the UI and are not a stable contract. Both answer `503` on a Host that does not
+The Exams view uses these; the shapes follow the UI and are not a stable contract. They answer `503` on a Host that does not
 write its Cookbook.
 
 | Route | Body | Reply |
@@ -232,6 +232,20 @@ write its Cookbook.
 | `GET /exams/proposals` | `?exam=` and `?since=` as above | `{exam, window, proposals}`: per omp session that struggled in a repo of the Exam `{exam, repo, session, cwd, last, signals, models}` |
 | `POST /exams/reports` | an Exam report as `vesta exam report --json` prints it | `{commit, push_error}`: the report committed to the Cookbook as `vesta/exams/<exam>/reports/<role>/<model>.json`; `commit` is empty when it already held it; `400` is a report that cannot be saved, `404` an Exam not in the Cookbook, `409` a report of another version of the Exam |
 | `POST /exams/exercises` | `{exam, repo, commit \| pr \| base + task, reference, task, kind, check, build, timeout}` | what `vesta exam add --json` prints: `{exam, version, hash, exercises, id, kind, source, graded, verified, note, unchanged, commit}` |
+
+### Exam runs
+
+The Roles view's Evidence card starts and watches Exam runs. One run goes at a time (the Attempts hold the card); a run lives
+in memory, the last eight, until the daemon restarts. They answer `503` on a Host that does not run Exams.
+
+| Route | Body | Reply |
+| --- | --- | --- |
+| `POST /exams/runs` | `{exam, role, candidate, reference, judge, confirm_quota, attempts, mode}`: `attempts` 1 to 10 (3 by default), `mode` `strict`, `forgiving` or `both` (default) | `202` with the run (below). `400` is a request that cannot be run: no such Exam, a judge of the candidate's family, judge-graded Exercises and no judge, a judge or candidate that spends a Plan's quota without `confirm_quota`; `409` is another run in progress |
+| `GET /exams/runs` | | `{runs}`, newest first. A run is `{id, request, status, phase, error, started, finished, hash, version, modes, planned, done, probe, current, steps, report, human_check, saved}`: `status` is `running`, `done`, `failed` or `cancelled`, `phase` `probe` or `attempts` while running, `steps` one entry per finished Attempt with how it was graded, `report` the Exam report once done (a Probe that failed has no mode and no Exercise ran) |
+| `DELETE /exams/runs?id=ID` | | the run; cancelling stops the Attempt on screen, and a finished run is unchanged. `404` is an unknown run |
+| `GET /exams/runs/review?id=ID&n=N` | | item N (from 0) of the run's `human_check` list with the Exercise's `instructions`, the `reference_diff`, the candidate's `diff`, how it stopped and its `grade` |
+| `POST /exams/runs/save` | `{id}` | `{commit, push_error}`, as `POST /exams/reports`; `409` is a run that has no report (it failed or was cancelled) |
+| `GET /exams/reports` | | `{reports}`: every saved Exam report of the Cookbook, each as `vesta exam report --json` prints it with `stale` (empty when fresh, else why not) |
 
 `POST /exams/exercises` is `vesta exam add` without the omp session entry point: `repo` is an absolute path on this Host, and
 the Exercise is verified and written to the Cookbook as the Exam's next version before the reply, which can take minutes

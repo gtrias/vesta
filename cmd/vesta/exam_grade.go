@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vestahq/vesta/internal/audition"
+	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/exam"
 )
 
@@ -225,32 +226,41 @@ func readAttempts(path string) ([]exam.Attempt, error) {
 // checkExamJudge refuses a judge that is not a model this Host can ask, that shares a family or Provider with a candidate,
 // or that spends a Plan's quota without --confirm-quota (or when the Plan is out of room, without --force).
 func checkExamJudge(o *examGradeOptions, attempts []exam.Attempt) error {
+	var candidates []string
 	for _, a := range attempts {
-		if exam.SameFamily(o.judge, a.Model) {
-			return fmt.Errorf("--judge %s is of the family or Provider of the candidate %s: a judge must be another family "+
-				"(next: vesta exam grade ... --judge MODEL of another family)", o.judge, a.Model)
-		}
+		candidates = append(candidates, a.Model)
 	}
 	_, _, cat, err := mergedCatalog()
 	if err != nil {
 		return err
 	}
-	if err := audition.CheckCandidate(cat, o.judge); err != nil {
+	return checkJudgeModel(cat, o.judge, candidates, o.confirmQuota, o.force)
+}
+
+// checkJudgeModel is checkExamJudge over a catalog and the candidates' names.
+func checkJudgeModel(cat *cookbook.Catalog, judge string, candidates []string, confirmQuota, force bool) error {
+	for _, c := range candidates {
+		if exam.SameFamily(judge, c) {
+			return fmt.Errorf("--judge %s is of the family or Provider of the candidate %s: a judge must be another family "+
+				"(next: vesta exam grade ... --judge MODEL of another family)", judge, c)
+		}
+	}
+	if err := audition.CheckCandidate(cat, judge); err != nil {
 		return err
 	}
-	plan, paid := audition.PlanOf(cat.Plans, o.judge)
+	plan, paid := audition.PlanOf(cat.Plans, judge)
 	if !paid {
 		return nil
 	}
-	if !o.confirmQuota {
+	if !confirmQuota {
 		return fmt.Errorf("--judge %s spends the quota of Plan %s; a run that spends a Plan's quota needs your confirmation: add --confirm-quota",
-			o.judge, plan)
+			judge, plan)
 	}
-	if !o.force {
-		if why, err := paceRefusal(cat, o.judge); err != nil {
+	if !force {
+		if why, err := paceRefusal(cat, judge); err != nil {
 			return err
 		} else if why != "" {
-			return fmt.Errorf("not grading with %s: %s; --force grades anyway", o.judge, why)
+			return fmt.Errorf("not grading with %s: %s; --force grades anyway", judge, why)
 		}
 	}
 	return nil
