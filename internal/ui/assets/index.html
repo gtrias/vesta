@@ -28,6 +28,7 @@
 <link rel="modulepreload" href="models.js">
 <link rel="modulepreload" href="pools.js">
 <link rel="modulepreload" href="roles.js">
+<link rel="modulepreload" href="exams.js">
 <link rel="modulepreload" href="hosts.js">
 <link rel="modulepreload" href="fleet.js">
 <link rel="modulepreload" href="theme.js">
@@ -106,6 +107,7 @@
           <button type="button" data-view="models" aria-pressed="false">Models</button>
           <button type="button" data-view="pools" aria-pressed="false">Pools</button>
           <button type="button" data-view="roles" aria-pressed="false">Roles</button>
+          <button type="button" data-view="exams" aria-pressed="false">Exams</button>
         </div>
       </div>
       <div class="seg" role="group" aria-label="Time window" id="win">
@@ -292,6 +294,9 @@
     <div class="view" id="view-roles" hidden>
       <div class="view" id="roles-summary"></div>
       <section class="card panel judge" id="judge" aria-labelledby="judge-h" hidden></section>
+    </div>
+    <div class="view" id="view-exams" hidden>
+      <div id="exams-body"></div>
     </div>
   </main>
 </div>

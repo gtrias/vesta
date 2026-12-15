@@ -30,6 +30,10 @@ type Candidate struct {
 	TestFiles    []string
 	TestPatch    string
 	Files, Lines int
+	// ID names the Exercise; empty means the first 12 characters of Merge. Source says where it came from; empty is
+	// mined. Explicit says the check was given, so it is verified even when the reference changes no test.
+	ID, Source string
+	Explicit   bool
 }
 
 // runGit runs git in dir.
@@ -168,12 +172,7 @@ func consider(ctx context.Context, repo Repo, sha string, parents []string, who,
 	case skipSubject.MatchString(strings.TrimSpace(subject)):
 		return Candidate{}, "revert, bump or release", nil
 	}
-	title, text := subject, strings.TrimSpace(subject+"\n\n"+body)
-	if m := prNumber.FindStringSubmatch(subject); m != nil {
-		if t, b, ok := pullRequest(ctx, repo.Path, m[1]); ok {
-			title, text = t, strings.TrimSpace(t+"\n\n"+b)
-		}
-	}
+	title, text := statedGoal(ctx, repo, subject, body)
 	if len(strings.TrimSpace(trailerRe.ReplaceAllString(text, ""))) < MinGoalText {
 		return Candidate{}, "no stated goal", nil
 	}
@@ -211,16 +210,9 @@ func consider(ctx context.Context, repo Repo, sha string, parents []string, who,
 	} else if strings.TrimSpace(w) == "" || onlyBinary(w) {
 		return Candidate{}, "format only", nil
 	}
-	ref, err := runGit(ctx, repo.Path, append([]string{"diff", "--binary", parent, sha, "--"}, src...)...)
+	c, err := assemble(ctx, repo, sha, parent, title, text, files, lines, tests, src)
 	if err != nil {
 		return Candidate{}, "", err
-	}
-	c := Candidate{Repo: repo, Merge: sha, Parent: parent, Files: len(files), Lines: lines, Reference: ref,
-		Kind: kindOf(title, files), Instructions: Strip(title, text, sha), TestFiles: tests}
-	if len(tests) > 0 {
-		if c.TestPatch, err = runGit(ctx, repo.Path, append([]string{"diff", "--binary", parent, sha, "--"}, tests...)...); err != nil {
-			return Candidate{}, "", err
-		}
 	}
 	return c, "", nil
 }

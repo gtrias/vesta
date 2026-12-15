@@ -25,6 +25,9 @@ test("buildHash round-trips and leaves this Host's Telemetry bare", () => {
   assert.equal(buildHash("", "models"), "#view=models");
   assert.equal(buildHash("vicuna", "models"), "#host=vicuna&view=models");
   assert.equal(buildHash("", "roles"), "#view=roles");
+  assert.equal(buildHash("vicuna", "exams"), "#host=vicuna&view=exams");
+  assert.equal(parseHash("#view=exams").view, "exams");
+  assert.equal(titleOf("exams", "alpaca"), "Exams · alpaca · vesta");
   assert.equal(buildHash("", "pools"), "#view=pools");
   assert.equal(buildHash("vicuna", "pools", { pool: "auto" }), "#host=vicuna&view=pools&pool=auto");
   assert.equal(buildHash("", "roles", { pool: "auto" }), "#view=roles", "only the Pools view names a Pool");
@@ -97,7 +100,7 @@ test("hostNote tells a lone Host how to add another and Fleet's Models and Roles
   assert.match(hostNote(one, "", "models", "a"), /Only this Host/);
   assert.equal(hostNote(two, "", "models", "a"), "");
   assert.equal(hostNote(two, "fleet", "telemetry", "a"), "");
-  for (const view of ["models", "roles"]) assert.match(hostNote(two, "fleet", view, "a"), /Models and Roles work from a here/);
+  for (const view of ["models", "roles", "exams"]) assert.match(hostNote(two, "fleet", view, "a"), /Models, Roles and Exams work from a here/);
   assert.match(hostNote(two, "fleet", "models", "<b>"), /from &lt;b&gt; here/);
   assert.equal(hostNote([], "", "telemetry", ""), "");
 });

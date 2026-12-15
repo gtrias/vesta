@@ -103,6 +103,23 @@ async function firstRun(kind, url) {
     `${kind}: Roles on a lone Host has no table and no peer notice`);
   await shot("roles-deck-dark");
 
+  // Exams: a Host with no Exam says so and offers Add exercise, which opens the form on the name main; one with an Exam lists
+  // its Exercises.
+  await p.click('[data-view="exams"]');
+  await p.locator("#exams-h").waitFor({ timeout: 10000 });
+  if (kind === "empty") {
+    await p.locator("#view-exams .empty-h").getByText("No Exam yet").waitFor({ timeout: 10000 });
+    await p.click("#view-exams button[data-add]");
+    await p.locator("#exam-add-form").waitFor({ timeout: 10000 });
+    check((await p.inputValue("#ex-exam")) === "main" && (await p.inputValue("#ex-repo")) === "",
+      `${kind}: Add exercise on a Host with no Exam starts a new Exam named main, with no repository yet`);
+    check(await p.evaluate(() => document.activeElement?.id === "exam-add-h"), `${kind}: opening the form puts the focus on its heading`);
+  } else {
+    await p.locator('.exam[data-exam="main"]').waitFor({ timeout: 10000 });
+    check((await p.locator(".exam-table tbody tr").count()) === 2, `${kind}: Exams lists the two Exercises of main`);
+  }
+  await shot("exams-deck-dark");
+
   // In an open tab the hash change is followed at once (Back/Forward navigation); no reload needed.
   await p.goto(`${own}#host=fleet`);
   await p.locator("#toast.show").waitFor({ timeout: 10000 });
@@ -928,11 +945,11 @@ try {
     await p.goto(`${base}#host=fleet&view=models`);
     await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
     await p.locator("#hostnote").waitFor({ state: "visible", timeout: 10000 });
-    check((await p.textContent("#hostnote")).includes("Models and Roles work from dev here"), "Fleet's Models view says it works from this Host");
+    check((await p.textContent("#hostnote")).includes("Models, Roles and Exams work from dev here"), "Fleet's Models view says it works from this Host");
     await p.locator("#mlist [data-pick]").first().waitFor({ timeout: 10000 });
     await p.screenshot({ path: path.join(outDir, "fleet-models-deck-dark.png") });
     await p.click('[data-view="roles"]');
-    check((await p.textContent("#hostnote")).includes("Models and Roles work from dev here"), "Fleet's Roles view says so too");
+    check((await p.textContent("#hostnote")).includes("Models, Roles and Exams work from dev here"), "Fleet's Roles view says so too");
     await p.click('[data-view="telemetry"]');
     check(await p.locator("#hostnote").isHidden(), "Fleet's Telemetry has no such line");
     await ctx.close();
@@ -1084,6 +1101,112 @@ try {
       await p.close();
     }
     await ctx.close();
+  }
+
+  // Exams: the page lists an Exam's Exercises; Add exercise verifies one from a commit and one written by hand, and each makes the
+  // Exam's next version, with what was verified told in words.
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(`${base}#view=exams`);
+    await p.locator('.exam[data-exam="main"]').waitFor({ timeout: 15000 });
+    check((await p.title()) === "Exams · dev · vesta", "the Exams view names itself in the tab's title");
+    const rowsOf = () => p.locator(".exam-table tbody tr").count();
+    check((await rowsOf()) === 2 && (await p.locator("#view-exams button[data-add]").count()) === 1, "Exams lists the two Exercises of main under one Add exercise button");
+    let text = (await p.textContent('.exam[data-exam="main"]')) ?? "";
+    check(text.includes("version 2") && text.includes("2 Exercises, 1 graded by tests") && text.includes("Mined") && text.includes("Written by hand"),
+      `main says its version, how its Exercises are graded and where each came from (got "${text.slice(0, 160)}")`);
+    await p.screenshot({ path: path.join(outDir, "exams-deck-dark-list.png"), fullPage: true });
+
+    await p.click("#view-exams button[data-add]");
+    await p.locator("#exam-add-form").waitFor({ timeout: 10000 });
+    check(await p.evaluate(() => document.activeElement?.id === "exam-add-h"), "Add exercise puts the focus on the form's heading");
+    const repo = await p.inputValue("#ex-repo");
+    check(repo.startsWith("/") && repo.endsWith("sample-app"), `the form starts at the repository main's Exercises came from (got "${repo}")`);
+    check((await p.inputValue("#ex-exam")) === "main", "and at the Exam the page has");
+    check(await p.locator("#ex-commit").isVisible() && await p.locator("#ex-base").isHidden() && await p.locator("#ex-pr").isHidden(),
+      "the commit entry shows the commit field and hides the others");
+
+    // Nothing is sent while a field is missing: the sentence names it and the focus goes there.
+    let posts = 0;
+    p.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/exams/exercises")) posts++; });
+    await p.click("#exam-add-go");
+    check((await p.textContent("#exam-add-err")).includes("Give the commit") && (await p.evaluate(() => document.activeElement?.id)) === "ex-commit" && posts === 0,
+      "an empty commit is named, focused and not sent");
+
+    await p.fill("#ex-commit", "HEAD~1");
+    await p.fill("#ex-check", "grep -q fixed src.txt");
+    await p.click("#exam-add-go");
+    await p.locator("#exam-added").getByText("now version 3 with 3 Exercises").waitFor({ timeout: 30000 });
+    text = (await p.textContent("#exam-added")) ?? "";
+    check(text.includes("Graded by tests") && text.includes("its check fails at the base and passes at the reference: grep -q fixed src.txt"),
+      `adding a commit with a check says it is graded by tests and what was verified (got "${text}")`);
+    check((await rowsOf()) === 3 && ((await p.textContent('.exam[data-exam="main"]')) ?? "").includes("version 3 ·") && (await p.inputValue("#ex-commit")) === "",
+      "the list gains the Exercise and its new version, and the form is ready for the next one");
+    check(((await p.textContent('.exam[data-exam="main"] tbody')) ?? "").includes("Commit"), "the new row says it came from a commit");
+    await p.screenshot({ path: path.join(outDir, "exams-added-deck-dark.png"), fullPage: true });
+
+    // The same Exercise again changes nothing.
+    await p.fill("#ex-commit", "HEAD~1");
+    await p.fill("#ex-check", "grep -q fixed src.txt");
+    await p.click("#exam-add-go");
+    await p.locator("#exam-added").getByText("nothing changed").waitFor({ timeout: 30000 });
+    check((await rowsOf()) === 3, "adding the same Exercise again keeps the Exam at version 3");
+
+    // A task written by hand: no check, so a judge grades it.
+    await p.locator('input[name="exam-entry"][value="task"]').check();
+    check(await p.locator("#ex-base").isVisible() && await p.locator("#ex-commit").isHidden() && (await p.textContent("#ex-task-l")) === "Task",
+      "the task entry shows the base commit and the task, not the commit");
+    await p.fill("#ex-base", "HEAD~2");
+    await p.fill("#ex-task", "Write a haiku about the greeting into notes.md.");
+    await p.fill("#ex-check", "true");
+    await p.click("#exam-add-go");
+    check((await p.textContent("#exam-add-err")).includes("commit that does the task") && (await p.evaluate(() => document.activeElement?.id)) === "ex-reference",
+      "a check with no reference commit is refused before it is sent");
+    await p.fill("#ex-check", "");
+    await p.click("#exam-add-go");
+    await p.locator("#exam-added").getByText("now version 4 with 4 Exercises").waitFor({ timeout: 30000 });
+    text = (await p.textContent("#exam-added")) ?? "";
+    check(text.includes("Graded by a judge: no test to run"), `a task with no check is graded by a judge and says why (got "${text}")`);
+    check((await rowsOf()) === 4 && ((await p.textContent('.exam[data-exam="main"] tbody')) ?? "").includes("Written by hand"), "the list has four Exercises");
+
+    // The server's refusal is shown in the form, in its own words.
+    await p.locator('input[name="exam-entry"][value="commit"]').check();
+    await p.fill("#ex-commit", "no-such-commit");
+    await p.click("#exam-add-go");
+    await p.locator("#exam-add-err").getByText("is not a commit").waitFor({ timeout: 30000 });
+    check(await p.locator("#exam-add-go").isEnabled() && (await p.textContent("#exam-add-go")) === "Add and verify", "after a refusal the button is ready again");
+    check(await p.locator("#toast.show").count() === 1, "and a toast says the add failed");
+
+    // The view survives a reload with the same list.
+    await p.reload();
+    await p.locator('.exam[data-exam="main"]').waitFor({ timeout: 15000 });
+    check((await rowsOf()) === 4 && (await p.title()) === "Exams · dev · vesta", "a reload keeps the Exams view and its four Exercises");
+    await ctx.close();
+
+    const light = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: "light" });
+    const lp = await light.newPage();
+    await lp.goto(`${base}#view=exams`);
+    await lp.locator('.exam[data-exam="main"]').waitFor({ timeout: 15000 });
+    await lp.click("#view-exams button[data-add]");
+    await lp.locator("#exam-add-form").waitFor({ timeout: 10000 });
+    await lp.screenshot({ path: path.join(outDir, "exams-form-deck-light.png"), fullPage: true });
+    await light.close();
+
+    const phone = await browser.newContext({ storageState: state, viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+    const pp = await phone.newPage();
+    await pp.goto(`${base}#view=exams`);
+    await pp.locator('.exam[data-exam="main"]').waitFor({ timeout: 15000 });
+    await pp.click("#view-exams button[data-add]");
+    await pp.locator("#exam-add-form").waitFor({ timeout: 10000 });
+    await pp.locator('input[name="exam-entry"][value="task"]').check();
+    check(await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "on a phone the Exams view does not scroll sideways");
+    const small = await pp.evaluate(() => [...document.querySelectorAll("#exam-add-form input:not([type=radio]), #exam-add-form select, #exam-add-form button, #exam-add-form textarea")]
+      .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.id || e.name));
+    check(small.length === 0, `every control of the form is at least 40 px high on a phone (${small})`);
+    await pp.screenshot({ path: path.join(outDir, "exams-form-phone-dark.png"), fullPage: true });
+    await phone.close();
   }
 
   // First run: a Host with nothing to run, and a Host with no peers. Each gets its own browser context, so its pairing
