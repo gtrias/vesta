@@ -36,10 +36,10 @@ the tailnet address; `--yes` asks nothing. A second run repairs what is missing 
 [Set up a Host by hand](/docs/start/set-up-a-host-by-hand/); on a Mac, `vesta init` makes the Host with the local
 Executor and a LaunchAgent.
 
-`vesta try` picks a model that fits this card and has a proof of chat and tool requests at 20 tok/s or more, installs and starts it under a short alias, and asks it one question. To choose the model yourself, run `vesta models`
-(what this Host's GPU can run), then `vesta install MODEL && vesta up MODEL` and `vesta alias add MODEL`; the first alias
-is the default. `vesta connect` writes the config of a Harness, a coding tool such as Claude Code, so it calls the
-endpoint.
+`vesta try` picks a model that fits this card and has a proof of chat and tool requests at 20 tok/s or more, installs and
+starts it under a short alias, and asks it one question. To choose the model yourself, run `vesta models` (what this
+Host's GPU can run), then `vesta install MODEL && vesta up MODEL` and `vesta alias add MODEL`; the first alias is the
+default. `vesta connect` writes the config of a Harness, a coding tool such as Claude Code, so it calls the endpoint.
 
 When it works, the endpoint answers on `http://127.0.0.1:7700/v1`, the web UI is at `http://127.0.0.1:7700/ui/`, and your
 tool calls the model you started. If a step fails, `vesta doctor` names a fix for each finding; the
