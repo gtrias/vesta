@@ -66,3 +66,44 @@ func TestSetVersionResolvesDevOnceForEveryReader(t *testing.T) {
 		t.Fatalf("a second resolve changed Version to %q", Version)
 	}
 }
+
+// A release's version is its tag, and vesta version shows the commit next to it; a build from a commit shows only the
+// commit (deploy.sh checks that line), and --version and -v are vesta version.
+func TestVersionShowsTagAndCommit(t *testing.T) {
+	prevV, prevC := Version, Commit
+	t.Cleanup(func() { Version, Commit = prevV, prevC })
+	read := func() (*debug.BuildInfo, bool) {
+		return &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "0123456789abcdef0123"}}}, true
+	}
+	Version, Commit = "v0.1.0", ""
+	setVersion(read)
+	if Version != "v0.1.0" || Commit != "0123456789ab" {
+		t.Fatalf("Version, Commit = %q, %q", Version, Commit)
+	}
+	for _, args := range [][]string{{"version"}, {"--version"}, {"-v"}} {
+		var out, errb bytes.Buffer
+		if err := run(args, &out, &errb); err != nil || out.String() != "vesta v0.1.0 (commit 0123456789ab)\n" {
+			t.Errorf("%v: %q, %v", args, out.String(), err)
+		}
+	}
+	var out, errb bytes.Buffer
+	if err := run([]string{"version", "--json"}, &out, &errb); err != nil ||
+		out.String() != "{\n  \"commit\": \"0123456789ab\",\n  \"version\": \"v0.1.0\"\n}\n" {
+		t.Errorf("json: %q, %v", out.String(), err)
+	}
+
+	// -X main.Commit=<full sha> is shortened the same way.
+	Version, Commit = "v0.1.0", "fedcba9876543210ffff"
+	setVersion(func() (*debug.BuildInfo, bool) { return nil, false })
+	if Commit != "fedcba987654" {
+		t.Errorf("Commit = %q", Commit)
+	}
+
+	// Built from the commit: the version is the commit, shown once.
+	Version, Commit, jsonOut = "dev", "", false
+	setVersion(read)
+	out.Reset()
+	if err := runVersion(nil, &out); err != nil || out.String() != "vesta 0123456789ab\n" {
+		t.Errorf("commit build: %q, %v", out.String(), err)
+	}
+}

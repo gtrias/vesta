@@ -67,8 +67,8 @@ func (c *Catalog) Check() []error {
 }
 
 // CheckRecipe returns one message per problem with r: its engine pin, its settings and adapter when it runs a template
-// profile, an adapter on a frozen launch, a Nix launch's package and pinned store path, its dialect, its weights and
-// its card.
+// profile, an adapter on a frozen launch, a Nix launch's package and pinned store path, its weights and its card. A
+// launch with no Dialect is not a problem (Warnings).
 func (c *Catalog) CheckRecipe(r Recipe) []string {
 	var msgs []string
 	if r.PinPrefix() == "" {
@@ -93,9 +93,6 @@ func (c *Catalog) CheckRecipe(r Recipe) []string {
 		if err := l.unsupported(); err != nil {
 			msgs = append(msgs, err.Error())
 		}
-	}
-	if c.Dialects[r.LaunchID()] == "" {
-		msgs = append(msgs, fmt.Sprintf("no dialect for launch %q in vesta/dialects.json", r.LaunchID()))
 	}
 	if !weightsRE.MatchString(r.Weights) {
 		msgs = append(msgs, fmt.Sprintf("weights %q is not org/repo@<40 hex>", r.Weights))

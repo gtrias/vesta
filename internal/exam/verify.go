@@ -123,12 +123,18 @@ type Outcome struct {
 	Exercise Exercise
 	Drop     string // why the Candidate cannot be an Exercise, or ""
 	Note     string // why a test-graded one fell back to the judge
+	Built    string // the build command that passed at the parent, or "" when none ran
 }
 
-// Verify checks a Candidate in the tree: it builds at the parent; when the merge changed tests, the check must fail at
-// the parent with those tests applied and pass at the merge, else the Exercise is judge-graded.
+// Verify checks a Candidate in the tree: it builds at the parent; when the merge changed tests (or the Candidate's
+// check was given, Explicit), the check must fail at the parent with those tests applied and pass at the merge, else
+// the Exercise is judge-graded. A Candidate with no Merge has no reference to pass at, so it is judge-graded.
 func (t *Tree) Verify(ctx context.Context, c Candidate, cmds Commands) (Outcome, error) {
-	x := Exercise{ID: c.Merge[:12], Repo: c.Repo, Parent: c.Parent, Merge: c.Merge, Kind: c.Kind,
+	id := c.ID
+	if id == "" {
+		id = c.Merge[:12]
+	}
+	x := Exercise{ID: id, Repo: c.Repo, Parent: c.Parent, Merge: c.Merge, Kind: c.Kind, Source: c.Source,
 		Instructions: c.Instructions, Reference: c.Reference, Files: c.Files, Lines: c.Lines, Graded: GradedJudge}
 	if err := t.Checkout(ctx, c.Parent); err != nil {
 		return Outcome{}, err
@@ -145,19 +151,22 @@ func (t *Tree) Verify(ctx context.Context, c Candidate, cmds Commands) (Outcome,
 			return Outcome{Drop: "does not build at the parent"}, nil
 		}
 	}
+	built := build
 	test := cmds.Test
 	if test == "" {
 		test = detectTest(t.Dir, c.TestFiles)
 	}
 	test = expandFiles(test, c.TestFiles)
-	if c.TestPatch == "" || test == "" {
-		return Outcome{Exercise: x, Note: "no test to run"}, nil
+	if (c.TestPatch == "" && !c.Explicit) || test == "" || c.Merge == "" {
+		return Outcome{Exercise: x, Note: "no test to run", Built: built}, nil
 	}
-	if err := t.ApplyPatch(ctx, c.TestPatch); err != nil {
-		return Outcome{Exercise: x, Note: "tests do not apply at the parent"}, nil
+	if c.TestPatch != "" {
+		if err := t.ApplyPatch(ctx, c.TestPatch); err != nil {
+			return Outcome{Exercise: x, Note: "tests do not apply at the parent", Built: built}, nil
+		}
 	}
 	if err := t.Run(ctx, test); err == nil {
-		return Outcome{Exercise: x, Note: "check passes at the parent"}, nil
+		return Outcome{Exercise: x, Note: "check passes at the parent", Built: built}, nil
 	} else if ctx.Err() != nil {
 		return Outcome{}, ctx.Err()
 	}
@@ -169,18 +178,22 @@ func (t *Tree) Verify(ctx context.Context, c Candidate, cmds Commands) (Outcome,
 			if ctx.Err() != nil {
 				return Outcome{}, ctx.Err()
 			}
-			return Outcome{Exercise: x, Note: "does not build at the merge"}, nil
+			return Outcome{Exercise: x, Note: "does not build at the merge", Built: built}, nil
 		}
 	}
 	if err := t.Run(ctx, test); err != nil {
 		if ctx.Err() != nil {
 			return Outcome{}, ctx.Err()
 		}
-		return Outcome{Exercise: x, Note: "check fails at the merge"}, nil
+		return Outcome{Exercise: x, Note: "check fails at the merge", Built: built}, nil
 	}
 	x.Graded = GradedTests
-	x.Check = &Check{Command: test, Files: c.TestFiles, TestPatch: c.TestPatch}
-	return Outcome{Exercise: x}, nil
+	files := c.TestFiles
+	if files == nil {
+		files = []string{}
+	}
+	x.Check = &Check{Command: test, Files: files, TestPatch: c.TestPatch}
+	return Outcome{Exercise: x, Built: built}, nil
 }
 
 // expandFiles replaces {files} in a test command with the shell-quoted test files of the merge.

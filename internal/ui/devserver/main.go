@@ -501,6 +501,11 @@ func run() error {
 	if err := writeFixtures(cookbookDir, exe, portBase, *fixture); err != nil {
 		return err
 	}
+	if *fixture != fixtureEmpty {
+		if _, err := seedExams(dir, cookbookDir); err != nil {
+			return err
+		}
+	}
 	if err := gitInit(cookbookDir, filepath.Join(dir, "cookbook-origin.git")); err != nil {
 		return err
 	}

@@ -140,7 +140,7 @@ func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cook
 	// A card that other processes contest first loses the units host.json lets yield, then is judged again on a sample
 	// taken after they went. Forced or not: a forced start that has the card sooner is the better try.
 	var yielded []string
-	if v.Card != "" && len(m.host.Yield) > 0 {
+	if v.Card != "" && !v.CardUnread && len(m.host.Yield) > 0 {
 		if yielded = m.yieldCard(ctx, key); len(yielded) > 0 {
 			v, err = m.fit(m.host, cat, m.st, rec)
 			if err != nil && !errors.Is(err, fit.ErrNoLaunch) {
@@ -151,6 +151,9 @@ func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cook
 	// Like a render failure, a Host short of RAM, disk or free card memory refuses before anything running is stopped.
 	if !force && v.Room != "" {
 		return executor.Spec{}, "", m.refuse(key, rec.ID, "room", noRoomError{key: key, why: v.Room})
+	}
+	if !force && v.CardUnread {
+		return executor.Spec{}, "", m.refuse(key, rec.ID, "card", noGPUSampleError{key: key})
 	}
 	if !force && v.Card != "" {
 		why := v.Card

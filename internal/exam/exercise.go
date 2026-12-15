@@ -28,6 +28,14 @@ const (
 	GradedJudge = "judge" // a model of another family compares the Attempt's diff with the reference
 )
 
+// Sources of an Exercise others than mining merged history (which leaves Source empty).
+const (
+	SourceCommit  = "commit"  // one commit named by the owner
+	SourcePR      = "pr"      // one merged pull request named by the owner
+	SourceScratch = "scratch" // a task the owner wrote, at a base commit
+	SourceSession = "session" // an omp session's task, its start commit and the owner's own fix
+)
+
 // Repo is where an Exercise's code lives.
 type Repo struct {
 	Name string `json:"name"`
@@ -57,6 +65,8 @@ type Exercise struct {
 	Lines     int    `json:"lines"`
 	Graded    string `json:"graded"`
 	Check     *Check `json:"check,omitempty"`
+	// Source is how the Exercise was made: empty when mined by build, else one of the Source constants.
+	Source string `json:"source,omitempty"`
 	// Heldout marks the half kept out of any prompt tuning.
 	Heldout bool `json:"heldout"`
 }
@@ -68,6 +78,7 @@ type Entry struct {
 	Kind    string `json:"kind"`
 	Graded  string `json:"graded"`
 	Heldout bool   `json:"heldout"`
+	Source  string `json:"source,omitempty"`
 }
 
 // Exam is the index of a frozen set of Exercises. Hash covers every Exercise file, so reports are only comparable
@@ -144,7 +155,7 @@ func Save(dir, name string, exs []Exercise, built time.Time, replace bool) (e Ex
 		return Exam{}, false, err
 	}
 	for _, x := range exs {
-		e.Exercises = append(e.Exercises, Entry{ID: x.ID, Repo: x.Repo.Name, Kind: x.Kind, Graded: x.Graded, Heldout: x.Heldout})
+		e.Exercises = append(e.Exercises, entryOf(x))
 	}
 	slices.SortFunc(e.Exercises, func(a, b Entry) int { return cmpStr(a.ID, b.ID) })
 	if err := os.MkdirAll(filepath.Join(dir, "exercises"), 0o755); err != nil {

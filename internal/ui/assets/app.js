@@ -10,6 +10,7 @@ import { REQUEST_CAP, initRequests, renderRequests, renderRequestsFailure, prepe
 import { initModels, showModels, hideModels, modelsNav, modelsStateChanged, setModelsHost, setModelsNav, setModelsKept } from "./models.js";
 import { hidePools, poolsNav, setPoolsHost, setPoolsNav, showPools } from "./pools.js";
 import { initRoles, showRoles, hideRoles, setRolesHost } from "./roles.js";
+import { initExams, showExams, hideExams, setExamsHost } from "./exams.js";
 import { FLEET, buildHash, hostNote, messageHTML, openList, pageHead, parseHash, renderHostNote, renderSwitcher, titleOf, unknownHostNote } from "./hosts.js";
 import { initFleet, showFleet, hideFleet, pauseFleet, resumeFleet, setFleetWindow, restyleFleet } from "./fleet.js";
 import { STALE_SECONDS, createHold, mergeCursor, quietSeconds, resumeFrom, rowsCursor, staleStep } from "./liveness.js";
@@ -542,6 +543,7 @@ function paintView() {
   $("view-models").hidden = msg || app.view !== "models";
   $("view-pools").hidden = msg || app.view !== "pools";
   $("view-roles").hidden = msg || app.view !== "roles";
+  $("view-exams").hidden = msg || app.view !== "exams";
   $("win").hidden = msg || app.view !== "telemetry";
   $("host-rail").hidden = fleet;
   $("fleet-rail").hidden = !fleet;
@@ -564,6 +566,9 @@ function enterView(load = true) {
   if (app.view === "roles") {
     if (on) showRoles();
   } else hideRoles();
+  if (app.view === "exams") {
+    if (on) showExams();
+  } else hideExams();
 }
 
 function onViewClick(event) {
@@ -582,6 +587,7 @@ function showMessage(code) {
   hideModels();
   hidePools();
   hideRoles();
+  hideExams();
   const h = app.hosts.find((x) => x.name === app.host) || { name: app.host };
   $("view-message").innerHTML = messageHTML(h, app.self, code, Date.now());
   $("view-message").querySelector("h2")?.focus();
@@ -609,6 +615,7 @@ async function loadHost() {
   setHostLabel(app.host);
   setModelsHost(app.self, app.host);
   setRolesHost();
+  setExamsHost();
   setPoolsHost();
   clearRail();
   showMessage("");
@@ -637,6 +644,7 @@ async function loadHost() {
   if (app.view === "models") app.viewLoad = showModels();
   if (app.view === "pools") app.viewLoad = showPools();
   if (app.view === "roles") app.viewLoad = showRoles();
+  if (app.view === "exams") app.viewLoad = showExams();
   if (seq === app.streamSeq) hold.release();
 }
 
@@ -646,6 +654,7 @@ async function loadFleet(gen) {
   setHostLabel("");
   setModelsHost(app.self, "");
   setRolesHost();
+  setExamsHost();
   setPoolsHost();
   showMessage("");
   paintHost();
@@ -657,6 +666,7 @@ async function loadFleet(gen) {
   if (app.view === "models") app.viewLoad = showModels();
   if (app.view === "pools") app.viewLoad = showPools();
   if (app.view === "roles") app.viewLoad = showRoles();
+  if (app.view === "exams") app.viewLoad = showExams();
   showFleet(app.hosts, app.self, app.win);
 }
 
@@ -727,6 +737,7 @@ function focusHeading() {
     models: "", // its heading is the selected model's, or the filter when none is picked
     pools: "", // the Pool in focus takes it itself when it loads; else the page's heading
     roles: "roles-h",
+    exams: "exams-h",
   }[app.view];
   if (app.view === "pools") return;
   const el = target ? $(target) : $("mdetail").querySelector("h2") || $("mfilter");
@@ -801,6 +812,7 @@ async function start() {
   initModels({ notify, fail, showHost: switchHost, navigated: setHash });
   initFleet({ showHost: switchHost });
   initRoles({ notify, fail });
+  initExams({ notify, fail });
   setUnauthorizedHandler(onUnauthorized);
   paintWindow();
   paintView();
