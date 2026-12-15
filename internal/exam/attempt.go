@@ -272,7 +272,21 @@ func (h Harness) environment(root, base string) ([]string, error) {
 	if err := os.WriteFile(filepath.Join(agent, "models.yml"), b, 0o600); err != nil {
 		return nil, err
 	}
-	env := []string{"HOME=" + home, "PI_CODING_AGENT_DIR=" + agent, "CI=1", "TMPDIR=" + os.TempDir(),
+	env := append(baseEnv(home), "PI_CODING_AGENT_DIR="+agent)
+	if !h.Network {
+		u, err := url.Parse(base)
+		if err != nil {
+			return nil, err
+		}
+		env = denyNetwork(env, u.Hostname())
+	}
+	return env, nil
+}
+
+// baseEnv is the environment of a process of the Exam that runs a repo's code: the user's own is not passed on, only
+// PATH and what a toolchain needs to find itself. HOME is home.
+func baseEnv(home string) []string {
+	env := []string{"HOME=" + home, "CI=1", "TMPDIR=" + os.TempDir(),
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0",
 		"PATH=" + os.Getenv("PATH")}
 	for _, k := range []string{"GOROOT", "GOTOOLCHAIN", "LANG", "TERM"} {
@@ -280,7 +294,8 @@ func (h Harness) environment(root, base string) ([]string, error) {
 			env = append(env, k+"="+v)
 		}
 	}
-	// The Go module cache stays the user's (GOPATH), or a Go repo could not build offline in a HOME of its own.
+	// The Go module and build caches stay the user's, or a Go repo could not build offline in a HOME of its own (and
+	// would rebuild its dependencies every time); both are keyed by content.
 	if v, ok := os.LookupEnv("GOPATH"); ok {
 		env = append(env, "GOPATH="+v)
 	} else if real, err := os.UserHomeDir(); err == nil {
@@ -289,19 +304,23 @@ func (h Harness) environment(root, base string) ([]string, error) {
 	if v, ok := os.LookupEnv("GOMODCACHE"); ok {
 		env = append(env, "GOMODCACHE="+v)
 	}
-	if !h.Network {
-		u, err := url.Parse(base)
-		if err != nil {
-			return nil, err
-		}
-		dead := "http://127.0.0.1:9"
-		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-			env = append(env, k+"="+dead)
-		}
-		env = append(env, "NO_PROXY="+u.Hostname()+",localhost,127.0.0.1", "no_proxy="+u.Hostname()+",localhost,127.0.0.1",
-			"GOPROXY=off", "npm_config_offline=true")
+	if v, ok := os.LookupEnv("GOCACHE"); ok {
+		env = append(env, "GOCACHE="+v)
+	} else if c, err := os.UserCacheDir(); err == nil {
+		env = append(env, "GOCACHE="+filepath.Join(c, "go-build"))
 	}
-	return env, nil
+	return env
+}
+
+// denyNetwork points every proxy variable at a closed port and exempts host (and loopback), and turns the package
+// managers offline. A tool that ignores proxies is not stopped.
+func denyNetwork(env []string, host string) []string {
+	dead := "http://127.0.0.1:9"
+	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
+		env = append(env, k+"="+dead)
+	}
+	return append(env, "NO_PROXY="+host+",localhost,127.0.0.1", "no_proxy="+host+",localhost,127.0.0.1",
+		"GOPROXY=off", "npm_config_offline=true")
 }
 
 // event folds one JSON line of omp's `--mode json` stream into the Attempt's counters.

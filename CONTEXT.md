@@ -97,6 +97,9 @@ from a commit, a pull request, an omp session or a task written by hand (`vesta 
 **Attempt**:
 One run of one model on one Exercise in a clean checkout. _Avoid_: try, run
 
+**Grade**:
+The verdict on one Attempt: solved (1), partial (0.5, a judge's word) or failed. By the Exercise's check run on the Attempt's diff with the merge's test files, or, where there is none, by a judge of another family than the candidate (`accept`, `partial`, `fail`, one sentence). `vesta exam grade` also lists the Attempts a human should check: a failed check the judge would accept, an ungraded Attempt (the judge's answer was invalid twice) and 3 random judge-graded ones. _Avoid_: score
+
 **Probe**:
 The one-minute tool-call check that gates an Exam: 20 scripted single turns with tools, strict pass or fail on tool-call accuracy (at least 90 %) and silent stops (none: a turn that ends with neither text nor a call); `vesta exam probe`. Not a Proof.
 _Avoid_: smoke test

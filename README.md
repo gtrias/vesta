@@ -762,7 +762,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Exams
 
 An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
-the Probe, the builder, the Attempt runner and the way to add your own Exercises ([below](#write-your-own-exercises)) exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+the Probe, the builder, the Attempt runner, the grader and the way to add your own Exercises ([below](#write-your-own-exercises)) exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
 [--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
 squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
 merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
@@ -805,6 +805,24 @@ wrong case, and counts the calls it changed) or `both`, the default, which runs 
 them says whether a model is poor or only badly parsed. Each Attempt prints how it ended (`done`, `wall`, `turns`,
 `cancelled` or `error`), its turns, tool calls and failed ones, silent stops and files changed; `--json` also carries
 the diff it left, output tokens, cost and the Harness version for grading. It does not grade.
+
+`vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600]
+[--judge-timeout 600] [--seed N]` grades what `vesta exam attempt --json` wrote (`FILE`, or standard input). An Exercise with
+a check is graded by running it: a shallow clone of the Exercise's parent commit (a new directory, the Harness's environment
+with the network denied), the Attempt's diff applied except for the files the merge's tests own (the Attempt's own version of
+a test file is dropped, so a test it wrote earns nothing), those test files from the merge, then the check; it passes or it
+does not, a diff that no longer applies or a check over `--check-timeout` fails. An Exercise without one is graded by a
+**judge**, a model of another family and another Provider than the candidate (`--judge`; a judge sharing a family word or a
+Provider with any candidate is refused before anything runs), given the instructions, the reference diff and the
+candidate's diff; it answers `accept`, `partial` or `fail` with a one-sentence reason as JSON. An invalid answer is asked
+for once more, then the Attempt is **ungraded**: it counts as failed and is listed. An accept solves the Attempt, a partial
+counts half, and an Attempt that changed nothing fails without asking the judge. When a check fails and a judge is given it
+is asked too, a second opinion that catches a bad test: the check still decides, but a judge's accept on a failed check is a
+**disagreement**. The output ends with the **human-check list**, the only Attempts a person needs to look at: every
+disagreement, every ungraded Attempt and 3 judge-graded ones picked at random (`--seed` repeats the pick; the output names
+the seed). The judge runs through `omp -p` with omp's own logins and no tools. A judge that is a Plan model spends that
+Plan's quota, so it needs `--confirm-quota` and stops, as an Audition does, when the Plan is ahead of Pace (`--force`).
+`--json` carries every grade, the list and the judge's cost.
 
 ### Write your own Exercises
 
@@ -1132,6 +1150,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
 - `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
 - `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
+- `exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600] [--judge-timeout 600] [--seed N]`: grade the Attempts by each Exercise's check or a judge of another family, and list the ones a human should check ([Exams](#exams)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls [EXAM]`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams or the Exercises of one ([Exams](#exams)).
 - `exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--check CMD] [--build CMD] [--kind KIND]`, `exam rm EXAM ID...`: add your own Exercise to an Exam, verified like a built one, as its next version, or take Exercises out ([Write your own Exercises](#write-your-own-exercises)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
