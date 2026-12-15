@@ -15,6 +15,15 @@ import (
 // chooseRequest is the POST /v1/vesta/choose body: the Role of the calling Client's Harness to choose a model for.
 type chooseRequest struct {
 	Role string `json:"role"`
+	// Shape is the shape of the step the Harness is about to take, so that a Pool's step Strategy classifies it; nil
+	// asks for the Role's Choice without it.
+	Shape *chooseShape `json:"shape,omitempty"`
+}
+
+// chooseShape is what a Harness knows of its next step: whether it offers tools, and its context in tokens.
+type chooseShape struct {
+	Tools  bool `json:"tools"`
+	Tokens int  `json:"tokens"`
 }
 
 // choose answers which model the calling Harness gives one of its Roles now (ADR 0013): the first member of the
@@ -29,7 +38,13 @@ func (s *Server) choose(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	harness := clientFrom(r.Context()).Harness
-	c, ok := roles.Decide(s.deps.Catalog.Current(), s.planStates(r), harness, req.Role)
+	cat := s.deps.Catalog.Current()
+	var st *roles.StepRequest
+	if req.Shape != nil {
+		st = &roles.StepRequest{Shape: roles.Shape{Tools: req.Shape.Tools, Tokens: req.Shape.Tokens},
+			Evidence: func(pool string) map[string]roles.MemberEvidence { return s.stepEvidence(cat, pool) }}
+	}
+	c, ok := roles.DecideStep(cat, s.planStates(r), harness, req.Role, st)
 	if !ok {
 		writeError(w, r, http.StatusNotFound, "the Cookbook claims no Role "+req.Role+" of "+harness)
 		return

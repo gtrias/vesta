@@ -19,7 +19,7 @@ is optional (a missing one is empty) and `vesta cookbook check` validates what i
 | `weights.lock.json` | `{"<org/repo@rev>": {"files": [{"path", "size", "sha256"}], "sources": [{"type": "torrent", "magnet", "infohash_v1", "infohash_v2", "via"} or {"type": "http", "url"}]}}` | the hashes of every file of a pinned revision and the places other than Hugging Face it can be had from; written by `vesta cookbook lock`, see [Install a recipe](/docs/guides/run-models/#install-a-recipe) |
 | `dialects.json` | `{"<launch or engine profile id>": "<dialect>"}` | the Dialect each engine is spoken to in, keyed by the recipe's `engine` before the `@` |
 | `default.json` | `{"alias": "<alias>"}` | the Default alias; must be an Alias |
-| `pools.json` | `{"<pool>": [<member>, ...]}` or `{"<pool>": {"members": [...], "reserve": true}}` | each Pool's members in order: an Alias as a string, a Provider's model as `{"plan", "model", "surplus"}` (see [Pools](/docs/guides/pools/)) |
+| `pools.json` | `{"<pool>": [<member>, ...]}` or `{"<pool>": {"members": [...], "reserve": true, "strategies": ["step"], "min_verdicts": 5, "unknown": "keep"}}` | each Pool's members in order: an Alias as a string, a Provider's model as `{"plan", "model", "surplus"}` (see [Pools](/docs/guides/pools/)) |
 | `plans.json` | `{"<plan>": {"provider", "kind", "models", "harnesses", "quota": {"limit", "days"}, "ceiling": {"limit"}}}` | each Plan (see [Plans](/docs/guides/plans-and-roles/#plans)); no keys |
 | `roles.json` | `{"<harness>": {"<role>": "<pool>"}}` | the Roles claimed per Harness (omp, claude-code, codex), each pointing at a Pool (see [Roles](/docs/guides/plans-and-roles/#roles)) |
 | `pace.json` | `{"margin", "stale_after", "ceiling", "reserve", "reserve_release"}`, all optional | the Pace thresholds (see [Pace](/docs/reference/settings/#pace-pacejson)) |
@@ -71,6 +71,22 @@ profile takes a LoRA adapter when it names `adapter_at`, where the adapter's wei
 appended when a recipe has an `adapter` (`{"weights": "org/repo@<revision>", "path": "<file>"}`), with `${adapter}` the
 adapter's path in the container. Both are Vesta's own extensions, as is the recipe's `adapter`; native engine profiles
 and frozen launches take no adapter.
+
+### Image and speech-to-text engines
+
+A profile or frozen launch may declare a `capability`, Vesta's own field and not part of the launch's pin: `"image"`
+(served on `POST /v1/images/generations`) or `"transcribe"` (served on `POST /v1/audio/transcriptions`). Without one, a
+model is chat when its Dialect honours an effort level, and is otherwise not classified (embeddings, rerank,
+classification). A model with a `capability` is served only on its own route, is not a chat model (no Harness section
+lists it) and cannot share a Pool with models of another Capability (`vesta cookbook check` refuses the Pool). Only
+`image` and `transcribe` exist; text to speech is not served.
+
+Engines such as stable-diffusion.cpp's and whisper.cpp's servers have no `/v1/models`, so the profile names a `ready`
+probe (`{"health": "/health", "model": "<name>"}`: Vesta waits for the health path to answer 200 and serves `model`),
+and the engine's own route must be the one the endpoint forwards to (whisper.cpp's `--inference-path
+/v1/audio/transcriptions`). A transcription Deployment is one speech model, an image Deployment one checkpoint with its
+other files pinned in the same recipe. They are Deployments like the others: a Host runs one at a time (see the
+[glossary](/docs/concepts/glossary/#deployment)), so a request for one stops the model that holds the card.
 
 A profile or frozen launch that names an `api_key` makes Vesta start its engine with a key of its own. Without one the
 engine listens on loopback with no key, so any local process, or a web page in the Host's browser, can talk to it

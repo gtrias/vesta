@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/vestahq/vesta/internal/atomicfile"
@@ -125,6 +126,11 @@ func Install(ctx context.Context, o InstallOptions) error {
 	if err := run(ctx, o.Out, bin, "service", "install"); err != nil {
 		return explainService(ctx, o, err)
 	}
+	if o.Service && runtime.GOOS != "darwin" {
+		if err := restartAlways(ctx, o); err != nil {
+			return err
+		}
+	}
 	if replaced {
 		if err := run(ctx, o.Out, "systemctl", "--user", "restart", "berthd"); err != nil {
 			return fmt.Errorf("restart berthd after upgrade: %w", err)
@@ -229,6 +235,33 @@ func execRun(ctx context.Context, out io.Writer, name string, args ...string) er
 	cmd.Stderr = out
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	}
+	return nil
+}
+
+// restartDropIn makes systemd bring berthd back whatever way it ended: the unit `berth service install` writes has
+// Restart=on-failure, so a berthd that exits cleanly (a SIGTERM from a script) stays down and every start fails.
+const restartDropIn = "[Service]\nRestart=always\nRestartSec=2\n"
+
+// restartAlways writes the drop-in that sets Restart=always on berthd.service and reloads systemd to apply it.
+func restartAlways(ctx context.Context, o InstallOptions) error {
+	cfgDir, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(cfgDir, "systemd", "user", "berthd.service.d")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "vesta.conf"), []byte(restartDropIn), 0o644); err != nil {
+		return err
+	}
+	run := o.Run
+	if run == nil {
+		run = execRun
+	}
+	if err := run(ctx, o.Out, "systemctl", "--user", "daemon-reload"); err != nil {
+		return fmt.Errorf("reload systemd after the berthd restart policy: %w", err)
 	}
 	return nil
 }

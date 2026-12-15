@@ -230,8 +230,9 @@ vesta pools [--since 30d]
 Each Pool across the Fleet over the window: its members in order with the Host that serves each, their speed, how many of
 the Pool's requests each answered and why, loads, per member the steps Harnesses made on it with their overrides,
 cancels, retries and errors, per Role the share of its last 7 days' steps that Vesta chose and the owner kept, the
-switches the Pool would have avoided per client, per member its Exam status for each Role an Exam covers, advice (an
-Exam's too: a candidate to add, a member below its bar, a cheaper order), and the peers it could not reach.
+switches the Pool would have avoided per client, per member its Exam status for each Role an Exam covers, for a Pool
+with the step Strategy its evidence per member and class and what it rerouted, advice (an Exam's too: a candidate to
+add, a member below its bar, a cheaper order; the order saved Auditions favour), and the peers it could not reach.
 
 | Flag | What it does |
 | --- | --- |

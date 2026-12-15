@@ -156,7 +156,7 @@ two minutes); `speeds` is keyed by recipe id; `plans` is `GET /plans?fleet=1`'s.
 ### `GET /pools`
 
 `?since=WINDOW` (default `30d`), `?fleet=1` for the Fleet. Replies `{window, pools, unreachable}`; each Pool is
-`{name, members, avoidable, advice, reserve, roles, kept, clients, recent}` and each member `{alias, plan, host, recipe,
+`{name, members, avoidable, advice, reserve, roles, kept, clients, recent, step, proposal}` and each member `{alias, plan, host, recipe,
 cannot_start, vision, ctx, decode_tps, requests, loads, calls, tokens, duration_ms, signals, now, checks, holders,
 exams}`. `exams` is, for each Role of this Pool that an Exam covers, `{harness, role, exam, status, why}`: `status` is
 `passed`, `failed`, `missing`, `stale` or `reference` against the Role's bar in the Exam's `bars.json`. A pool's `advice`
@@ -179,6 +179,17 @@ member's checks and a Pool's `roles` are computed from the Plans' states, across
 why, outcome, status, api}` where `member` is the Pool member it resolved to (the recorded recipe when that left the
 Pool) and `reason` is `ready`, `first` or `context`.
 
+`step` is present for a Pool with the step Strategy: `{mode, min_verdicts, unknown, classes, evidence}`, where `mode` is `on` or
+`shadow`, `evidence` is, per member and class, `fit`, `unfit` or `unknown`, and `classes` has, per class that saw a
+request, `{class, requests, rerouted, ok, errors, cancelled, rerouted_ok, rerouted_errors, rerouted_cancelled}`.
+`proposal` is the order of members the saved Auditions and Exams favour, when it differs from the Pool's.
+
+### `POST /pools/order`
+
+`{pool, members}`: rewrites the order of a Pool's members in this Host's Cookbook's `vesta/pools.json` and commits it,
+replying `{commit, push_error}`. `members` must be the Pool's own members, once each (400 otherwise); a Pool that file
+does not hold is a 404. It is what *Apply proposed order* in the Pools view calls.
+
 ### `GET /roles`
 
 Replies `{roles, warnings, errors, unreachable}`. A Role is `{harness, role, pool, current, member, model, why, change,
@@ -193,12 +204,20 @@ peer, with speeds, room and install state.
 
 ### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
 
-The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, aliases, memory,
+The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, berth_down, aliases, memory,
 evaluation, catalog_error}`; `evaluation` is `true` on a CPU evaluation Host (every card in `host.json` is a CPU, as
 `vesta init --cpu` writes), which the web UI labels so. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
 lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
 (1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. `GET /stream` is a server-sent-events
 stream (`text/event-stream`, one `id:`/`event:`/`data:` frame per change) that carries the same state in pieces.
+`berth_down` is why berthd cannot be reached, `""` while it answers (and on a Host without berthd); the web UI shows it as the
+"Berth is stopped" banner.
+
+### `POST /berth/start`
+
+Starts the berthd user service and replies `{"berth_down": ""}` once it answers, or 502 with why it did not. The web UI's
+Start Berth button calls it; a start from the CLI or the UI does the same on its own when berthd is down. It answers 404 on a
+Host whose executor has no berthd.
 
 ## Clients, Hosts and the web UI
 
@@ -301,10 +320,13 @@ or `x-api-key: KEY`.
 | --- | --- |
 | `GET /v1/models`, `GET /v1/models/{id}` | the models this Host serves: its aliases that resolve on its cards, and its Pools |
 | `POST /v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/classify` | OpenAI-style inference |
+| `POST /v1/images/generations` | an image model: the engine profile declares `capability: "image"` |
+| `POST /v1/audio/transcriptions` | a speech-to-text model (`capability: "transcribe"`); the request is `multipart/form-data` and its `model` field names the model |
 | `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style inference |
 | `POST /v1/responses` | the OpenAI Responses API |
 
-A request names a model: an alias, a Pool or a full recipe id. The endpoint starts that model if it is not running,
+A model that declares a `capability` answers only its own route, and every other route refuses it with a 400 that names
+the right one (as these two refuse a chat model). A request names a model: an alias, a Pool or a full recipe id. The endpoint starts that model if it is not running,
 forwards the request to the Host that runs it, and translates reasoning effort into the engine's
 [Dialect](/docs/concepts/glossary/#dialect). Every reply carries the request's id in `X-Request-Id` and `Request-Id`; an
 engine's own id is kept as `X-Engine-Request-Id`. A refused start is a 409 with `x-should-retry: false`, so the OpenAI and
@@ -313,7 +335,7 @@ Anthropic SDKs do not retry it.
 Peer Hosts use `/v1/vesta/*` with the key `vesta host add` made: `GET /v1/vesta/hello` (who the Host is, its version and
 cards), `GET /v1/vesta/measured` (its measured speeds), `GET /v1/vesta/weights/<org>/<repo>@<revision>/<path>` (the
 verified files of its weights store, served only when `host.json` sets `serve_weights`, to peers' keys, never a Client's;
-the `peers` weights source reads it), `POST /v1/vesta/choose` and `POST /v1/vesta/report` (omp's
+the `peers` weights source reads it), `POST /v1/vesta/choose` (`{role}`, and optionally `shape: {tools, tokens}`, the step's shape, for a Pool's step Strategy) and `POST /v1/vesta/report` (omp's
 extension; a report names the call's `model`, `outcome` and tokens, the `role` it was made for, the omp `session` id and `cwd` it belongs to, the `pool` and `member`
 Vesta chose and, when the owner put another model in their place, `override` as `picked` or `off`) and `/v1/vesta/control/{route}`, which serves the web UI's control routes to another Host. Every control
 route there answers with `X-Vesta-Control` so a 404 from the route is told from an older `vesta` that has none.

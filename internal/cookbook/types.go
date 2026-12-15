@@ -98,16 +98,17 @@ type Launch struct {
 	Seqs       int               `json:"seqs"`
 	Vision     bool              `json:"vision"`
 	Backend    string            `json:"backend"`
-	Config     *LaunchConfig     `json:"config"`    // a file a container launch has mounted at config.at; a host launch with one is refused
-	Nix        *NixInstall       `json:"nix"`       // Vesta's own: the engine is a package of the Cookbook's flake
-	Archive    *ArchiveInstall   `json:"archive"`   // Vesta's own: the engine is a release archive pinned by sha256 in Install
-	Python     *PythonInstall    `json:"python"`    // Vesta's own: the engine is a Python environment built from a hash-locked requirements list
-	Ready      *ReadyProbe       `json:"ready"`     // Vesta's own: how Vesta tells the engine serves its model, when GET /v1/models does not say
-	APIKey     *APIKey           `json:"api_key"`   // Vesta's own: how the engine is told to require a key; nil starts it open
-	Resources  map[string]any    `json:"resources"` // the Registry's container limits (memory, memlock); Vesta applies none, so Catalog.Launch refuses one
-	Companion  map[string]any    `json:"companion"` // the Registry's second container; Vesta starts none, so Catalog.Launch refuses one
-	Prepare    map[string]any    `json:"prepare"`   // the Registry's one-off preparation of a mount (a packed store); Vesta runs none, so Catalog.Launch refuses one
-	Raw        map[string]any    `json:"-"`         // the file as decoded with UseNumber, for Pin
+	Capability string            `json:"capability"` // Vesta's own: "image" or "transcribe"; "" for the models Vesta tells apart by their Dialect
+	Config     *LaunchConfig     `json:"config"`     // a file a container launch has mounted at config.at; a host launch with one is refused
+	Nix        *NixInstall       `json:"nix"`        // Vesta's own: the engine is a package of the Cookbook's flake
+	Archive    *ArchiveInstall   `json:"archive"`    // Vesta's own: the engine is a release archive pinned by sha256 in Install
+	Python     *PythonInstall    `json:"python"`     // Vesta's own: the engine is a Python environment built from a hash-locked requirements list
+	Ready      *ReadyProbe       `json:"ready"`      // Vesta's own: how Vesta tells the engine serves its model, when GET /v1/models does not say
+	APIKey     *APIKey           `json:"api_key"`    // Vesta's own: how the engine is told to require a key; nil starts it open
+	Resources  map[string]any    `json:"resources"`  // the Registry's container limits (memory, memlock); Vesta applies none, so Catalog.Launch refuses one
+	Companion  map[string]any    `json:"companion"`  // the Registry's second container; Vesta starts none, so Catalog.Launch refuses one
+	Prepare    map[string]any    `json:"prepare"`    // the Registry's one-off preparation of a mount (a packed store); Vesta runs none, so Catalog.Launch refuses one
+	Raw        map[string]any    `json:"-"`          // the file as decoded with UseNumber, for Pin
 }
 
 // NixInstall is a launch whose engine is a package of the Cookbook's Nix flake (nix/flake.nix), pinned by its store

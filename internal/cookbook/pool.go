@@ -16,6 +16,51 @@ import (
 type Pool struct {
 	Members []PoolMember `json:"members"`
 	Reserve bool         `json:"reserve,omitempty"`
+	// Strategies are the Strategies the endpoint applies to each request beyond the built-in ones: "step" keeps the
+	// members fit for what the step asks; "step?" classifies and records what it would drop, and drops nothing.
+	Strategies []string `json:"strategies,omitempty"`
+	// MinVerdicts is the fewest judged pairs an Audition group needs to count as evidence for a class (0: the default,
+	// DefaultMinVerdicts).
+	MinVerdicts int `json:"min_verdicts,omitempty"`
+	// Unknown says what the step Strategy does with a member it has no evidence for: UnknownKeep (the default) or
+	// UnknownDrop.
+	Unknown string `json:"unknown,omitempty"`
+}
+
+// The step Strategy's names in Pool.Strategies, and the values of Pool.Unknown.
+const (
+	StrategyStep       = "step"
+	StrategyStepShadow = "step?"
+	UnknownKeep        = "keep"
+	UnknownDrop        = "drop"
+	// DefaultMinVerdicts is Pool.MinVerdicts when it is 0.
+	DefaultMinVerdicts = 5
+)
+
+// Step reports whether the Pool applies the step Strategy, and whether only in shadow (it records, it drops nothing).
+func (p Pool) Step() (on, shadow bool) {
+	for _, s := range p.Strategies {
+		switch s {
+		case StrategyStep:
+			return true, false
+		case StrategyStepShadow:
+			on, shadow = true, true
+		}
+	}
+	return on, shadow
+}
+
+// MinVerdictsOrDefault is the fewest judged pairs a group needs as evidence.
+func (p Pool) MinVerdictsOrDefault() int {
+	if p.MinVerdicts > 0 {
+		return p.MinVerdicts
+	}
+	return DefaultMinVerdicts
+}
+
+// plain reports whether the Pool is only its members, which pools.json writes as a list.
+func (p Pool) plain() bool {
+	return !p.Reserve && len(p.Strategies) == 0 && p.MinVerdicts == 0 && p.Unknown == ""
 }
 
 // PoolMember is an Alias, served by any Host of the Fleet, or a Provider's model through one Plan. In pools.json an
@@ -56,9 +101,9 @@ func (p *Pool) UnmarshalJSON(b []byte) error {
 	return strictjson.Decode(b, (*plain)(p))
 }
 
-// MarshalJSON writes a Pool without the reserve as its list of members.
+// MarshalJSON writes a Pool with nothing but members as its list of members.
 func (p Pool) MarshalJSON() ([]byte, error) {
-	if !p.Reserve {
+	if p.plain() {
 		return json.Marshal(p.Members)
 	}
 	type plain Pool
@@ -84,12 +129,40 @@ func (m PoolMember) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(m))
 }
 
-// Chats reports whether o is a chat model: its Dialect honours an effort level. Chat is the one Capability the
-// Catalog can tell apart from the others.
-func (o Offer) Chats() bool { return len(o.Dialect.Levels()) > 0 }
+// The Capabilities a launch or engine profile may declare. A launch that declares none serves chat when its Dialect
+// honours an effort level and is otherwise left unclassified (embeddings, rerank, classification).
+const (
+	CapabilityImage      = "image"      // POST /v1/images/generations
+	CapabilityTranscribe = "transcribe" // POST /v1/audio/transcriptions
+)
+
+// Chats reports whether o is a chat model: its Dialect honours an effort level, and its launch does not declare
+// another Capability.
+func (o Offer) Chats() bool { return o.Launch.Capability == "" && len(o.Dialect.Levels()) > 0 }
+
+// Capability is what o serves: its launch's declared Capability, else "chat" for a chat model, else "" for the
+// models the Catalog cannot tell apart.
+func (o Offer) Capability() string {
+	switch {
+	case o.Launch.Capability != "":
+		return o.Launch.Capability
+	case o.Chats():
+		return "chat"
+	}
+	return ""
+}
+
+// checkCapability says what is wrong with a launch's or profile's declared Capability, "" for nothing.
+func checkCapability(id, capability string) string {
+	switch capability {
+	case "", CapabilityImage, CapabilityTranscribe:
+		return ""
+	}
+	return fmt.Sprintf("launch %s: capability %q is not %q or %q", id, capability, CapabilityImage, CapabilityTranscribe)
+}
 
 // checkPools reports, per Pool in pools.json: a name that is also an Alias or names a recipe, no members, a member
-// listed twice, an Alias member that is not an Alias, Alias members that mix chat models with others, and a Provider
+// listed twice, an Alias member that is not an Alias, Alias members that mix Capabilities (chat, image, transcribe, other), and a Provider
 // member without a plan and a model, whose Plan plans.json does not declare or does not pay for its model, or whose
 // Plan has a key (Vesta serves no keyed Plan yet). byID holds every recipe; a member whose alias points at no recipe,
 // or at one it cannot offer, is the alias check's to report.
@@ -108,7 +181,19 @@ func (c *Catalog) checkPools(byID map[string]Recipe) []error {
 		if len(c.Pools[name].Members) == 0 {
 			bad("has no members")
 		}
-		var chat, other []string
+		pool := c.Pools[name]
+		for _, st := range pool.Strategies {
+			if st != StrategyStep && st != StrategyStepShadow {
+				bad("names strategy %q: only %q and %q exist", st, StrategyStep, StrategyStepShadow)
+			}
+		}
+		if pool.MinVerdicts < 0 {
+			bad("has min_verdicts %d: it must not be negative", pool.MinVerdicts)
+		}
+		if pool.Unknown != "" && pool.Unknown != UnknownKeep && pool.Unknown != UnknownDrop {
+			bad("has unknown %q: it is %q or %q", pool.Unknown, UnknownKeep, UnknownDrop)
+		}
+		byCap := map[string][]string{} // Capability -> the Alias members that serve it
 		seen := map[string]bool{}
 		for _, m := range c.Pools[name].Members {
 			if seen[m.String()] {
@@ -135,14 +220,21 @@ func (c *Catalog) checkPools(byID map[string]Recipe) []error {
 			if err != nil {
 				continue
 			}
-			if o.Chats() {
-				chat = append(chat, m.Alias)
-			} else {
-				other = append(other, m.Alias)
-			}
+			byCap[o.Capability()] = append(byCap[o.Capability()], m.Alias)
 		}
-		if len(chat) > 0 && len(other) > 0 {
-			bad("mixes chat models (%s) with others (%s)", strings.Join(chat, ", "), strings.Join(other, ", "))
+		if len(byCap) > 1 {
+			var kinds []string
+			for _, k := range []string{"chat", CapabilityImage, CapabilityTranscribe, ""} {
+				if len(byCap[k]) == 0 {
+					continue
+				}
+				name := k
+				if name == "" {
+					name = "other"
+				}
+				kinds = append(kinds, fmt.Sprintf("%s models (%s)", name, strings.Join(byCap[k], ", ")))
+			}
+			bad("mixes %s", strings.Join(kinds, " with "))
 		}
 	}
 	return errs

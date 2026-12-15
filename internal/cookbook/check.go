@@ -92,7 +92,15 @@ func (c *Catalog) CheckRecipe(r Recipe) []string {
 	if l, ok := c.Launches[r.LaunchID()]; ok {
 		msgs = append(msgs, checkPythonReady(l)...)
 	}
+	if p, ok := c.Profiles[r.LaunchID()]; ok {
+		if m := checkCapability(p.ID, p.Capability); m != "" {
+			msgs = append(msgs, m)
+		}
+	}
 	if l, ok := c.Launches[r.LaunchID()]; ok {
+		if m := checkCapability(l.ID, l.Capability); m != "" {
+			msgs = append(msgs, m)
+		}
 		if err := l.unsupported(); err != nil {
 			msgs = append(msgs, err.Error())
 		}

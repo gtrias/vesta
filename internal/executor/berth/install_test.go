@@ -389,3 +389,29 @@ func TestInstallPinnedBinaryInPlaceSkipsDownload(t *testing.T) {
 		bin + " service install",
 	})
 }
+
+// berthd comes back after any exit: the installed drop-in sets Restart=always.
+func TestInstallServiceSetsRestartAlways(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("darwin: launchd, no systemd drop-in")
+	}
+	url, sum, _ := fakeRelease(t)
+	cfgHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgHome)
+	svc, err := ServiceConfigPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	err = Install(context.Background(), InstallOptions{
+		Bin: filepath.Join(t.TempDir(), "berth"), ConfigPath: svc, URL: url, SHA256: sum,
+		Service: true, Out: &bytes.Buffer{}, Run: rec.run,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(cfgHome, "systemd", "user", "berthd.service.d", "vesta.conf"))
+	if err != nil || !strings.Contains(string(got), "Restart=always") || !strings.Contains(string(got), "RestartSec=2") {
+		t.Errorf("drop-in = %q, %v; want Restart=always and RestartSec=2", got, err)
+	}
+}
