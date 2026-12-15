@@ -272,7 +272,7 @@ async function check() {
   // Local files the page names must exist under site/ (images, downloads). docs/ is the docs site, which assemble.mjs
   // puts there and whose build checks its own pages.
   for (const [, ref] of html.matchAll(/(?:href|src)="(?!https?:|data:|mailto:|#)([^"#?]+)/g)) {
-    if (ref.startsWith("docs/")) continue;
+    if (/^\/?docs\//.test(ref)) continue;
     if (!existsSync(join(site, ref))) failures.push(`asset: ${ref} is not in ${site}`);
   }
 
