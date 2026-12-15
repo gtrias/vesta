@@ -54,6 +54,7 @@ const app = {
   connecting: "", // the Host being loaded, for its "Connecting…" status
   viewLoad: Promise.resolve(), // the Models or Roles view's load for the Host being loaded
   message: "", // why the Host on screen cannot be shown (unreachable, outdated, refused), or ""
+  evaluation: false, // the Host on screen is a CPU evaluation Host (GET /status evaluation)
 };
 
 function readWindow() {
@@ -233,7 +234,8 @@ function paintHost() {
   if (app.host === FLEET) {
     $("host").textContent = `Fleet · ${app.hosts.length} Hosts`;
   } else {
-    $("host").innerHTML = app.host ? `${esc(app.host)}<span class="via"> · via ${esc(app.self)}</span>` : esc(name);
+    const evaluation = app.evaluation ? `<span class="eval" title="Every card of this Host is its CPU: models run slowly, to try Vesta"> · CPU evaluation</span>` : "";
+    $("host").innerHTML = (app.host ? `${esc(app.host)}<span class="via"> · via ${esc(app.self)}</span>` : esc(name)) + evaluation;
   }
   paintTitle();
   renderSwitcher(app.hosts, name, app.connecting);
@@ -296,6 +298,7 @@ function paintMemoryWords(mem) {
 
 function applyStatus(status) {
   if (!app.host) app.self = status.host;
+  app.evaluation = status.evaluation === true;
   setAliases(status.aliases);
   paintMemoryWords(memoryOf(status));
   paintHost();
@@ -607,6 +610,7 @@ async function loadHost() {
   app.unsynced = false;
   app.cursor = "";
   app.downSince = 0;
+  app.evaluation = false; // until the Host's status says
   if (app.host === FLEET) {
     await loadFleet(gen);
     return;

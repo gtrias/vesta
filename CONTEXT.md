@@ -120,6 +120,11 @@ _Avoid_: command, run script
 One machine Vesta manages (alpaca, vicuna, guanaco), with its cards, RAM, disks and installed engines.
 _Avoid_: node, server, box, machine
 
+**Evaluation Host**:
+A Linux Host whose only card is its CPU (`vesta init --cpu`): it runs small models slowly, to try Vesta or to test it in
+CI, and every surface labels it "CPU evaluation" (ADR 0019).
+_Avoid_: CPU mode, demo Host
+
 **Fleet**:
 The Hosts registered with each other; each serves every Host's models through its own endpoint, forwarding a request to
 the Host whose card the recipe targets.

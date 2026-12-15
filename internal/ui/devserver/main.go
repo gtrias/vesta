@@ -162,6 +162,8 @@ const (
 	fixtureEmpty  = "empty"
 	// fixtureMac is single on an Apple Silicon Mac: a unified-memory card, 32 GiB of RAM and a 21.3 GiB GPU memory limit.
 	fixtureMac = "mac"
+	// fixtureCPU is single on a CPU evaluation Host: the card is the machine's CPU (backend cpu, no memory of its own).
+	fixtureCPU = "cpu"
 )
 
 // macFixture is whether the dev server plays a Mac; sampleFor and the card read it.
@@ -182,7 +184,7 @@ func recipesOf(fixture string) []fleetRecipe {
 	switch fixture {
 	case fixtureEmpty:
 		return nil
-	case fixtureSingle, fixtureMac:
+	case fixtureSingle, fixtureMac, fixtureCPU:
 		var own []fleetRecipe
 		for _, r := range fleetRecipes {
 			if r.card == cardID {
@@ -196,7 +198,7 @@ func recipesOf(fixture string) []fleetRecipe {
 
 var (
 	listen   = flag.String("addr", listenAddr, "listen address")
-	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory) or empty (one Host, nothing to run)")
+	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory), cpu (single on a CPU evaluation Host) or empty (one Host, nothing to run)")
 	claimAt  = flag.Duration("claim-at", 0, "start a fake claim this long after boot; 0 never starts one")
 	claimFor = flag.Duration("claim-for", 20*time.Second, "how long a fake claim holds the cards")
 	gpu      = flag.String("gpu", gpuOK, "state of the cards: ok (no Sampler, as before) or unusable (a Sampler reads an nvidia-smi that fails with the driver/library version mismatch)")
@@ -259,8 +261,8 @@ func main() {
 	if !slices.Contains([]string{gpuOK, gpuUnusable}, *gpu) {
 		log.Fatalf("-gpu %q: want %s or %s", *gpu, gpuOK, gpuUnusable)
 	}
-	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty, fixtureMac}, *fixture) {
-		log.Fatalf("-fixture %q: want %s, %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureMac, fixtureEmpty)
+	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty, fixtureMac, fixtureCPU}, *fixture) {
+		log.Fatalf("-fixture %q: want %s, %s, %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureMac, fixtureCPU, fixtureEmpty)
 	}
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -326,6 +328,11 @@ func writeFixtures(root, exe string, portBase int, fixture string) error {
 		files[filepath.Join("cards", cardID+".json")] = map[string]any{
 			"id": cardID, "name": "Fake Mac, 32 GB", "vendor": "apple", "backend": "metal", "vram_gb": 32,
 			"match": map[string]any{"unifiedMemory": true},
+		}
+	}
+	if fixture == fixtureCPU {
+		files[filepath.Join("cards", cardID+".json")] = map[string]any{
+			"id": cardID, "name": "Fake CPU", "vendor": "cpu", "backend": "cpu", "vram_gb": 0,
 		}
 	}
 	if fleeted(fixture) {

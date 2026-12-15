@@ -1,6 +1,7 @@
 // Package guard is the process `vesta guard` runs between `vesta serve` and an engine on a Host without Berth: it
 // starts the engine in a process group of its own, forwards SIGTERM and SIGINT to it, and stops it when the parent
-// that started the guard exits, which is what Pdeathsig does for a Berth wrapper on Linux.
+// that started the guard exits, which it learns from the parent death signal it asks for on Linux (as Pdeathsig does
+// for a Berth wrapper) and from kqueue on macOS.
 package guard
 
 import (

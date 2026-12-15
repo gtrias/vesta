@@ -401,10 +401,10 @@ func of(h config.Host, m Machine, room Room, mem gpumem.Memory, cat *cookbook.Ca
 
 // cardBlocked is why the card cannot host the recipe at its best estimate: the measured peak when the recipe ran on
 // this Host, else the weights' size x 1.10 when the weights are on this Host; "" when no estimate exists. The free
-// memory is cardVRAM's, and the comparison is Fit's (fitsIn).
+// memory is cardVRAM's, and the comparison is Fit's (fitsIn). A CPU card holds nothing to contest: "".
 func cardBlocked(st *telemetry.Store, h config.Host, cat *cookbook.Catalog, v Verdict) string {
 	card, ok := cat.Cards[v.Recipe.Card]
-	if !ok {
+	if !ok || card.CPU() {
 		return ""
 	}
 	need, measured := v.estimate()

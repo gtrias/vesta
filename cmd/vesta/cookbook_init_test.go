@@ -31,6 +31,41 @@ func initHome(t *testing.T, hostJSON string) string {
 	return root
 }
 
+// On a fresh machine git has no identity: the Cookbook gets one of its own, so its first commit lands, and so does a
+// later one (vesta try's alias), which vesta serve needs to see the change.
+func TestCookbookInitCommitsWhenGitHasNoIdentity(t *testing.T) {
+	root := initHome(t, "")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"} {
+		os.Unsetenv(k) // initHome's t.Setenv restores them
+	}
+	// Git must not guess an address from the host name, as it cannot on a machine whose name has no domain.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "user.useConfigOnly")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
+	dir := filepath.Join(root, "vesta-cookbook")
+	res, err := createCookbook(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Committed || !strings.Contains(res.Note, "git has no identity on this machine") {
+		t.Fatalf("result = %+v; want a commit and a note naming the identity", res)
+	}
+	var alias aliasResult
+	if err := writeCookbookFiles(dir, "Add alias m", []fileWrite{{rel: "vesta/aliases.json", data: []byte(`{"m": "c/m.x"}` + "\n")}}, &alias); err != nil || !alias.Committed {
+		t.Fatalf("a later commit = %+v, %v; want it committed", alias, err)
+	}
+	// With an identity, nothing is set in the Cookbook.
+	t.Setenv("GIT_CONFIG_COUNT", "0")
+	initHome(t, "")
+	other := filepath.Join(t.TempDir(), "cb")
+	if res, err := createCookbook(other); err != nil || !res.Committed || res.Note != "" {
+		t.Fatalf("with an identity: %+v, %v; want a commit and no note", res, err)
+	}
+	if b, _ := exec.Command("git", "-C", other, "config", "--local", "user.email").Output(); len(b) != 0 {
+		t.Errorf("user.email set to %q in a Cookbook whose git had an identity", b)
+	}
+}
+
 func TestCookbookInitCreatesACookbookThatChecksAndWiresHostJSON(t *testing.T) {
 	root := initHome(t, "{\n  \"name\": \"n\",\n  \"cards\": [\"rtx\"],\n  \"listen\": [\"127.0.0.1:7700\"]\n}\n")
 	dir := filepath.Join(root, "src", "my-cookbook")

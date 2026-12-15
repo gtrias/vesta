@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -254,15 +255,41 @@ type listenError struct{ err error }
 func (e *listenError) Error() string { return "listen tcp: " + e.err.Error() }
 func (e *listenError) Unwrap() error { return e.err }
 
-func TestMachineLocalExecutorNeedsHostLaunches(t *testing.T) {
+// The local executor starts container recipes on Linux, where docker runs them on the machine; elsewhere (a Mac) it
+// says it cannot.
+func TestMachineLocalExecutorAndContainerRecipes(t *testing.T) {
 	h := hostWith(t, "rtx-4060-laptop-8gb")
 	h.Executor = config.ExecutorLocal
 	got := find(Machine(context.Background(), h, nvidiaCatalog(), machineEnv()), "executor")
-	if len(got) != 1 || got[0].Level != Warn || !strings.Contains(got[0].Message, "run in a container") {
+	switch {
+	case runtime.GOOS == "linux":
+		if len(got) != 1 || got[0].Level != OK || !strings.Contains(got[0].Message, "which docker starts") {
+			t.Errorf("executor findings %+v; want ok: docker starts them", got)
+		}
+	case len(got) != 1 || got[0].Level != Warn || !strings.Contains(got[0].Message, "run in a container"):
 		t.Errorf("executor findings %+v; want a warning about container recipes", got)
 	}
 	if got := find(Machine(context.Background(), hostWith(t, "rtx-4060-laptop-8gb"), nvidiaCatalog(), machineEnv()), "executor"); len(got) != 0 {
 		t.Errorf("Berth executor: %+v; want none", got)
+	}
+}
+
+// A Host whose cards are all CPUs is labelled a CPU evaluation Host, first; any other Host is not.
+func TestMachineLabelsACPUEvaluationHost(t *testing.T) {
+	cat := nvidiaCatalog()
+	cpu := cat.Cards["x86-64-avx2-cpu"]
+	cpu.Backend = cookbook.BackendCPU
+	cat.Cards["x86-64-avx2-cpu"] = cpu
+	h := hostWith(t, "x86-64-avx2-cpu")
+	h.Executor = config.ExecutorLocal
+	fs := Machine(context.Background(), h, cat, machineEnv())
+	if len(fs) == 0 || fs[0].Check != "evaluation" || fs[0].Level != OK || !strings.Contains(fs[0].Message, "CPU evaluation Host (x86-64-avx2-cpu)") {
+		t.Errorf("first finding %+v; want the evaluation label", fs[0])
+	}
+	for _, cards := range [][]string{{"rtx-4060-laptop-8gb"}, {"x86-64-avx2-cpu", "rtx-4060-laptop-8gb"}} {
+		if got := find(Machine(context.Background(), hostWith(t, cards...), cat, machineEnv()), "evaluation"); len(got) != 0 {
+			t.Errorf("cards %v: %+v; want no evaluation label", cards, got)
+		}
 	}
 }
 

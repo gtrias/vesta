@@ -194,7 +194,8 @@ peer, with speeds, room and install state.
 ### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
 
 The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, aliases, memory,
-catalog_error}`. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
+evaluation, catalog_error}`; `evaluation` is `true` on a CPU evaluation Host (every card in `host.json` is a CPU, as
+`vesta init --cpu` writes), which the web UI labels so. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
 lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
 (1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. `GET /stream` is a server-sent-events
 stream (`text/event-stream`, one `id:`/`event:`/`data:` frame per change) that carries the same state in pieces.
