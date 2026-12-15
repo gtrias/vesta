@@ -142,20 +142,30 @@ func clientsRm(args []string, out io.Writer) error {
 	return nil
 }
 
-// clientsAdd registers a client and prints its token once. The server never returns the token; the key
-// file is on this host, so the CLI reads it.
-func clientsAdd(args []string, out io.Writer) error {
-	name, harness, err := parseAddArgs(args)
-	if err != nil {
-		return err
-	}
+// registerClient makes the Client name for harness on the running daemon and returns where its key is. The server
+// never returns the token; the key file is on this host.
+func registerClient(name, harness string) (keyPath string, err error) {
 	var reply struct {
 		Name    string `json:"name"`
 		KeyPath string `json:"key_path"`
 	}
 	if err := call(http.MethodPost, "/clients", map[string]string{"name": name, "harness": harness}, &reply); err != nil {
+		return "", err
+	}
+	return reply.KeyPath, nil
+}
+
+// clientsAdd registers a client and prints its token once.
+func clientsAdd(args []string, out io.Writer) error {
+	name, harness, err := parseAddArgs(args)
+	if err != nil {
 		return err
 	}
+	keyPath, err := registerClient(name, harness)
+	if err != nil {
+		return err
+	}
+	reply := struct{ Name, KeyPath string }{name, keyPath}
 	token, err := fleet.ReadKey(reply.KeyPath)
 	warning := ""
 	if err != nil {
