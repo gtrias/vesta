@@ -128,9 +128,88 @@ using the Audition/Exam groups; no decision model in v1; under the 300 ms budget
 
 ## Open decisions
 
-1. Minimum verdicts per group (N) before an Audition counts as evidence for a class.
-2. `tool` keyed on "request offers tools" or on "last message is a tool result".
-3. Is `unknown` kept (proposed) or dropped for a Pool that opts in to strict mode?
-4. Target saving that makes v1 worth keeping, and the shadow period's length.
-5. Whether the extension's `choose` call classifies itself or only reads the endpoint's decision.
-6. Whether `after-switch` deserves its own class later (a member just switched in has a cold cache).
+Owner's goals on PR 50: a configurable Pool that is easy to reason about, easy to test with visible results, and that
+always uses the best available model for a task. Each option is judged against those four: **configurable**,
+**reasonable** (one can predict what it does), **testable** (results are visible), **best model** (quality is not given
+up for savings). Recommendations are the spec's v1 unless the owner overrules.
+
+### 1. Minimum verdicts per group (N) before an Audition counts for a class
+
+| Option | Configurable | Reasonable | Testable | Best model |
+|---|---|---|---|---|
+| A. Fixed N (e.g. 5) in code | no | yes, one number | yes | thin evidence can drop a good member or keep a weak one |
+| B. N per Pool in `pools.json`, default 5 | yes | yes: the number is in the file that names the Pool | yes: `vesta pools` shows "evidence: 4/5 verdicts, unknown" per member and class | owner picks the risk; default errs to keep |
+| C. Statistical bound (Wilson lower bound over 70 %) | partly | no: nobody predicts it by eye | hard | best on paper |
+
+Recommendation: **B**. Below N a member is `unknown` and kept (decision 3), so a low N never removes a good model on
+noise; only evidence removes. `vesta pools` prints verdict counts so the owner sees why a class has no opinion.
+
+### 2. What makes a request `tool`: tools offered, or last message is a tool result
+
+| Option | Configurable | Reasonable | Testable | Best model |
+|---|---|---|---|---|
+| A. `tools` present in the request | no | yes, but almost every agent request offers tools, so `reply` classes rarely occur and the split carries little signal | yes, trivial fixtures | misses the cheap-reply case, never wrong the other way |
+| B. last message is a tool result (continuing a loop) | no | yes: "the model is mid tool loop" | yes, fixtures per shape | matches how a step is mostly a call; a user turn that will need a call is called `reply`, so a fit-for-reply member may be asked for a call |
+| C. A and B combined into a third class `tool-loop` | needs new Audition group | more classes to explain | needs resampling | best, costs new evidence |
+
+Recommendation: **A in v1, with the class recorded in every Request record**, and the evaluation run with B computed
+alongside (shadow). The Audition groups are defined by the answer; neither option reproduces them exactly, so choose by
+measured agreement: switch to B if the shadow data shows it agrees more with the sampler's group. Keeping v1 on A means
+the safer failure: a request is classed `tool`, which asks for the stricter evidence (tool-call accuracy), never the
+weaker.
+
+### 3. Members with no evidence for a class: kept, or dropped
+
+| Option | Configurable | Reasonable | Testable | Best model |
+|---|---|---|---|---|
+| A. Always keep unknown | no | yes: "a Strategy removes only what it has evidence against" | yes | an unvetted model may answer a step it is bad at |
+| B. Always drop unknown | no | yes, but a new Pool does nothing until audited | yes | strongest guard, but can drop the only capable member |
+| C. Per Pool `"unknown": "keep" \| "drop"`, default keep | yes | yes: the file says it | yes: a fixture per mode | owner decides; strict Pools protect quality |
+
+Recommendation: **C**, default `keep`. Never-empty rule stays (if all are dropped, keep all and record `none-fit`).
+Order inside the kept set is the Pool's hand order, so "best" is still the owner's ranking; the Strategy only removes.
+
+### 4. Target saving and the shadow period
+
+| Option | Configurable | Reasonable | Testable | Best model |
+|---|---|---|---|---|
+| A. Fixed target (e.g. 20 % less quota) | no | one number | yes | optimises cost, which can fight "best model" |
+| B. No saving target: gate on quality only (override, cancel and retry rates on re-routed steps not worse than the first member's) | n/a | yes | yes, from the Request records already kept | directly the goal |
+| C. Both | partly | two criteria to balance | yes | quality first, saving reported |
+
+Recommendation: **B as the acceptance gate, saving reported not required**. The owner's goal is the best model for the
+task, not the cheapest; a saving is a visible side effect. Shadow period: one week of the owner's own sessions or 500
+classified steps per Pool, whichever is later, so each class has data. `vesta pools` shows, per class, steps seen, steps
+the Strategy would have re-routed, and the outcome rates of each side.
+
+### 5. Does the extension's `choose` classify itself, or read the endpoint's decision
+
+| Option | Configurable | Reasonable | Testable | Best model |
+|---|---|---|---|---|
+| A. Extension classifies (its own copy of the rules) | rules live in two places | no: two classifiers can disagree (split brain) | two suites | same |
+| B. Endpoint is the only classifier; `choose` calls the control API's route that runs `Classify` and returns class and kept members | one place | yes: one function, one config | one suite, one golden file | same |
+
+Recommendation: **B**. The extension keeps its 300 ms wait; a rule classifier takes microseconds, and the round trip is the
+existing one. The extension ships no rules, so a Strategy change never needs an extension update.
+
+### 6. `after-switch` as a class
+
+| Option | Configurable | Reasonable | Testable | Best model |
+|---|---|---|---|---|
+| A. Not a class (v1) | n/a | four classes only | yes | a member just switched in is judged like any other |
+| B. A class | needs sampler and request signal | request cannot know it was switched; needs session state | hard | marginal |
+
+Recommendation: **A**. The sampler's `after-switch` describes how a sample was taken; a request has no such property
+without per-session state, which hurts both reasoning and testing. Revisit only if the evaluation shows steps after a
+switch fare worse.
+
+## How the pieces answer the owner's goals
+
+- **Configurable:** per Pool in `pools.json`: `strategies`, minimum verdicts, `unknown` mode, shadow (`step?`).
+- **Easy to reason about:** four classes defined by request shape; the Strategy only removes members with evidence
+  against them; the Pool's hand order decides among the rest; one classifier, in the endpoint.
+- **Easy to test and see results:** `Classify` is pure, so golden fixtures per shape; every Request record keeps the
+  class and removed members; `vesta pools` shows per-class evidence, would-have-re-routed counts and outcome rates; shadow
+  mode gives the same numbers before anything changes.
+- **Best available model for the task:** nothing is chosen for being cheap; a member leaves a class only on evidence it
+  does worse there, the order stays the owner's, and the quality gate (decision 4) is what lets v1 stay on.
