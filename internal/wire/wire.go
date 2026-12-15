@@ -18,6 +18,7 @@ import (
 	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/endpoint"
 	"github.com/vestahq/vesta/internal/exam"
+	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/install"
@@ -58,6 +59,7 @@ type Adapters struct {
 	Auditions *audition.Store // the Auditions routes; nil answers 503
 	Prover    *prove.Prover   // POST /prove; nil answers 503
 	ExamRuns  *exam.Runner    // the Exam run routes; nil answers 503
+	Daemon    executor.Daemon // the executor's own daemon (berthd); nil means it has none
 }
 
 // Handlers is what Build assembles: the control socket's Deps (control.Serve opens it with them), the public mux, and
@@ -114,6 +116,7 @@ func Build(a Adapters) (Handlers, error) {
 		Auditions:    a.Auditions,
 		Prover:       a.Prover,
 		ExamRuns:     a.ExamRuns,
+		Daemon:       a.Daemon,
 	}
 	ctl := control.Handler(cdeps)
 	mux := http.NewServeMux()
