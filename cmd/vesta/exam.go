@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -28,6 +27,12 @@ func init() {
 		case "probe":
 			fs, _ := examProbeFlags()
 			return fs
+		case "add":
+			fs, _ := examAddFlags()
+			return fs
+		case "attempt":
+			fs, _ := examAttemptFlags()
+			return fs
 		}
 		return nil
 	}}
@@ -35,7 +40,10 @@ func init() {
 
 const examUsage = `exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--timeout 600] [--replace]
 exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
-exam ls`
+exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
+exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--task TEXT] [--check CMD] [--build CMD] [--kind KIND] [--timeout 600]
+exam rm EXAM ID...
+exam ls [EXAM]`
 
 // examCookbookDir is the Cookbook directory Exams are written to; tests replace it.
 var examCookbookDir = func() (string, error) {
@@ -55,11 +63,19 @@ func runExam(args []string, out io.Writer) error {
 		return examBuild(args[1:], out)
 	case "probe":
 		return examProbe(args[1:], out)
+	case "add":
+		return examAdd(args[1:], out)
+	case "rm":
+		return examRm(args[1:], out)
+	case "attempt":
+		return examAttempt(args[1:], out)
 	case "ls":
-		if len(args) != 1 {
-			break
+		switch len(args) {
+		case 1:
+			return examLs(out)
+		case 2:
+			return examLsExam(args[1], out)
 		}
-		return examLs(out)
 	}
 	return usageErr("exam", args[0])
 }
@@ -146,7 +162,7 @@ func examBuild(args []string, out io.Writer) error {
 	var repos []exam.Repo
 	names := map[string]bool{}
 	for _, p := range o.repos {
-		r, err := examRepo(p)
+		r, err := exam.RepoAt(p)
 		if err != nil {
 			return err
 		}
@@ -193,7 +209,7 @@ func examBuild(args []string, out io.Writer) error {
 		}
 	}
 	if changed {
-		reply.Commit = commitExam(ctx, cookbook, dir, fmt.Sprintf("Exam %s v%d: %d Exercises", e.Name, e.Version, len(e.Exercises)))
+		reply.Commit = exam.CommitDir(ctx, cookbook, dir, fmt.Sprintf("Exam %s v%d: %d Exercises", e.Name, e.Version, len(e.Exercises)))
 	}
 	if jsonOut {
 		return printJSON(out, reply)
@@ -222,46 +238,6 @@ func reasons(m exam.Reject) string {
 	}
 	slices.Sort(parts)
 	return strings.Join(parts, ", ")
-}
-
-// examRepo describes the git repo at p.
-func examRepo(p string) (exam.Repo, error) {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return exam.Repo{}, err
-	}
-	top, err := exec.Command("git", "-C", abs, "rev-parse", "--show-toplevel").Output()
-	if err != nil {
-		return exam.Repo{}, fmt.Errorf("%s is not a git repository", p)
-	}
-	root := strings.TrimSpace(string(top))
-	r := exam.Repo{Name: filepath.Base(root), Path: root}
-	if u, err := exec.Command("git", "-C", root, "remote", "get-url", "origin").Output(); err == nil {
-		r.URL = strings.TrimSpace(string(u))
-	}
-	return r, nil
-}
-
-// commitExam commits the Exam's files when the Cookbook is a git repository; it returns the commit or "". A Cookbook
-// that is not a repository, or a refused commit, leaves the files uncommitted.
-func commitExam(ctx context.Context, cookbook, dir, msg string) string {
-	if _, err := os.Stat(filepath.Join(cookbook, ".git")); err != nil {
-		return ""
-	}
-	rel, err := filepath.Rel(cookbook, dir)
-	if err != nil {
-		return ""
-	}
-	for _, args := range [][]string{{"add", "-A", "--", rel}, {"commit", "-q", "-m", msg, "--", rel}} {
-		if exec.CommandContext(ctx, "git", append([]string{"-C", cookbook}, args...)...).Run() != nil {
-			return ""
-		}
-	}
-	out, err := exec.CommandContext(ctx, "git", "-C", cookbook, "rev-parse", "HEAD").Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
 }
 
 func examLs(out io.Writer) error {

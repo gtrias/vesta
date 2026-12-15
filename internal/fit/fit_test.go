@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -503,5 +504,50 @@ func TestFitNamesTheRegistryThatProvedIt(t *testing.T) {
 	got, err := fit.Fit(h, roomy, cat, store(t), "m.basalt.64k")
 	if err != nil || got.Source != "registry" || got.Registry != "sybil" {
 		t.Fatalf("Fit = %+v, %v; want a registry answer from sybil", got, err)
+	}
+}
+
+// A card whose memory cannot be read (no sample, and a card file without memory: a machine with no GPU) is not "yes":
+// even a recipe the Registry proved on the card says unknown, and what a start is told is that vesta doctor has the cause.
+func TestFitIsUnknownWhenTheCardCannotBeRead(t *testing.T) {
+	cat := catalog(t, 0, true)
+	h := host(t)
+	st := store(t)
+	putWeights(t, h, 100)
+
+	got, err := fit.Fit(h, roomy, cat, st, "m.basalt.64k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Fits != "unknown" || !strings.HasSuffix(got.Detail, "; "+fit.NoGPUSample) {
+		t.Fatalf("Fit = %+v; want unknown, ending with %q", got, fit.NoGPUSample)
+	}
+	r, err := cat.Resolve("m.basalt.64k", h.Cards)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := fit.Of(h, roomy, cat, st, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.CardUnread || v.Card != fit.NoGPUSample {
+		t.Errorf("Verdict card = %q, unread %v; want %q, not 'card contested ... 0.0 GiB'", v.Card, v.CardUnread, fit.NoGPUSample)
+	}
+
+	// A sample that says the card has memory makes it readable again, and a "no" stays a "no".
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.Local)
+	fit.PinNow(t, at.Add(time.Second))
+	if err := st.AddSample(telemetry.Sample{At: at, Host: "alpaca", VRAMTotal: 32 * gib}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := fit.Fit(h, roomy, cat, st, "m.basalt.64k"); err != nil || got.Fits != "yes" {
+		t.Errorf("with a sample: Fit = %+v, %v; want yes", got, err)
+	}
+	if err := st.AddSample(telemetry.Sample{At: at.Add(time.Second), Host: "alpaca", VRAMTotal: 0}); err != nil {
+		t.Fatal(err)
+	}
+	fit.PinNow(t, at.Add(2*time.Second))
+	if got, err := fit.Fit(h, roomy, cat, st, "m.basalt.64k"); err != nil || got.Fits != "unknown" {
+		t.Errorf("with a sample of no memory: Fit = %+v, %v; want unknown", got, err)
 	}
 }

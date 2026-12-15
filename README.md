@@ -28,7 +28,7 @@ The examples below use three Hosts: alpaca (RTX 5090), vicuna (RTX 3090) and gua
 - [Join a Fleet](#join-a-fleet)
 - [Pools](#pools)
 - [Plans, Roles and Auditions](#plans-roles-and-auditions)
-- [Operate](#operate): [metrics](#metrics), [a failing Cookbook commit](#a-cookbook-commit-that-fails), [update a Host](#update-a-host), [move a Host from llamOS](#move-a-host-from-llamos)
+- [Operate](#operate): [metrics](#metrics), [a failing Cookbook commit](#a-cookbook-commit-that-fails), [update a Host](#update-a-host), [releases](#releases), [move a Host from llamOS](#move-a-host-from-llamos)
 - [Landing page](#landing-page)
 - [Documentation site](#documentation-site)
 - [Reference](#reference): [Commands](#commands), [Settings](#settings), [Cookbook files](#cookbook-files), [Engine profiles](#engine-profiles)
@@ -53,6 +53,9 @@ config.
 On the new Host, in order:
 
 1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
+   `curl -fsSL https://getvesta.app/install.sh | sh` installs the latest [release](#releases) (Linux amd64 and arm64,
+   macOS on Apple silicon), checks its sha256, never uses `sudo` and says when `~/.local/bin` is not on your `PATH`.
+   Read the script first at https://getvesta.app/install.sh. To build it yourself instead:
    `GOBIN=~/.local/bin go install github.com/vestahq/vesta/cmd/vesta@latest`, or from a clone of
    [this repo](https://github.com/vestahq/vesta) `go build -o ~/.local/bin/vesta ./cmd/vesta`. Use the same `vesta` on
    every Host.
@@ -72,7 +75,7 @@ On the new Host, in order:
 
 
    `python3` and the clone's `lab/` are optional: only `vesta prove` runs Sybil's Python lab. A Host that only serves
-   recipes needs neither, and `vesta host check` reports a missing one as a warning, not an error. Without them
+   recipes needs neither, and `vesta doctor` reports a missing one as a warning, not an error. Without them
    `vesta prove` stops before loading anything and names both (see [ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)).
 5. Write `~/.config/vesta/host.json`; a missing file makes `vesta` print this example (every key: [host.json](#hostjson)):
 
@@ -86,7 +89,7 @@ On the new Host, in order:
    ```
 
    To join a Fleet later, `listen` must also hold the Host's tailnet address (`"100.x.y.z:7700"`).
-6. `vesta cookbook check` loads the Cookbook and Registry and says what is wrong with them; `vesta host check` checks
+6. `vesta cookbook check` loads the Cookbook and Registry and says what is wrong with them; `vesta doctor` checks
    the Host itself (see [Commands](#commands)).
 7. Install the unit and start it:
    `mkdir -p ~/.config/systemd/user && cp deploy/vesta.service ~/.config/systemd/user/ && systemctl --user daemon-reload &&
@@ -123,6 +126,12 @@ rm ~/Library/LaunchAgents/app.getvesta.vesta.plist
 After an update, `launchctl kickstart -k gui/$(id -u)/app.getvesta.vesta` restarts it. [Yield](#start-and-stop) takes
 launchd labels on a Mac.
 
+To try a Mac that is not yours, `scripts/mactrial.sh` makes everything in one folder (`~/vesta-trial`), runs the
+verification steps one at a time (the Metal readings against `ioreg` and llama.cpp's own log, Fit, the engine's
+lifetime, launchd, optionally the Fleet) and takes it all away again: the LaunchAgents, the ssh key and the Tailscale
+key made for the trial, the peer keys. It prints an uninstall checklist first and refuses to start without it
+(`scripts/mactrial.sh checklist`); nothing it does needs `sudo`.
+
 ### Moving existing services in
 
 One at a time: a service (`basalt.service`, `llama-server-docker`, HyperQwen, llama-swap…) is turned off only once its
@@ -136,6 +145,10 @@ and new never collide while they coexist.
 Host and makes its key (`other` gets a key only). `vesta clients sync` writes the Harness configs and `vesta clients
 check` verifies them: it reports where they differ and whether the default alias and each Harness's Vesta model is
 served.
+
+A Harness has nothing to ask for until the Cookbook has an alias: `vesta alias add NAME RECIPE` makes one (see
+[Commands](#commands)). `vesta clients sync` with no alias says so, and still writes the section for the Harnesses that
+can be configured without a model (Claude Code cannot).
 
 Each Harness's `vesta` section lists the Fleet's models. `vesta serve` rewrites it when the Cookbook moves (a `git pull`
 on that Host) or the Fleet changes. The Harnesses written are:
@@ -201,8 +214,8 @@ until you press "Release the GPU" (the same as `vesta free` and `vesta free --re
 stopped for a model and no model can start until you unpin it (the same as `vesta keep`, see
 [Start and stop](#start-and-stop)). The Models view is covered in [Run models](#choose-a-model-the-models-view), the
 Host switcher in
-[Join a Fleet](#join-a-fleet), the Pools view in [Pools](#pools) and the Roles view in
-[Plans, Roles and Auditions](#plans-roles-and-auditions).
+[Join a Fleet](#join-a-fleet), the Pools view in [Pools](#pools), the Roles view in
+[Plans, Roles and Auditions](#plans-roles-and-auditions) and the Exams view in [Write your own Exercises](#write-your-own-exercises).
 
 ![The web UI's Telemetry view: the rail with the VRAM meter, the Deployments with Start and Stop, the unit outside vesta with its Pin and Free the GPU, beside the VRAM chart with its readouts, the speed and first-token charts and the recent requests](docs-site/public/shots/telemetry.png)
 
@@ -272,13 +285,13 @@ its files from the lock and does not ask the hub for the tree, so it also runs w
   five minutes with no metadata or no bytes. A torrent may lack files of the revision (Pirate Face's leave out dot files
   such as `.gitattributes`): it supplies those it has, and the next source in `sources` the rest.
 
-Without a weights lock entry, `peers`, `http` and `torrent` are left out with that reason. `vesta host check` reports the
+Without a weights lock entry, `peers`, `http` and `torrent` are left out with that reason. `vesta doctor` reports the
 sources set and whether aria2c is there; `vesta cookbook check` warns about the Cookbook's pins the lock lacks.
 
 Then the engine. A container launch's image is pulled (`docker pull` of the pinned reference, the one `docker run` is
 given) with docker's progress in `install.log` in the launch's run directory, so the first start does not spend its
 Ready timeout on a download; the recipe counts as installed while docker has the image or the install said it pulled
-it, and `--force` pulls again. `vesta host check` asks docker's daemon (`docker info`), not only the PATH.
+it, and `--force` pulls again. `vesta doctor` asks docker's daemon (`docker info`), not only the PATH.
 
 For a launch built from a Nix package in the Cookbook's flake, `nix/flake.nix` ([ADR
 0009](docs/adr/0009-llos-installs-native-engines-from-nix.md)), the launch names the package and pins its store path:
@@ -371,7 +384,7 @@ On a Mac `yield` lists launchd labels of your own LaunchAgents (`"com.example.id
 runs `vesta serve`, cannot be listed). A job is active when `launchctl print gui/UID/LABEL` shows it running; Vesta stops
 it with `launchctl stop LABEL`, waits for its process to exit and leaves the job loaded, and you start it again with
 `launchctl kickstart gui/$(id -u)/LABEL`. A job with `KeepAlive` in its plist would be restarted by launchd the moment it
-stops and take the card back, so give a yielded job no `KeepAlive`; `vesta host check` warns about each one that has it.
+stops and take the card back, so give a yielded job no `KeepAlive`; `vesta doctor` warns about each one that has it.
 
 A unit you are using must not be stopped: **keep** the card for it. `vesta keep idol-demo.service` (or the pin on its
 card, under "Outside vesta" in the web UI, which lists every unit `yield` names with whether it runs) stops Vesta from
@@ -707,7 +720,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Exams
 
 An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
-the Probe and the builder exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+the Probe, the builder, the Attempt runner and the way to add your own Exercises ([below](#write-your-own-exercises)) exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
 [--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
 squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
 merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
@@ -721,7 +734,7 @@ trailers stripped. The reference diff stays in the Exercise file, so the Cookboo
 The Exam is written to the Cookbook as `vesta/exams/<name>/exam.json` and `exercises/<id>.json` and committed when the
 Cookbook is a git repository. `exam.json` holds a content hash of every Exercise file: building the same set again leaves
 it as is, another set is refused (`--replace` makes the next version, since reports compare only within one), and an
-edited Exercise file fails `vesta exam ls`, which lists the Exams.
+edited Exercise file fails `vesta exam ls`, which lists the Exams (`vesta exam ls NAME` lists the Exercises of one).
 
 `vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]` is the one-minute check that gates an Exam.
 It asks the model, through this Host's endpoint and as the Client `exam` (make it once with `vesta clients add exam
@@ -734,6 +747,61 @@ and an engine error each count as a wrong turn. It stops asking once the floor i
 first silent stop), prints each turn and exits 1 on a failure: a broken chat template or tool parser shows up here
 before any GPU hours go to Exercises. `MODEL` is an alias or Pool the endpoint serves; a refused request (an unknown model,
 a held card, a bad key) is an error, not a failed Probe.
+
+`vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60]
+[--network] [--client exam] [--url URL] [--omp omp]` runs the Attempts of an Exam's Exercises, one at a time, through one
+Harness for every model: `omp -p` with its tools, pointed at this Host's endpoint as the Client `exam`, the model forced to
+`MODEL`. Each Attempt gets a new directory with a shallow clone of the Exercise's parent commit (no later history, no
+remote, so no reference diff), a `HOME` and omp agent directory of its own and an environment that passes on only `PATH`
+and what Go needs; the directory and any process the Harness left are removed when the Attempt ends. A wall-time cap
+(`--wall`, 20 minutes) and a turn cap (`--turns`, 60) end it, and Ctrl-C cancels the run. Unless `--network` is given, the
+Harness's proxy variables point at a closed port and only the endpoint is exempt, so a tool that honours them cannot
+reach anything else (a first version: a process that ignores proxies is not stopped; containers come later). `--mode`
+is `strict` (omp's own tool-call parser sees the model's reply as is), `forgiving` (a loopback proxy first repairs a
+call's arguments given as an object, in a code fence, with a trailing comma or encoded twice, and a tool name in the
+wrong case, and counts the calls it changed) or `both`, the default, which runs every Exercise in each; the gap between
+them says whether a model is poor or only badly parsed. Each Attempt prints how it ended (`done`, `wall`, `turns`,
+`cancelled` or `error`), its turns, tool calls and failed ones, silent stops and files changed; `--json` also carries
+the diff it left, output tokens, cost and the Harness version for grading. It does not grade.
+
+### Write your own Exercises
+
+`vesta exam build` finds Exercises in your history. You know better what "good" means for your code, so you can add
+Exercises by hand, from a commit you point at, from a task you write, or from an omp session. Each goes through the
+builder's own verification and is saved in the Exam as its next version. `vesta exam add EXAM` takes exactly one entry
+point (`--repo PATH` is the repository, the current directory by default):
+
+- **A commit or a merged pull request**: `vesta exam add main --commit SHA` (or `--pr 42`, found with `gh`). The commit's
+  parent is the start, its message (or the PR's title and body, with the links to its own diff taken out) the
+  instructions, its diff without the test files the reference. The size, goal and kind filters of `build` do not apply:
+  you chose it. `--task TEXT` replaces the instructions.
+- **A task you write**: `vesta exam add main --base SHA --task 'Make the export skip empty rows'`, for work not done yet or
+  not code. `--reference SHA` names the commit that does it (its diff is the reference, and a check must pass at it).
+- **An omp session**: `vesta exam add main --session ID` (a unique part of the id, or the path of the session file) takes
+  the session's first message as the task, the commit before the session started as the start and the last commit made
+  while it ran as the reference, your own fix. `--base`, `--reference` and `--task` replace any of them; `--repo` replaces
+  the directory the session ran in.
+
+`--check COMMAND` is how an Exercise is graded by tests: with it, the check must **fail at the start (with the reference's
+test files applied) and pass at the reference**, so it needs a reference commit; `{files}` stands for the reference's
+test files. `--build COMMAND` must pass at the start (`go build ./...` for a Go module by default). When the check does
+not hold, or there is none and the reference changed no test, a judge grades the Exercise and the command says so and
+why. It prints what it verified. `--kind fix|feature|refactor|docs` replaces the guessed kind.
+
+Adding makes a new version of the Exam (a new hash) with the Exercise in it; adding the same Exercise again changes
+nothing, and another Exercise under the same id is refused. Reports compare only within one version of an Exam: an Exam
+report (not built yet) records the Exam's hash, so one made before an Exercise was added reads as "older Exam version"
+instead of becoming invalid. `vesta exam rm EXAM ID...` takes Exercises out the same
+way (an Exam keeps at least one) and `vesta exam ls EXAM` lists them. Both commit to the Cookbook like `build` does.
+
+The web UI's Exams view lists the Exams of the Host's Cookbook, each with its Exercises, and its **Add exercise** action
+is the same for the first two entry points: pick a commit, a pull request or a task you write, give the repository's path on
+the Host (it starts at the one the Exam's Exercises came from), and press Add and verify. It runs the build and the check
+in a copy of the repository on the Host, which can take a few minutes, then shows what was verified and the Exam's new
+version. The check and build commands run on the Host as the user running `vesta serve`, like the ones you type
+at the CLI, so a browser paired with the Host can run commands there through this form.
+
+![The Exams view: the Exam main with its Exercises, how each is graded and where it came from, and the Add exercise form after adding a commit with a check: version 3, graded by tests, what was verified](docs-site/public/shots/exams.png)
 
 ## Operate
 
@@ -792,6 +860,22 @@ next deploy of another version overwrites it; a rerun of the same version keeps 
 every Host has a `vesta.prev` so it restarts none otherwise, builds nothing and needs no clean tree. `vesta.prev` stays
 after a rollback.
 
+### Releases
+
+A tag `vX.Y.Z` on `main` publishes a GitHub Release (`.github/workflows/release.yml`): `scripts/release.sh TAG [OUTDIR]`
+builds `vesta` with `CGO_ENABLED=0` for linux/amd64, linux/arm64 and darwin/arm64, with the tag and the commit stamped in
+(`vesta version` prints both, as does `vesta --version`), into `vesta_X.Y.Z_OS_ARCH.tar.gz` (the binary and `LICENSE`) and a
+`checksums.txt`; the workflow installs those archives in a clean container with `site/install.sh` before it publishes
+them, with generated notes (`vX.Y.Z-rc1` makes a pre-release). Versions are `0.x` until the CLI settles; nothing is signed.
+`go install github.com/vestahq/vesta/cmd/vesta@latest` resolves to the newest tag and reports it.
+
+`site/install.sh` is what getvesta.app/install.sh serves (published with the landing page, see below): it picks the
+archive for the OS and architecture, takes the latest release (`VESTA_VERSION=v0.1.0` for another), refuses a download
+that does not match `checksums.txt`, and installs to `~/.local/bin` (`VESTA_BIN_DIR`). Upgrading is running it again.
+`scripts/release.sh v0.0.0-snapshot /tmp/out` is a release without a tag; `scripts/installtest.sh` runs the installer
+against one in a container (checksum mismatch, unsupported architecture, upgrade; about a minute, needs docker). It
+also runs in CI when a pull request changes the release or the installer.
+
 ### Move a Host from llamOS
 
 Once per Host, the first time it gets a `vesta` build (kata pm3z). The new build reads only the new names: the
@@ -833,8 +917,9 @@ speeds. No window of the web UI (1 h, 24 h, 7 d) or of `vesta metrics --since` r
 old https://llamos.pages.dev/, project `llamos`, redirects there),
 with its images in `site/assets/`: the hero art and real screenshots of the web UI, captured from the isolated dev
 server (`internal/ui/devserver`) with fixture data, which the page says next to each one. It never names the real
-Hosts: they appear as `alpaca` and `vicuna`. It links this repo (nav, footer) and gives the `go install` line under
-"Good to know"; it has no install button. Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
+Hosts: they appear as `alpaca` and `vicuna`. It links this repo (nav, footer) and gives the `install.sh` line and the
+`go install` line under "Good to know"; it has no install button. `site/install.sh` is published with it, at
+`/install.sh` ([Releases](#releases)). Two terminal blocks (`vesta clients check`, `vesta fit inkling`) and the
 figures of the games schematic are real `vesta` output, rewritten by a script; its text and layout are changed through
 OpenDesign on vicuna. From the repo root:
 
@@ -911,25 +996,28 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
 - `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
-- `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
+- `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
+- `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls [EXAM]`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams or the Exercises of one ([Exams](#exams)).
+- `exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--check CMD] [--build CMD] [--kind KIND]`, `exam rm EXAM ID...`: add your own Exercise to an Exam, verified like a built one, as its next version, or take Exercises out ([Write your own Exercises](#write-your-own-exercises)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
 - `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
+- `alias add [NAME] RECIPE`, `alias rm NAME`, `alias ls`: keep the Cookbook's `vesta/aliases.json`. `add` writes it atomically and, when the Cookbook is a git repo, commits just that file (never pushes); RECIPE is a recipe id or a name that resolves on this Host's cards, and a recipe that could not be offered (no launch, an unknown dialect) is refused; NAME defaults to the recipe's model name when no other alias has it, and an existing NAME is never rebound (`rm` it first). The first alias also sets `vesta/default.json`. `rm` empties `default.json` when it was the default and refuses an alias a Pool lists. Runs without the daemon; `--json` prints `{alias, recipe, default, changed, files, committed, note}` (`ls`: a list of `{alias, recipe, default, card, model}`).
 - `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
-- `host check`: preflight this Host without the daemon, one line per check (`ok`, `warn` or `error`, and the fix): its cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them, the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH), and on a Mac the card id of this machine from `machdep.cpu.brand_string` and `hw.memsize` (`apple-m2-pro-16gb`; a warning when `cards` does not list it). Ends with `N ok, N warn, N error`; exit 1 on any error; `--json` prints `{ok, findings}`, each finding with `level`, `check`, `message` and `fix`. `vesta serve` runs the same checks at start and logs the warnings and errors; it starts anyway.
+- `doctor [--deep]`: check this Host and the machine under it without the daemon; `host check` is the same command under its old name. The findings come in three groups, what blocks first (`blocking`, printed `fail`; `good to fix`, `warn`; then `ok`), each with its fix, and the last line is `N blocking, N to fix, N ok`; exit 1 only when something blocks. It checks the files: the cards are in the Catalog, the Registry holds `cards/`, the lab `prove` runs (`lab/lab.py` beside it and `python3`; a warning), the berth binary and socket, docker and Nix when recipes of its cards need them (docker's permission error says to join the `docker` group), the image allowlist (`images.allow`) and the Registry recipes it refuses, a writable store with free space, the `adopted` paths, on a Mac each `yield` launchd job that has `KeepAlive` (a warning), and `nvidia-smi` (an error when it cannot start NVML, naming the loaded kernel module's version from `/proc/driver/nvidia/version` and the libraries' from `nvidia-smi`; a warning when it is not on the PATH), and on a Mac the card id of this machine from `machdep.cpu.brand_string` and `hw.memsize` (`apple-m2-pro-16gb`; a warning when `cards` does not list it). It checks the machine: the directories of `vesta` and of an absolute `berth.bin` are on `PATH` (a warning); a GPU Berth can use (a machine with no NVIDIA card `nvidia-smi` reads and no AMD card is "not supported by Berth", an error, and so is a GPU Berth's own inventory refused, read from `journalctl --user -u berthd`); the card `cards` names against the card in the machine (`nvidia-smi`'s name and memory against the Catalog's card names and `match.names`; an error that names the right card id); docker's GPU runtime, the NVIDIA container toolkit or a CDI device (an error when recipes run in a container), which `--deep` proves by running `ubuntu:24.04` with `--gpus all` (it pulls the image the first time); the systemd user session (`systemctl --user`, an error on a Host that runs Berth) and linger (a warning); the ports of `listen` (7700 by default) free, or held by this Host's own `vesta serve`; and, on a Host whose `executor` is `local`, the container recipes of its cards, which it cannot start. Without a `host.json` it still runs the checks that need none. `--json` prints `{ok, blocking, to_fix, passed}`, three lists of findings, each with `level`, `check`, `message` and `fix`. `vesta serve` runs the file checks at start and logs the warnings and errors; it starts anyway.
 - `peer join`, `peer leave --name NAME`: the other half of `host add` and `host rm`, run over SSH; not by hand.
 - `cookbook init [DIR]`: create your own Cookbook ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) in DIR (default: the current directory; created when missing, refused when it holds anything): a git repo in the Registry's layout (`cards/`, `engines/`, `launches/`, `recipes/`, `vesta/aliases.json`), a README that says what goes in it and a first commit (a note says so when git has no identity to commit as). `cookbook` in `host.json` is set when the file exists without one; with no file, or one that names a Cookbook, the line to put there is printed. Works offline and without the daemon; `--json` prints `{dir, files, committed, host, line, note}`.
 - `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
-- `cookbook check`, `cookbook render NAME`, `cookbook pin ID`: validate the Cookbook (it ends with the same `N ok, N warn, N error` line, problems count as errors; every finding is a row `ok|warn|error CHECK: message`; `--json` prints `{ok, recipes, findings}` with findings `[{level, check, message}]` like `host check`), print a recipe's launch, print an engine's pin.
+- `cookbook check`, `cookbook render NAME`, `cookbook pin ID`: validate the Cookbook (it ends with the same `N ok, N warn, N error` line, problems count as errors; every finding is a row `ok|warn|error CHECK: message`; `--json` prints `{ok, recipes, findings}` with findings `[{level, check, message}]` like `doctor`'s), print a recipe's launch, print an engine's pin.
 - `audition sample`, `run`, `ls`, `save`, `import`: the Audition pipeline (see [Auditions](#auditions)).
 - `berth install [--bin PATH] [--config PATH]`: install Berth and its user service. A Host whose `executor` is `local` has none.
 - `guard --parent PID [--grace DURATION] -- COMMAND [ARG...]`: internal; the local executor starts every engine behind it so the engine stops when `vesta serve` exits (kqueue on macOS).
 - `migrate [--dry-run] [--reverse]`: move this Host from llamOS's names once (see [Move a Host from llamOS](#move-a-host-from-llamos)). With the daemon stopped, it moves `~/.config/llamos`, `~/.local/share/llamos` and `~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites the old paths in their top-level JSON files (each kept as `NAME.pre-vesta`) and in symlinks, renames the `.llamos-install.json` and `.llamos-weights.json` markers, and renames the provider in saved Audition answers and verdicts. Each step goes to `~/.local/state/vesta/migrated.json` as it is done; `--reverse` undoes them from it; `--dry-run` prints them and changes nothing.
 - `ui pair NAME`: print a pairing URL and QR code for a browser.
-- `version`: the build's version, or its commit (12 hex digits, `+dirty` with uncommitted changes).
+- `version` (also `--version` and `-v`): a release's tag and its commit, `vesta v0.1.0 (commit 0123456789ab)`; a build from a commit, just that commit (12 hex digits, `+dirty` with uncommitted changes); `go install` of a tag, the tag.
 
-Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `host check`, `migrate`, `publish`,
+Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `alias`, `doctor`, `host check`, `migrate`, `publish`,
 `clients rename-roles`, `version` and `audition sample` do not. The ALIASES and RECIPE columns of `vesta models` are the
 names `up`, `fit` and `install` take; a name those do not know gets "did you mean" with at most three of this Host's
 aliases and recipe names, and a recipe on a card this Host lacks names the Hosts that have it (`add --host NAME`). With
@@ -955,7 +1043,7 @@ not know.
 | `registry` | `~/.local/share/vesta/registry` | a directory, or a list of `{name, path, role}` | the `registry/` subdirectory of the Registry clone, or the clones to merge, in order ([Several Registries](#several-registries)) |
 | `store` | `~/.local/share/vesta/store` | | where fetched weights go |
 | `adopted` | none | | `org/repo@<40 hex>` to a directory of weights already on disk |
-| `executor` | `berth` on Linux, `local` elsewhere | `berth`, `local` | what starts the engines: Berth, or `vesta guard` per engine on a Host without Berth (ADR 0018); `berth.*` is ignored by `local`, and `host check` skips the Berth findings |
+| `executor` | `berth` on Linux, `local` elsewhere | `berth`, `local` | what starts the engines: Berth, or `vesta guard` per engine on a Host without Berth (ADR 0018); `berth.*` is ignored by `local`, and `doctor` skips the Berth findings |
 | `berth.bin` | `berth` on PATH | | the Berth binary (`~/.local/bin/berth` after `vesta berth install`) |
 | `berth.socket` | `$BERTH_SOCKET`, else `$XDG_RUNTIME_DIR/berth.sock` | | Berth's socket |
 | `timings.ready_timeout` | `"15m"` | over 0 | how long a Deployment may take to report a loaded model |
@@ -967,7 +1055,7 @@ not know.
 | `torrent.aria2c` | `aria2c` on PATH | | the aria2c the `torrent` source runs |
 | `torrent.max_upload` | `"256K"` | bytes per second, optionally with `K` or `M` | aria2c's upload limit during a torrent download |
 | `serve_weights` | `false` | | let the Fleet's peers fetch this Host's verified weights (their `peers` source) |
-| `images.allow` | `ghcr.io/sybil-solutions`, `ghcr.io/0xsero`, `vllm/vllm-openai`, `lmsysorg/sglang`, `ghcr.io/ggml-org` | repository prefixes (an empty list allows none) | the container images a Registry recipe may start; another one is refused at `up`, the Models view and `host check` until its repository is listed or `up --allow-image` allows it once. The Cookbook's own recipes are trusted ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) |
+| `images.allow` | `ghcr.io/sybil-solutions`, `ghcr.io/0xsero`, `vllm/vllm-openai`, `lmsysorg/sglang`, `ghcr.io/ggml-org` | repository prefixes (an empty list allows none) | the container images a Registry recipe may start; another one is refused at `up`, the Models view and `vesta doctor` until its repository is listed or `up --allow-image` allows it once. The Cookbook's own recipes are trusted ([ADR 0016](docs/adr/0016-registry-is-shared-cookbook-is-yours.md)) |
 | `gpu.memory_limit` | the `iogpu.wired_limit_mb` sysctl when not 0, else two thirds of the RAM up to 32 GB and three quarters above | a size (`"48GiB"`, `"49152MiB"`) | on a Mac (a card with `match.unifiedMemory`, vendor `apple`), the GPU memory limit, for a Mac whose limit the sysctl and the rule get wrong; it is the total of the meter and of Fit |
 | `gpu.reserve` | 4 GiB up to 24 GiB of RAM, 8 GiB above | a size | on a Mac, the RAM kept for macOS and your apps: a recipe's GPU memory and host RAM needs together must fit in the RAM less this, or Fit says no |
 | `yield` | none | service unit names, not `vesta.service`; on a Mac launchd labels, not `app.getvesta.vesta` | systemd user units (`"idol-demo.service"`), on a Mac launchd jobs (`"com.example.idol-demo"`), that a start with a contested card stops first |
@@ -1052,9 +1140,14 @@ its cards:
 ```
 
 `dialects.json` names, for each engine profile or frozen launch (the `engine` of a recipe up to its `@<pin>`), how that
-engine takes reasoning effort and token limits. A recipe whose launch has no entry fails `vesta cookbook check`, as does
-a dialect Vesta does not have: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi`, `vllm-qwen3`, or `none`
-(the engine takes no effort setting):
+engine takes reasoning effort and token limits: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi`,
+`vllm-qwen3`, `none` (the engine has no chat template, a classifier) or `passthrough` (the request goes to the engine as
+the client sent it); a name Vesta does not have fails `vesta cookbook check`. A launch with no entry needs none to run:
+it gets the built-in default of its engine (`tabbyapi` and `basalt` launches; engines that serve models with different
+chat templates, such as llama.cpp and vLLM, have none), else `passthrough`, so a Registry recipe answers with no
+Cookbook edit. `vesta cookbook check` warns (check `dialect`, not an error) for each launch of the Cookbook's own recipes
+and of the recipes an alias names that ends up `passthrough`, because reasoning effort is then not translated; an entry
+in the Cookbook always wins over the built-in default:
 
 ```json
 {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -37,8 +38,8 @@ func TestExecutorContract(t *testing.T) {
 
 func TestContainerLaunchIsRefused(t *testing.T) {
 	_, err := newExec(t).Start(context.Background(), executor.Spec{Name: "c", Argv: engine, Container: "c"})
-	if err == nil || !strings.Contains(err.Error(), "Metal") {
-		t.Fatalf("Start of a container = %v; want a refusal naming Metal", err)
+	if want := containerRefusal(runtime.GOOS, "c"); err == nil || err.Error() != want.Error() {
+		t.Fatalf("Start of a container = %v; want the refusal for %s: %v", err, runtime.GOOS, want)
 	}
 }
 
@@ -194,4 +195,21 @@ func waitFile(path string) error {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return os.ErrNotExist
+}
+
+// The refusal of a container launch names the system it is on and the real reason, not a Mac's on a Linux Host.
+func TestContainerRefusalNamesTheOperatingSystem(t *testing.T) {
+	for goos, want := range map[string]string{
+		"darwin":  "Docker on a Mac has no Metal",
+		"linux":   "the local executor on Linux starts host launches only: containers run through Berth",
+		"freebsd": "the local executor on freebsd starts host launches only",
+	} {
+		err := containerRefusal(goos, "big")
+		if err == nil || !strings.HasPrefix(err.Error(), "big is a container launch") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v; want it to say %q", goos, err, want)
+		}
+		if goos != "darwin" && strings.Contains(err.Error(), "Mac") {
+			t.Errorf("%s: %v; must not talk about a Mac", goos, err)
+		}
+	}
 }

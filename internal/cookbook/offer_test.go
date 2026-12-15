@@ -7,19 +7,18 @@ import (
 )
 
 // offerCatalog has two recipes on rtx-5090-32gb and one on another card, aliased, plus an alias to a recipe whose
-// launch has no dialect.
+// launch does not exist.
 func offerCatalog() *Catalog {
 	return &Catalog{
 		Recipes: []Recipe{
 			{ID: "rtx-5090-32gb/inkling.basalt", Model: "inkling", Engine: "basalt@abc", Card: "rtx-5090-32gb"},
 			{ID: "rtx-5090-32gb/qwen.vllm", Model: "qwen", Engine: "vllm@abc", Card: "rtx-5090-32gb"},
 			{ID: "rtx-3090-24gb/qwen.vllm", Model: "qwen", Engine: "vllm@abc", Card: "rtx-3090-24gb"},
-			{ID: "rtx-3090-24gb/bare.raw", Model: "bare", Engine: "raw@abc", Card: "rtx-3090-24gb"},
+			{ID: "rtx-3090-24gb/bare.raw", Model: "bare", Engine: "ghost@abc", Card: "rtx-3090-24gb"},
 		},
 		Launches: map[string]Launch{
 			"basalt": {ID: "basalt", Engine: "basalt", Ctx: 262144},
 			"vllm":   {ID: "vllm", Engine: "vllm", Ctx: 65536},
-			"raw":    {ID: "raw", Engine: "llama.cpp"},
 		},
 		Aliases: map[string]string{
 			"inkling": "rtx-5090-32gb/inkling.basalt",
@@ -49,7 +48,7 @@ func TestOffersListsAliasesOnTheCards(t *testing.T) {
 func TestOffersFailsOnAnAliasItCannotServe(t *testing.T) {
 	_, err := offerCatalog().Offers([]string{"rtx-3090-24gb"})
 	if err == nil || errors.Is(err, ErrNoRecipe) {
-		t.Fatalf("err = %v; want the alias without a dialect reported", err)
+		t.Fatalf("err = %v; want the alias without a launch reported", err)
 	}
 }
 
@@ -91,6 +90,6 @@ func TestOfferErrors(t *testing.T) {
 	}
 	// A model the cards run but cannot be served is a catalog fault, not an unknown model.
 	if _, err := c.Offer("bare", cards); err == nil || errors.Is(err, ErrNoRecipe) || errors.Is(err, ErrAmbiguous) {
-		t.Errorf("no dialect: err = %v, want an error wrapping neither sentinel", err)
+		t.Errorf("no launch: err = %v, want an error wrapping neither sentinel", err)
 	}
 }

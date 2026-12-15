@@ -2459,6 +2459,334 @@
   "applied": "",
   "err": "this model does not chat: it serves /v1/classify or /v1/embeddings only"
  },
+ "passthrough/chat/chat all fields": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat bool false": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat bool true": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget fraction": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget large": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget medium": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget negative": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget null": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget small": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget string": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget with effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat empty": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs bad effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs empty": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs enable_thinking false": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs enable_thinking false and level": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs enable_thinking true": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs enable_thinking zero": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs minimal": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs not object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs only effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat kwargs other keys": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat low": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat max spelling": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat medium": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat minimal": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat none": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat number effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat plain": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning empty object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning.effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning.effort false": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning.effort only": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning.enabled false": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat reasoning.enabled true": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat stray members": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat top-level effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat top-level empty falls to reasoning.effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat top-level wins over reasoning.effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat unknown effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/chat/chat xhigh": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages effort over budget": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages empty": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config bad effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config empty effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config max": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config minimal": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config not object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages output_config null effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages plain": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages stray members": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking budget high": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking budget medium": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking budget zero": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking disabled": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking disabled only": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking enabled budget": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking no budget": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/messages/messages thinking not object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort bad": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort empty": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort false": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort medium": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort minimal": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort none": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses effort null": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses empty": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses kwargs not object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses no effort": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses plain": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses reasoning empty": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses reasoning not object": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses stray members": {
+  "out": null,
+  "applied": ""
+ },
+ "passthrough/responses/responses with kwargs": {
+  "out": null,
+  "applied": ""
+ },
  "tabbyapi/chat/chat all fields": {
   "out": {
    "chat_template_kwargs": {

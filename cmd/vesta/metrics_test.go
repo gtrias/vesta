@@ -99,7 +99,7 @@ func TestPrintMetricsEmptyHostShowsNone(t *testing.T) {
 		Window:  "24h",
 	})
 	got := out.String()
-	for _, want := range []string{"deployment none", "sample unavailable", "claims: (none)", "held: false", "speeds", "(no measured answers"} {
+	for _, want := range []string{"deployment none", "sample unavailable (no sample in the last 2 minutes): run vesta doctor", "claims: (none)", "held: false", "speeds", "(no measured answers"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("printMetrics output missing %q:\n%s", want, got)
 		}

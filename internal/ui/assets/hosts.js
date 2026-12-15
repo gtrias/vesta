@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const TONES = { ok: "ok", connecting: "info", unreachable: "bad", outdated: "warn", refused: "bad" };
 const ICON_CHEVRON = `<svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>`;
 
-// parseHash reads the page's hash: #host=<name>&view=models|pools|roles&model=<id>&sort=<by>&pool=<name>, the older
+// parseHash reads the page's hash: #host=<name>&view=models|pools|roles|exams&model=<id>&sort=<by>&pool=<name>, the older
 // #models and #profiles, and #code= (pairing). model, sort and pool are "" when absent or, for sort, not one of SORT_KEYS.
 export function parseHash(hash) {
   const s = (hash || "").replace(/^#/, "");
@@ -18,7 +18,7 @@ export function parseHash(hash) {
   const sort = q.get("sort");
   return {
     host: q.get("host") || "",
-    view: view === "models" || view === "pools" || view === "roles" ? view : "telemetry",
+    view: view === "models" || view === "pools" || view === "roles" || view === "exams" ? view : "telemetry",
     code: q.get("code") || "",
     model: q.get("model") || "",
     sort: SORT_KEYS.includes(sort) ? sort : "",
@@ -31,7 +31,7 @@ export function parseHash(hash) {
 export function buildHash(host, view, nav = {}) {
   const q = new URLSearchParams();
   if (host) q.set("host", host);
-  if (view === "models" || view === "pools" || view === "roles") q.set("view", view);
+  if (view === "models" || view === "pools" || view === "roles" || view === "exams") q.set("view", view);
   if (view === "models") {
     if (nav.model) q.set("model", nav.model);
     if (nav.sort) q.set("sort", nav.sort);
@@ -41,7 +41,7 @@ export function buildHash(host, view, nav = {}) {
   return s ? `#${s}` : "";
 }
 
-const VIEW_NAMES = { telemetry: "Telemetry", models: "Models", pools: "Pools", roles: "Roles" };
+const VIEW_NAMES = { telemetry: "Telemetry", models: "Models", pools: "Pools", roles: "Roles", exams: "Exams" };
 
 // titleOf is the page title: the view, then the Host on screen ("Models · alpaca · vesta"). name is "" before the
 // Host is known and FLEET for the Fleet.
@@ -103,12 +103,12 @@ export function unknownHostNote(wanted, self) {
   return wanted === FLEET ? `No other Hosts yet; showing ${shown}` : `${wanted} is not in this Fleet; showing ${shown}`;
 }
 
-// hostNote is the quiet line under the top bar, as HTML, or "": a Fleet of one says how to add a Host; Models and Roles
-// under Fleet say they work from this Host (they have no all-Hosts form). host is the Host on screen, view the view.
+// hostNote is the quiet line under the top bar, as HTML, or "": a Fleet of one says how to add a Host; Models, Roles and
+// Exams under Fleet say they work from this Host (they have no all-Hosts form). host is the Host on screen, view the view.
 export function hostNote(hosts, host, view, self) {
   if (hosts.length === 1) return `Only this Host. <code class="mono">vesta host add NAME</code> adds another.`;
-  if (host === FLEET && (view === "models" || view === "roles")) {
-    return `Models and Roles work from ${esc(self || "this Host")} here: Start and Stop act on it. Pick a Host above to act on another.`;
+  if (host === FLEET && (view === "models" || view === "roles" || view === "exams")) {
+    return `Models, Roles and Exams work from ${esc(self || "this Host")} here: Start, Stop and Add act on it. Pick a Host above to act on another.`;
   }
   return "";
 }

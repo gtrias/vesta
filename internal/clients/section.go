@@ -40,6 +40,10 @@ type Section struct {
 	Served map[string]bool
 	// ClaudeCodeRoles is the Cookbook's roles.json entry for claude-code: opus, sonnet or haiku to the Pool it points at.
 	ClaudeCodeRoles map[string]string
+	// Empty says, when Models is empty, what to do about it ("no alias yet: ..."); "" otherwise. A Section with no
+	// models is still written, so a Harness that is already configured keeps its provider; one that cannot be
+	// configured without a model says Empty instead.
+	Empty string
 }
 
 // Primary is the model a client asks for by default: Default, else the first model that is not a Pool. s must have
@@ -108,9 +112,6 @@ func BuildSection(h config.Host, cat *cookbook.Catalog, peers []fleet.Peer, clie
 	if err != nil {
 		return Section{}, err
 	}
-	if len(offers) == 0 {
-		return Section{}, fmt.Errorf("no alias runs on the Fleet's cards %v", cards)
-	}
 	owners, err := fleet.ModelOwners(cat, h.Name, h.Cards, peers)
 	if err != nil {
 		return Section{}, err
@@ -150,7 +151,18 @@ func BuildSection(h config.Host, cat *cookbook.Catalog, peers []fleet.Peer, clie
 			s.Models = append(s.Models, poolEntry(name, members))
 		}
 	}
+	if len(s.Models) == 0 {
+		s.Empty = emptyReason(cat, cards)
+	}
 	return s, nil
+}
+
+// emptyReason says why no model is on offer and what to do: there is no alias at all, or none serves a chat on cards.
+func emptyReason(cat *cookbook.Catalog, cards []string) string {
+	if len(cat.Aliases) == 0 {
+		return "no alias yet: vesta try, or vesta alias add NAME RECIPE"
+	}
+	return fmt.Sprintf("no alias serves chat on the Fleet's cards %v: vesta alias add NAME RECIPE with a recipe for one of them", cards)
 }
 
 // poolEntry describes a Pool by what its members on the Fleet take together, since the endpoint sends a request only

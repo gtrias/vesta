@@ -70,11 +70,36 @@ func Fit(h config.Host, m Machine, cat *cookbook.Catalog, st *telemetry.Store, n
 		a.Fits = "no"
 		a.Detail += "; " + why
 	}
+	if v.CardUnread && a.Fits != "no" {
+		a.Fits = "unknown"
+		a.Detail += "; " + NoGPUSample
+	}
 	if v.Installed() != nil {
 		a.Fits = "no"
 		a.Detail = v.notInstalled() + "; " + a.Detail
 	}
 	return a, nil
+}
+
+// NoGPUSample is what a start and Fit say when the card's memory cannot be read: the sampler has no sample of it and the
+// card file knows no size, as on a machine without a GPU or whose driver does not answer. vesta doctor names the cause.
+const NoGPUSample = "no readable GPU sample: run vesta doctor"
+
+// cardUnread reports whether the card's memory cannot be read on h: a Host with a telemetry store whose latest sample
+// within sampleWindow says the card has no memory, or has none and whose card file has no memory either. A unified Host
+// takes its memory from the RAM, so it is never unread.
+func cardUnread(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbook.Card) bool {
+	if st == nil || mem.Unified {
+		return false
+	}
+	x, ok, err := st.LatestSample(h.Name, now().Add(-sampleWindow))
+	switch {
+	case err != nil:
+		return false
+	case ok:
+		return x.VRAMTotal == 0
+	}
+	return card.VRAMGB == 0
 }
 
 // answer is Fit of v before the install check.

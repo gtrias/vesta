@@ -333,3 +333,50 @@ func TestSyncAllOneBrokenHarnessDoesNotStopTheOthers(t *testing.T) {
 		}
 	}
 }
+
+// With no alias at all every Harness is told what to do about it, and the ones that can be configured without a model
+// still get their provider, so a tool that is already set up keeps it.
+func TestSyncAllWithoutAnAliasSaysWhatToDoAndStillWritesTheSection(t *testing.T) {
+	keys, err := OpenKeys(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"omp", "claude-code", "opencode", "pi", "codex", "hermes"} {
+		if _, err := keys.Add(h, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cat := testCatalog()
+	cat.Aliases = map[string]string{}
+	host := config.Host{Name: "alpaca", Cards: []string{"rtx-5090-32gb"}, Listen: []string{"127.0.0.1:7700"}}
+	homes := Homes{Omp: t.TempDir(), OpenCode: t.TempDir(), Pi: t.TempDir(), Codex: t.TempDir(), Hermes: t.TempDir()}
+
+	const hint = "no alias yet: vesta try, or vesta alias add NAME RECIPE"
+	findings := SyncAll(host, cat, nil, keys, homes, t.TempDir())
+	warned := 0
+	for _, f := range findings {
+		if strings.Contains(f.Message, "no alias runs") {
+			t.Errorf("the old message is back: %+v", f)
+		}
+		if f.Message == hint && f.Level == LevelWarn {
+			warned++
+		}
+		if f.Harness == "claude-code" && f.Level == LevelError && f.Message != hint {
+			t.Errorf("claude-code error = %q, want %q", f.Message, hint)
+		}
+	}
+	if warned != 6 {
+		t.Fatalf("findings = %+v; want the hint as a warning once per Client", findings)
+	}
+	for _, f := range findings {
+		if f.Level == LevelError && f.Harness != "claude-code" {
+			t.Errorf("%s failed without an alias: %+v", f.Harness, f)
+		}
+	}
+	for _, file := range []string{filepath.Join(homes.Omp, "models.yml"), filepath.Join(homes.Pi, "models.json"),
+		filepath.Join(homes.Hermes, "config.yaml")} {
+		if _, err := os.Stat(file); err != nil {
+			t.Errorf("the section was not written: %v", err)
+		}
+	}
+}

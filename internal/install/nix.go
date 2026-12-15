@@ -23,7 +23,7 @@ type Runner interface {
 	Eval(ctx context.Context, flake, pkg string) (string, error)
 }
 
-// NixFix is how to get a working Nix, for ErrNoNix and vesta host check. vesta passes the flakes flags itself, so the
+// NixFix is how to get a working Nix, for ErrNoNix and vesta doctor. vesta passes the flakes flags itself, so the
 // plain multi-user install is enough.
 const NixFix = "install Nix with `sh <(curl -L https://nixos.org/nix/install) --daemon`, or start nix-daemon if it is installed"
 
