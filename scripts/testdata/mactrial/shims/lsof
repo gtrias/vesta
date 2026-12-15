@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# What listens on 7700: the fake serve says so while it runs.
+f=$MT_FAKE/lsof.out
+[ -f "$f" ] && [ -f "$MT_FAKE/serve.pid" ] && kill -0 "$(cat "$MT_FAKE/serve.pid")" 2>/dev/null && cat "$f"
+[ -f "$MT_FAKE/foreign-listener" ] && cat "$MT_FAKE/foreign-listener"
+exit 0

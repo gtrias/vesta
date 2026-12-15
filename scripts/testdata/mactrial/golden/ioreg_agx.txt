@@ -1,0 +1,11 @@
++-o AGXAcceleratorG14G  <class AGXAcceleratorG14G, id 0x100000a1c, registered, matched, active, busy 0 (0 ms), retain 28>
+    {
+      "IOClass" = "AGXAcceleratorG14G"
+      "IOProviderClass" = "IOPlatformDevice"
+      "gpu-core-count" = 10
+      "model" = <"Apple M2 GPU">
+      "IOPlatformSerialNumber" = REDACTED
+      "IOPlatformUUID" = REDACTED
+      "IOMACAddress" = REDACTED
+      "PerformanceStatistics" = {"Alloc system memory"=3221225472,"In use system memory"=2147483648,"Device Utilization %"=37,"Renderer Utilization %"=30,"Tiler Utilization %"=12}
+    }

@@ -84,6 +84,8 @@ stops them; its header lists the environment it takes. To run one by hand:
 restart, stop or reinstall it, never run `vesta up/down/free/berth install` or anything else that loads or unloads
 models on the cards, and never edit `~/.config` Harness files, unless the issue asks for exactly that. The landing page
 (`site/`) is published by Genar.
+`scripts/mactrial.sh` is Genar's, for a borrowed MacBook: never run it (it launches agents, a server and Tailscale). `go test ./scripts`
+runs it against fakes (`scripts/testdata/mactrial`), which is safe and needs bash and jq.
 
 ## Deploying
 

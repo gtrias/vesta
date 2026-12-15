@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# A user name that is not the test machine'\''s: the sanitizer must remove it.
+if [ "${1:-}" = -un ]; then echo janedoe; else exec /usr/bin/id "$@"; fi

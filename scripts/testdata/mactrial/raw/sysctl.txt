@@ -1,0 +1,3 @@
+hw.memsize: 17179869184
+iogpu.wired_limit_mb: 0
+machdep.cpu.brand_string: Apple M2
