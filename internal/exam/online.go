@@ -3,6 +3,7 @@ package exam
 import (
 	"cmp"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -159,9 +160,17 @@ type Proposal struct {
 	Models  []string       `json:"models"`
 }
 
-// within says whether dir is the repo's directory or inside it.
+// within says whether dir is the repo's directory or inside it, by the path as given or with its symlinks resolved (a
+// repo's Path is its top level as git prints it, which has none).
 func within(dir string, repo Repo) bool {
-	return repo.Path != "" && (dir == repo.Path || strings.HasPrefix(dir, strings.TrimSuffix(repo.Path, "/")+"/"))
+	in := func(d string) bool {
+		return repo.Path != "" && (d == repo.Path || strings.HasPrefix(d, strings.TrimSuffix(repo.Path, "/")+"/"))
+	}
+	if in(dir) {
+		return true
+	}
+	real, err := filepath.EvalSymlinks(dir)
+	return err == nil && in(real)
 }
 
 // Propose groups the struggles by session and keeps the sessions that ran inside one of repos, the repos of Exam name.

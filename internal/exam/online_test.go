@@ -1,6 +1,8 @@
 package exam
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -66,5 +68,21 @@ func TestProposeGroupsStrugglesBySessionInsideAnExamRepo(t *testing.T) {
 	}
 	if !got[1].Last.Equal(t0.Add(time.Minute)) || got[0].Repo != repo {
 		t.Errorf("last or repo wrong: %+v", got)
+	}
+}
+
+func TestProposeMatchesASessionDirectoryThroughASymlink(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	got := Propose("main", []Repo{{Name: "r", Path: real}}, []Struggle{{At: time.Now(), Session: "s", Cwd: link, Signals: []string{"error"}}})
+	if len(got) != 1 {
+		t.Fatalf("got %+v, want the session found through the link", got)
 	}
 }
