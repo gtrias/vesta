@@ -36,6 +36,9 @@ func init() {
 		case "grade":
 			fs, _ := examGradeFlags()
 			return fs
+		case "report":
+			fs, _ := examReportFlags()
+			return fs
 		}
 		return nil
 	}}
@@ -45,6 +48,8 @@ const examUsage = `exam build --repo PATH [--repo PATH...] [--name main] [--sinc
 exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
 exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
 exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600] [--judge-timeout 600] [--seed N]
+exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE] [--reference MODEL] [--harness VERSION] [--remote] [--save]
+exam reports [EXAM]
 exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--task TEXT] [--check CMD] [--build CMD] [--kind KIND] [--timeout 600]
 exam rm EXAM ID...
 exam ls [EXAM]`
@@ -75,6 +80,10 @@ func runExam(args []string, out io.Writer) error {
 		return examAttempt(args[1:], out)
 	case "grade":
 		return examGrade(args[1:], out)
+	case "report":
+		return examReport(args[1:], out)
+	case "reports":
+		return examReports(args[1:], out)
 	case "ls":
 		switch len(args) {
 		case 1:

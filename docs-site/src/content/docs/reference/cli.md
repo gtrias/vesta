@@ -430,6 +430,9 @@ vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempt
                    [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
 vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600]
                  [--judge-timeout 600] [--seed N]
+vesta exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE]
+                  [--reference MODEL] [--harness VERSION] [--remote] [--save]
+vesta exam reports [EXAM]
 vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
                [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
 vesta exam rm EXAM ID...
