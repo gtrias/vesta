@@ -228,6 +228,8 @@ write its Cookbook.
 | Route | Body | Reply |
 | --- | --- | --- |
 | `GET /exams` | | `{exams, errors}`: each Exam of the Cookbook as `{name, version, hash, built, exercises}` with, per Exercise, `{id, repo, path, kind, graded, source, heldout, title, files, lines}`; `errors` names an Exam that could not be read (an Exercise file edited after the freeze) |
+| `GET /exams/calibration` | `?exam=` (default `main`), `?since=` (default `7d`), `?pass=`, `?kept=` (shares) and `?min_steps=` | `{exam, window, rule, rows}`: per saved report `{exam, role, candidate, status, passed, stale, completion_rate, steps, kept, kept_share, look, next}`; `status` is `confirmed`, `contested`, `unconfirmed`, `failed` or `stale`; `404` is an Exam not in the Cookbook |
+| `GET /exams/proposals` | `?exam=` and `?since=` as above | `{exam, window, proposals}`: per omp session that struggled in a repo of the Exam `{exam, repo, session, cwd, last, signals, models}` |
 | `POST /exams/reports` | an Exam report as `vesta exam report --json` prints it | `{commit, push_error}`: the report committed to the Cookbook as `vesta/exams/<exam>/reports/<role>/<model>.json`; `commit` is empty when it already held it; `400` is a report that cannot be saved, `404` an Exam not in the Cookbook, `409` a report of another version of the Exam |
 | `POST /exams/exercises` | `{exam, repo, commit \| pr \| base + task, reference, task, kind, check, build, timeout}` | what `vesta exam add --json` prints: `{exam, version, hash, exercises, id, kind, source, graded, verified, note, unchanged, commit}` |
 
@@ -311,6 +313,6 @@ Peer Hosts use `/v1/vesta/*` with the key `vesta host add` made: `GET /v1/vesta/
 cards), `GET /v1/vesta/measured` (its measured speeds), `GET /v1/vesta/weights/<org>/<repo>@<revision>/<path>` (the
 verified files of its weights store, served only when `host.json` sets `serve_weights`, to peers' keys, never a Client's;
 the `peers` weights source reads it), `POST /v1/vesta/choose` and `POST /v1/vesta/report` (omp's
-extension; a report names the call's `model`, `outcome` and tokens, the `role` it was made for, the `pool` and `member`
+extension; a report names the call's `model`, `outcome` and tokens, the `role` it was made for, the omp `session` id and `cwd` it belongs to, the `pool` and `member`
 Vesta chose and, when the owner put another model in their place, `override` as `picked` or `off`) and `/v1/vesta/control/{route}`, which serves the web UI's control routes to another Host. Every control
 route there answers with `X-Vesta-Control` so a 404 from the route is told from an older `vesta` that has none.

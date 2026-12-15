@@ -58,6 +58,8 @@ type reportRequest struct {
 	TTFTMS       int64  `json:"ttft_ms"`
 	DurationMS   int64  `json:"duration_ms"`
 	Effort       string `json:"effort"`
+	Session      string `json:"session"` // the Harness session the call belonged to, when it says
+	Cwd          string `json:"cwd"`     // the directory the session ran in
 }
 
 // report records one call a Harness made, never its content: as a Step when it names its Role, and, for a Provider
@@ -73,11 +75,15 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "override must be \"picked\" or \"off\"")
 		return
 	}
+	if len(req.Session) > 200 || len(req.Cwd) > 4096 {
+		writeError(w, r, http.StatusBadRequest, "session is at most 200 bytes and cwd at most 4096")
+		return
+	}
 	now, client := time.Now(), clientFrom(r.Context())
 	if req.Role != "" {
 		x := telemetry.Step{At: now, Host: s.deps.Host.Name, Client: client.Name, Harness: client.Harness, Role: req.Role,
 			Pool: req.Pool, Member: req.Member, Model: req.Model, Override: req.Override, Outcome: req.Outcome,
-			DurationMS: req.DurationMS}
+			DurationMS: req.DurationMS, Session: req.Session, Cwd: req.Cwd}
 		if err := s.deps.Store.AddStep(x); err != nil {
 			writeError(w, r, http.StatusInternalServerError, err.Error())
 			return

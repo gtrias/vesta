@@ -116,6 +116,7 @@ func Handler(d Deps) http.Handler {
 	auditionRoutes(mux, d)
 	examRoutes(mux, d)
 	examRunRoutes(mux, d)
+	examOnlineRoutes(mux, d)
 	forwardRoutes(mux, d)
 	mux.HandleFunc("GET /stream", streamRoute(d))
 	pairRoutes(mux, d)

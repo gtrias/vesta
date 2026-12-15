@@ -85,7 +85,7 @@ _Avoid_: Verdict on its own, rating, score, vote
 Partly built (the Probe, the builder of Exercises, adding your own, grading, the saved, staleness-checked report and its status in `vesta roles` and `vesta pools` against the Role's Bar exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
 commits or added by hand, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
 family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
-for a local model). Unlike an Audition it judges whole tasks, not single steps. An Exam is frozen by a content hash; adding or
+for a local model); online, `vesta exam calibrate` marks a passed report `contested` when its member's Steps are mostly overridden, cancelled or retried, and `vesta exam propose` lists failed sessions that could become Exercises. Unlike an Audition it judges whole tasks, not single steps. An Exam is frozen by a content hash; adding or
 removing an Exercise makes its next version, and reports compare only within one. Go package `internal/exam`.
 _Avoid_: eval, benchmark, trial, tasting
 

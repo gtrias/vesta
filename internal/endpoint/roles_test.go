@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/vestahq/vesta/internal/cookbook"
@@ -124,5 +125,20 @@ func TestReportRecordsStepsPerRoleWithTheOverrideOfAChoice(t *testing.T) {
 	}
 	if rr := h.do(http.MethodPost, "/v1/vesta/report", "Bearer key-omp", `{"model": "a/b", "role": "default", "override": "x"}`); rr.Code != http.StatusBadRequest {
 		t.Errorf("unknown override: %d, want 400", rr.Code)
+	}
+}
+
+func TestReportKeepsTheSessionAndDirectoryOfAStep(t *testing.T) {
+	h := rolesHarness(t, quota.EffectFirst)
+	body := `{"model": "anthropic/opus", "role": "default", "outcome": "error", "session": "s-1", "cwd": "/src/vesta"}`
+	if rr := h.do(http.MethodPost, "/v1/vesta/report", "Bearer key-omp", body); rr.Code != http.StatusNoContent {
+		t.Fatalf("%d %s", rr.Code, rr.Body)
+	}
+	if len(h.rec.steps) != 1 || h.rec.steps[0].Session != "s-1" || h.rec.steps[0].Cwd != "/src/vesta" {
+		t.Fatalf("steps %+v, want the session and directory kept", h.rec.steps)
+	}
+	long := `{"model": "a/b", "role": "default", "session": "` + strings.Repeat("x", 201) + `"}`
+	if rr := h.do(http.MethodPost, "/v1/vesta/report", "Bearer key-omp", long); rr.Code != http.StatusBadRequest {
+		t.Errorf("an id of 201 bytes: %d, want 400", rr.Code)
 	}
 }
