@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,6 +42,8 @@ type Executor struct {
 	bin    string
 	sock   string
 	docker string
+	// startUnit starts the berthd user service; nil runs `systemctl --user start berthd`.
+	startUnit func(ctx context.Context) error
 
 	mu    sync.Mutex
 	procs map[string]*proc // wrappers this process started, by Deployment name
@@ -83,6 +86,13 @@ const (
 // unreachable. The grant comes before the wrapper starts the engine, so a failed engine start shows up through
 // Proc.Wait (for example exit 127), not as a Start error.
 func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, error) {
+	// A berthd that is not running would refuse the grant (--fail-closed): start it once first. A failure here is only
+	// logged; the wrapper then refuses with Berth's own reason.
+	if e.Down(ctx) != "" {
+		if err := e.StartDaemon(ctx); err != nil {
+			slog.Error("recover berthd", "err", err)
+		}
+	}
 	out, off, err := openOutput(s.Log)
 	if err != nil {
 		return nil, err
@@ -576,3 +586,5 @@ func (p *proc) Wait() error {
 	<-p.done
 	return p.err
 }
+
+var _ executor.Daemon = (*Executor)(nil)

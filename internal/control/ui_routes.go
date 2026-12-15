@@ -1,6 +1,7 @@
 package control
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"net/http"
@@ -46,6 +47,8 @@ type StatusReply struct {
 	// GPUUnusable is why no card can be used while nvidia-smi cannot start NVML (a driver/library mismatch, a driver
 	// not loaded), with what to do; "" when the cards work.
 	GPUUnusable string `json:"gpu_unusable"`
+	// BerthDown is why berthd cannot be reached, "" while it answers or when this Host has no berthd.
+	BerthDown string `json:"berth_down"`
 	// Aliases are every alias of the Cookbook, sorted: the same on every Host, so the web UI gives each alias one
 	// colour across the Fleet.
 	Aliases []string `json:"aliases"`
@@ -213,6 +216,7 @@ func Status(d Deps) (StatusReply, error) {
 		Sample:      newest,
 		GPULost:     gpuLost(d),
 		GPUUnusable: gpuUnusable(d),
+		BerthDown:   berthDown(context.Background(), d),
 		Aliases:     slices.Sorted(maps.Keys(cat.Aliases)),
 		Memory:      hostMemory(d).View(),
 		Evaluation:  cookbook.Evaluation(d.Host.Cards, cat.Cards),

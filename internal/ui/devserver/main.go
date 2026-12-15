@@ -202,6 +202,7 @@ var (
 	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory), cpu (single on a CPU evaluation Host) or empty (one Host, nothing to run)")
 	claimAt  = flag.Duration("claim-at", 0, "start a fake claim this long after boot; 0 never starts one")
 	claimFor = flag.Duration("claim-for", 20*time.Second, "how long a fake claim holds the cards")
+	berth    = flag.String("berth", "ok", "state of berthd: ok or down (the Host-level \"Berth is stopped\" banner, until its Start button is pressed)")
 	gpu      = flag.String("gpu", gpuOK, "state of the cards: ok (no Sampler, as before) or unusable (a Sampler reads an nvidia-smi that fails with the driver/library version mismatch)")
 )
 
@@ -571,6 +572,7 @@ func run() error {
 		machine = macMachine{fit.Real}
 	}
 	ex := newFakeExec(*claimAt, *claimFor)
+	ex.berthDown.Store(*berth == "down")
 	mgr := deploy.New(h, liveCat, ex, st)
 	mgr.SetYielder(newFakeYielder(*fixture))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -611,7 +613,7 @@ func run() error {
 	}
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
-		Usage: usage, Sampler: sampler, Machine: machine,
+		Usage: usage, Sampler: sampler, Machine: machine, Daemon: ex,
 		ExamRuns: exam.NewRunner(ctx, cookbookDir, fakeExamEnv{delay: 120 * time.Millisecond, cat: liveCat.Current})})
 	if err != nil {
 		return err

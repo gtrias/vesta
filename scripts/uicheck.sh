@@ -6,9 +6,9 @@
 #   scripts/uicheck.sh [ADDR|PORT]
 #
 # ADDR is the dev server's -addr (127.0.0.1:PORT; a bare PORT means that host). Without one, the first port from 18600
-# in steps of 100 whose own range (PORT..PORT+99, where the fake engines listen) is free. Three more dev servers run for
+# in steps of 130 whose own range (PORT..PORT+129, where the fake engines listen) is free. Three more dev servers run for
 # the extra passes of check.mjs: -fixture mac at PORT+30, -fixture empty at PORT+50, -fixture single at PORT+70 and -fixture single -gpu unusable
-# at PORT+90. 18300 stays the default of
+# at PORT+90, and -fixture single -berth down at PORT+110. 18300 stays the default of
 # a hand-started dev server, 7700 and 18200 are the real vesta's: never pass them.
 # Environment: PW_CORE (playwright-core's index.mjs) and CHROME (a Chromium binary) default to /tmp/uicheck's
 # playwright-core (installed into ~/.cache/vesta-uicheck when missing) and the newest ~/.cache/ms-playwright/chromium-*;
@@ -21,7 +21,7 @@ die() { echo "uicheck: $*" >&2; exit 3; }
 port_range_free() {
 	local p=$1 used
 	used=$(ss -Hltn | awk '{n=split($4, a, ":"); print a[n]}')
-	for ((q = p; q <= p + 99; q++)); do
+	for ((q = p; q <= p + 129; q++)); do
 		grep -qx "$q" <<<"$used" && return 1
 	done
 	return 0
@@ -29,7 +29,7 @@ port_range_free() {
 
 addr=${1:-}
 if [ -z "$addr" ]; then
-	for ((p = 18600; p < 65000; p += 100)); do
+	for ((p = 18600; p < 65000; p += 130)); do
 		if port_range_free "$p"; then addr=127.0.0.1:$p; break; fi
 	done
 	[ -n "$addr" ] || die "no free port range from 18600"
@@ -97,7 +97,8 @@ start_server empty empty $((port + 50))
 start_server single single $((port + 70))
 start_server mac mac $((port + 30))
 start_server unusable single $((port + 90)) -gpu unusable
+start_server berth single $((port + 110)) -berth down
 
 status=0
-PW_CORE=$PW_CORE CHROME=$CHROME node internal/ui/devserver/check.mjs "$url" "${UI_OUT:-/tmp/vesta-ui}" --empty "$empty" --single "$single" --mac "$mac" --unusable "$unusable" || status=$?
+PW_CORE=$PW_CORE CHROME=$CHROME node internal/ui/devserver/check.mjs "$url" "${UI_OUT:-/tmp/vesta-ui}" --empty "$empty" --single "$single" --mac "$mac" --unusable "$unusable" --berth "$berth" || status=$?
 exit "$status"
