@@ -15,6 +15,7 @@ colors:
   meta-ink: "#828a9a"
   cta-fill: "#fd5b08"
   cta-ink: "#0a0f1c"
+  cta-chalk: "hsla(0 0% 100% / 0.815)"
 typography:
   display:
     fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, Roboto, sans-serif"
@@ -124,7 +125,7 @@ ran, and whether that other model can run here. Every surface is a gauge or a co
 where it came from (measured by Vesta, a lab proof, an estimate). Detail sits one tap away, never in the way.
 
 The panel is dense but quiet, like btop or nvtop, and exact like Linear. It is dark by default on near-black graphite
-and follows the system into a light mode with the same structure. Colour is spent on meaning: one persimmon orange for
+and follows the system into a light mode with the same structure. Color is spent on meaning: one persimmon orange for
 signal (live, measured, focus, changed), and amber, red and green only for state. It explicitly rejects marketing
 chrome in the app (hero sections, banners of logos, illustrations, onboarding fluff), hype words, fake proof, the SaaS
 hero-metric layout and identical card grids, as PRODUCT.md says.
@@ -136,7 +137,7 @@ under 560 px readouts collapse to two columns. Motion is limited to state change
 
 **Key Characteristics:**
 - Glanceable numbers: tabular figures, a 24 px readout for the one number that matters on a panel.
-- One signal colour; state colours only where state is.
+- One signal color; state colors only where state is.
 - Flat panels separated by 1 px rings and tonal steps, no floating shadows.
 - 44 px touch targets everywhere; nothing hidden behind hover.
 - Mono for anything copied from or into a shell: commands, argv, recipe ids.
@@ -155,7 +156,7 @@ A near-black, ink-tinted palette (ivory and ink in light mode) with one persimmo
 - **Caution Amber** (#f6bd3b): needs attention, not failure. A game holding the GPU, "Needs 55 GiB RAM, has 31",
   "Not installed", a sub-4-bit quantization mark. Used as a 9 % tint with a 28 % outline, text stays Readout White.
 - **Fault Red** (#ff6a5c): failed. A failed Deployment, a request that errored, an invalid field. Used as a 10 % tint
-  behind the reason, or as text colour on the outcome.
+  behind the reason, or as text color on the outcome.
 
 ### Neutral
 - **Instrument Black** (#070b14): the page background and the inside of inputs and argv blocks.
@@ -173,15 +174,15 @@ In light mode the same roles map to OKLCH equivalents: background ivory `#f6f0df
 with ivory text.
 
 Chart series (never orange): teal `#3bbfb4` and sand `#dcc79a` first, then magenta `#ec5fa0`, violet `#9d8dff` and olive
-`#a8b860`, and a muted grey `#5f6779` for "other processes" (light mode: `#0f8077`, `#a07a2c`, `#c2306f`, `#5a49d6`, `#66751f`, `#9097a6`). A model's colour is the same in every
+`#a8b860`, and a muted grey `#5f6779` for "other processes" (light mode: `#0f8077`, `#a07a2c`, `#c2306f`, `#5a49d6`, `#66751f`, `#9097a6`). A model's color is the same in every
 view and on every Host.
 
 ### Named Rules
 **The One Signal Rule.** Persimmon is the only hue that means "look here". If two unrelated things on a panel are
-orange, one of them is wrong. Model colours are never orange.
+orange, one of them is wrong. Model colors are never orange.
 
 **The Lamp Rule.** Green, amber and red are state lamps, never decoration. Each appears with text or a shape that says
-the same thing; colour alone never carries state.
+the same thing; color alone never carries state.
 
 ## 3. Typography
 
@@ -279,7 +280,7 @@ Tactile and sure: 44 px tall, square-shouldered, never decorative.
 
 ### VRAM Meter (signature)
 The one gauge every view keeps in sight: a 24 px "used / total GiB" readout over a 10 px pill bar split into the
-model's share (its series colour) and other processes (muted grey) on a 3.5 % track, with a legend of each segment in
+model's share (its series color) and other processes (muted grey) on a 3.5 % track, with a legend of each segment in
 GiB and the free remainder. Widths animate over 200 ms when a model loads or a game takes the card.
 
 ## 6. Do's and Don'ts
@@ -292,7 +293,7 @@ GiB and the free remainder. Widths animate over 200 ms when a model loads or a g
 - **Do** say why a recipe cannot run in its tag ("Needs 4096 GiB RAM, has 31.3", "Not installed") and keep the full
   verdict and the `vesta` command in its title.
 - **Do** use tabular figures for anything that updates live.
-- **Do** keep the same model colour across Telemetry, Models and Fleet, on every Host.
+- **Do** keep the same model color across Telemetry, Models and Fleet, on every Host.
 - **Do** show games taking the GPU and failed starts as plain states (amber banner, red reason), never as alarms.
 
 ### Don't:
@@ -309,7 +310,7 @@ GiB and the free remainder. Widths animate over 200 ms when a model loads or a g
 - **Don't** cast shadows to separate panels; if a panel needs separating, use the Ring or a tonal step.
 - **Don't** use a colored `border-left` stripe on cards, rows or banners; banners are full tinted boxes with a full
   outline.
-- **Don't** let colour alone say a state: every lamp has a word next to it.
+- **Don't** let color alone say a state: every lamp has a word next to it.
 
 ## 7. Logo
 
@@ -319,7 +320,7 @@ Direction B ("chip hearth"). Files: `brand/` is the source (`vesta-mark.svg`, `v
 serves, `docs-site` takes the lockup and favicon from `brand/` and the web UI embeds `internal/ui/assets/favicon.svg`.
 `scripts/check.sh` fails when a copy differs from `brand/`.
 
-- **Mark** (`vesta-mark.svg`): one colour, `currentColor`. Use it from 25 px up.
+- **Mark** (`vesta-mark.svg`): one color, `currentColor`. Use it from 25 px up.
 - **Small mark** (`vesta-mark-small.svg`): at 24 px and below, and in the favicon, use this one. A solid chip with a larger
   flame cut out and only two pins on top and two on the bottom (no side pins, which read as a gear at this size), so it
   holds at 16 px. Never scale the full mark
@@ -329,8 +330,8 @@ serves, `docs-site` takes the lockup and favicon from `brand/` and the web UI em
   title; the web UI does not carry the lockup.
 - **Clear space:** a quarter of the mark's height (16 px on the 64 px grid) on every side; no
   text, edge or other mark inside it. Minimum lockup height 32 px.
-- **Colours:** Ink `#071d46` on Ivory `#f6f0df` or on Persimmon `#fd5b08` (the landing); Persimmon `#ff7a2e` on the web
+- **Colors:** Ink `#071d46` on Ivory `#f6f0df` or on Persimmon `#fd5b08` (the landing); Persimmon `#ff7a2e` on the web
   UI's graphite and on Ink; Ivory on Ink. The avatar is Ink on Persimmon. The favicon is Ink and turns Persimmon
   (`#ff7a2e`) under `prefers-color-scheme: dark`. Never recolour to anything else, outline, gradient or shadow it.
-- **Avatar:** `vesta-avatar.svg` and `vesta-avatar-512.png` (the GitHub organisation picture): the mark at 69 % of the
+- **Avatar:** `vesta-avatar.svg` and `vesta-avatar-512.png` (the GitHub organization picture): the mark at 69 % of the
   square, centred, on solid Persimmon.
