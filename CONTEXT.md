@@ -161,7 +161,9 @@ _Avoid_: call, turn, message
 
 **Dialect**:
 How an engine expects reasoning effort, thinking on and off, and token limits to be asked for; the endpoint translates one
-convention into each engine's dialect so Harnesses never carry per-model quirks.
+convention into each engine's dialect so Harnesses never carry per-model quirks. The Cookbook names one per launch
+(`vesta/dialects.json`); a launch without an entry gets its engine's built-in default, else `passthrough`, which sends the
+request to the engine as it came.
 _Avoid_: compat, wire format, quirks
 
 **Alias**:

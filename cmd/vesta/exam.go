@@ -30,6 +30,9 @@ func init() {
 		case "add":
 			fs, _ := examAddFlags()
 			return fs
+		case "attempt":
+			fs, _ := examAttemptFlags()
+			return fs
 		}
 		return nil
 	}}
@@ -37,6 +40,7 @@ func init() {
 
 const examUsage = `exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--timeout 600] [--replace]
 exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
+exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
 exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--task TEXT] [--check CMD] [--build CMD] [--kind KIND] [--timeout 600]
 exam rm EXAM ID...
 exam ls [EXAM]`
@@ -63,6 +67,8 @@ func runExam(args []string, out io.Writer) error {
 		return examAdd(args[1:], out)
 	case "rm":
 		return examRm(args[1:], out)
+	case "attempt":
+		return examAttempt(args[1:], out)
 	case "ls":
 		switch len(args) {
 		case 1:

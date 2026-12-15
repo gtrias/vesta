@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// DockerFix is how to get a working docker, for ErrNoDocker and vesta host check.
+// DockerFix is how to get a working docker, for ErrNoDocker and vesta doctor.
 const DockerFix = "install Docker, start its daemon (`systemctl start docker`) and let this user use it (`usermod -aG docker $USER`)"
 
-// dockerWait bounds docker info: a daemon that does not answer must not hold an install or vesta host check.
+// dockerWait bounds docker info: a daemon that does not answer must not hold an install or vesta doctor.
 const dockerWait = 10 * time.Second
 
 // DockerInfo is nil when the docker command bin (usually "docker") reaches a daemon that answers `docker info`, else

@@ -215,7 +215,7 @@ function renderList() {
   if (!shown.length) {
     const msg = models.length
       ? `<span class="empty-h">No model matches “${esc(view.filter.trim())}”</span><span class="empty-p">The filter looks at name, family, use and engines.</span><button class="btn" type="button" data-clear-filter>Clear filter</button>`
-      : `<span class="empty-h">No models</span><span class="empty-p">No recipe in the Cookbook or the Registry runs on your Fleet's cards. Run <code class="mono">vesta host check</code> on a Host to see what is missing.</span>`;
+      : `<span class="empty-h">No models</span><span class="empty-p">No recipe in the Cookbook or the Registry runs on your Fleet's cards. Run <code class="mono">vesta doctor</code> on a Host to see what is missing.</span>`;
     $("mlist").innerHTML = `<div class="empty" role="status">${msg}</div>`;
     return;
   }

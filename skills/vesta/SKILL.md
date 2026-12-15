@@ -34,7 +34,7 @@ the local daemon through a unix socket. Docs: https://getvesta.app/docs/.
 - `--host NAME` can stand anywhere and runs the command on another Fleet Host through this Host's daemon, with no ssh. It
   works for `up`, `down`, `ps`, `fit`, `free`, `keep`, `install` and `metrics`; other commands refuse it with exit 2.
   `vesta models` already lists every Host.
-- Exit status: `0` success; `1` the command ran and failed, or a check found errors (`host check`, `cookbook check`,
+- Exit status: `0` success; `1` the command ran and failed, or a check found errors (`doctor`, `cookbook check`,
   `clients check`) or `prove` failed a gate; `2` a command-line mistake (the message names the usage of that command only).
 - Errors go to stderr, one reason and then the next step as a command to run. Follow that step rather than guessing.
 - `vesta serve is not running (no .../control.sock)` means the daemon is down; the CLI cannot start it. Report it.
@@ -73,7 +73,7 @@ line and `log` the file to read. `cause` says why it is in that state (`cli`, `s
 | Give the GPU to a game | `vesta free`, later `vesta free --release` (only when asked) |
 | Protect a non-Vesta unit using the card | `vesta keep UNIT --for 4h --note "why"`, release with `vesta keep --release UNIT` |
 | Which models can the Fleet run? | `vesta models [PATTERN]` |
-| Is the Host sane? | `vesta host check`, `vesta cookbook check` (exit 1 on any error) |
+| Is the Host sane? | `vesta doctor` (grouped: blocking, good to fix, ok; exit 1 only when something blocks; `--deep` also runs a GPU container), `vesta cookbook check` (exit 1 on any error) |
 | Are Harnesses wired to Vesta? | `vesta clients check`, then `vesta clients sync` to repair |
 | New API consumer | `vesta clients add NAME --harness other` (key in `~/.config/vesta/keys/NAME.key`) |
 | Pair a browser | `vesta ui pair NAME` (a URL and QR code, valid once, for 10 minutes) |
@@ -89,6 +89,7 @@ line and `log` the file to read. `cause` says why it is in that state (`cli`, `s
 | `not installed` | weights, native engine or image missing on this Host | `vesta install MODEL` |
 | `no-room` | not enough RAM or disk | free RAM or disk; `--force` only if the need is overstated |
 | `card-contested` | something else holds the card's memory | stop it, or `--force`; a unit listed in `yield` is stopped for you |
+| `no-gpu-sample` | the card's memory cannot be read (no GPU, or its driver does not answer) | `vesta doctor` names the cause; `--force` tries anyway |
 | `oom` | the engine ran out of GPU memory | stop what shares the card, then retry or `--force` |
 | `held` | `vesta free` holds the cards | `vesta free --release`, if the user wants that |
 | `kept` | a Keep protects a unit | `vesta keep --release UNIT`, if the user agrees |

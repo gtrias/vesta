@@ -14,7 +14,7 @@ export function plainError(message) {
 }
 
 // FORCE_KINDS are the kinds a forced start gets past, for a daemon older than the hint's "force" field.
-const FORCE_KINDS = new Set(["no-room", "card-contested", "oom"]);
+const FORCE_KINDS = new Set(["no-room", "card-contested", "no-gpu-sample", "oom"]);
 
 // forces says whether a start with force gets past hint: the daemon's own "force" when it sends one.
 function forces(hint) {

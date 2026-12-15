@@ -1,7 +1,7 @@
 // Package nvml recognises the way nvidia-smi says the driver cannot be used at all: NVML does not start, so no card
 // answers, though none fell off the bus. The usual cause is a driver package update: the kernel module that is loaded
 // and the userspace libraries on disk are two versions, and only a reboot (or reloading the module) puts them back
-// together. The sampler and `vesta host check` both read nvidia-smi's message through Classify.
+// together. The sampler and `vesta doctor` both read nvidia-smi's message through Classify.
 package nvml
 
 import (

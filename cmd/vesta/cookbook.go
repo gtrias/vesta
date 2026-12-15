@@ -102,7 +102,7 @@ var cookbookNix install.Runner = install.NixRunner{}
 // cookbookCheck loads the Host's cookbook and Registry, merges them, and reports every problem with the
 // cookbook's own recipes, and every Nix launch whose package no longer builds the store path it pins, as findings
 // like host check's: one line each, "ok|warn|error check: message", ending with the summary every check command
-// prints; --json prints {ok, recipes, findings}. Without Nix on this Host, a warning says so and the Nix launches stay
+// prints; --json prints {ok, recipes, findings}. A launch with no Dialect (cookbook.Catalog.Warnings) is a warning. Without Nix on this Host, a warning says so and the Nix launches stay
 // unchecked. What omp on this Host cannot resolve or has no approval for is a warning too, not a problem. It returns
 // an error when any finding is an error.
 func cookbookCheck(out io.Writer) error {
@@ -129,6 +129,9 @@ func cookbookCheck(out io.Writer) error {
 	}
 	if f, ok := lockFinding(h, cook); ok {
 		findings = append(findings, f)
+	}
+	for _, w := range cat.Warnings() {
+		findings = append(findings, preflight.Finding{Level: preflight.Warn, Check: "dialect", Message: w})
 	}
 	for _, w := range cookbookWarnings(h, cat) {
 		findings = append(findings, preflight.Finding{Level: preflight.Warn, Check: "omp", Message: w})

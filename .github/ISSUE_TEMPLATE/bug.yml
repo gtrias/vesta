@@ -24,7 +24,7 @@ body:
     id: output
     attributes:
       label: Output
-      description: The failing command's output, plus `vesta host check` and `vesta ps`. Logs of `vesta.service` if the daemon is involved.
+      description: The failing command's output, plus `vesta doctor` and `vesta ps`. Logs of `vesta.service` if the daemon is involved.
       render: text
   - type: input
     id: version

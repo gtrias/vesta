@@ -128,12 +128,3 @@ func TestExamAddRmAndLsExercises(t *testing.T) {
 		t.Errorf("an unknown session: %v", err)
 	}
 }
-
-func gitOut(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
-}
