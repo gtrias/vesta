@@ -29,17 +29,20 @@ Not built yet: image and speech Deployments.
 On Linux with an NVIDIA GPU, Docker and the NVIDIA container toolkit:
 
 ```sh
-curl -fsSL https://getvesta.app/install.sh | sh   # into ~/.local/bin, sha256 checked, no sudo
-vesta init                                        # sets up this Host, three questions at most
-vesta doctor                                      # repeat until it reports 0 blocking
-vesta models                                      # what this Host's GPU can run
-vesta install MODEL && vesta up MODEL             # MODEL is a name from `vesta models`
-vesta alias add MODEL                             # a short name; the first one is the default
+curl -fsSL https://getvesta.app/install.sh | sh   # vesta into ~/.local/bin; sha256 checked; no sudo
+vesta init                                        # Registry, Cookbook, Berth, host.json, service; runs vesta doctor
+vesta try                                         # installs a model that fits this card, names it, starts it, asks it once
 vesta connect claude-code                         # or omp, opencode, pi, codex, hermes, --all
 ```
 
-`vesta init --dry-run` shows what `vesta init` would write before it does. When it works, the endpoint answers on
-`http://127.0.0.1:7700/v1` and the web UI is at `http://127.0.0.1:7700/ui/`. The steps one by one:
+`vesta init` asks about the card, the Cookbook and, with Tailscale, the tailnet address; `--yes` asks nothing, and
+`vesta init --dry-run` shows what it would write before it does. The **Registry** it fetches is the shared git repo of
+recipes with measured speeds; the **Cookbook** it creates is your own; **Berth** is the separate program that arbitrates
+the cards between Deployments; a **Harness** is a coding tool such as Claude Code.
+
+When it works, the endpoint answers on `http://127.0.0.1:7700/v1` and the web UI is at `http://127.0.0.1:7700/ui/`. To
+choose the model yourself instead of `vesta try`, and for the steps one by one, see the
+[Quick start](https://getvesta.app/docs/start/quick-start/) and
 [Set up a Host by hand](https://getvesta.app/docs/start/set-up-a-host-by-hand/).
 
 ## Documentation

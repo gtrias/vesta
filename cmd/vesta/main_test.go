@@ -125,15 +125,15 @@ func TestNoCommandPrintsTheGettingStartedPage(t *testing.T) {
 			}
 		}
 	}
-	if got := strings.Join(steps, " "); !strings.HasPrefix(got, "init doctor models install up connect") {
-		t.Errorf("steps %q; want init, doctor, models, install, up, connect first", got)
+	if got := strings.Join(steps, " "); !strings.HasPrefix(got, "init try connect") {
+		t.Errorf("steps %q; want init, try, connect first", got)
 	}
 	if strings.Count(out.String(), "\n") > 14 {
 		t.Errorf("the page is %d lines; want a short one:\n%s", strings.Count(out.String(), "\n"), out.String())
 	}
 }
 
-// vesta help groups the commands, and every command is in exactly one group.
+// vesta help groups the commands, and every command that is not hidden is in exactly one group.
 func TestHelpListsEveryCommandInOneGroup(t *testing.T) {
 	seen := map[string]int{}
 	for _, g := range commandGroups {
@@ -144,7 +144,13 @@ func TestHelpListsEveryCommandInOneGroup(t *testing.T) {
 			}
 		}
 	}
-	for name := range commands {
+	for name, c := range commands {
+		if c.hidden {
+			if seen[name] != 0 {
+				t.Errorf("hidden command %q is in a group of commandGroups", name)
+			}
+			continue
+		}
 		if seen[name] != 1 {
 			t.Errorf("command %q is in %d groups of commandGroups; want exactly one", name, seen[name])
 		}

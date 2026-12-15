@@ -19,7 +19,7 @@ the local daemon through a unix socket. Docs: https://getvesta.app/docs/.
    after `vesta ps` shows what would be stopped. Never run `vesta free` unless asked: it holds the cards, and every
    client gets a 409 until `vesta free --release`.
 3. **Never touch the service.** Do not restart, stop or reinstall `vesta.service`, `berthd` or an engine by hand, and
-   do not run `vesta berth install` or `vesta migrate` unless the task is exactly that.
+   do not run `vesta berth install` unless the task is exactly that.
 4. **Harness config is Vesta's output.** Change what a Harness sees with `vesta clients sync`, never by editing the
    provider section Vesta wrote. Check with `vesta clients check`.
 5. **Keys are secrets.** Never print the contents of `~/.config/vesta/keys/*.key`, of a pairing URL or of an engine key.
@@ -29,15 +29,15 @@ the local daemon through a unix socket. Docs: https://getvesta.app/docs/.
 
 ## Conventions every command follows
 
-- `--json` can stand anywhere on the line and prints one JSON document. It is refused by `serve`, `berth`, `migrate`,
-  `peer` and `audition run`. Parse JSON, not the text tables.
+- `--json` can stand anywhere on the line and prints one JSON document. It is refused by `serve`, `berth`, `init`,
+  `service`, `registry`, `guard`, `peer` and `audition run`. Parse JSON, not the text tables.
 - `--host NAME` can stand anywhere and runs the command on another Fleet Host through this Host's daemon, with no ssh. It
   works for `up`, `down`, `ps`, `fit`, `free`, `keep`, `install` and `metrics`; other commands refuse it with exit 2.
   `vesta models` already lists every Host.
 - Exit status: `0` success; `1` the command ran and failed, or a check found errors (`doctor`, `cookbook check`,
   `clients check`) or `prove` failed a gate; `2` a command-line mistake (the message names the usage of that command only).
 - Errors go to stderr, one reason and then the next step as a command to run. Follow that step rather than guessing.
-- `vesta serve is not running (no .../control.sock)` means the daemon is down; the CLI cannot start it. Report it.
+- `no vesta serve answers on .../control.sock` means the daemon is down; the CLI cannot start it. The error names the next step: `vesta service install` the first time, else `vesta service status` and `vesta doctor`. Tell the user; do not install a service unasked.
 - Commands that follow a long operation (`up`, `install`) wait; Ctrl-C stops waiting, not the load. Set a generous
   timeout (a cold start can take minutes: `ready_timeout` defaults to 15 minutes).
 - Model names: `up`, `fit`, `install`, `prove` and `publish` take an **alias** (`inkling`) or a full **recipe id**
@@ -58,7 +58,8 @@ that fell off the bus, a refused Cookbook commit, units stopped for a model, Kee
 
 Deployment `state` is `starting`, `ready`, `drained`, `stopped` or `failed`. For a `failed` one, `detail` is the engine's
 line and `log` the file to read. `cause` says why it is in that state (`cli`, `switch`, `oom`, `timeout`, `gpu-lost`,
-`gpu-unusable`, `berth`, `claim-ended`, `orphan`, `start`, `stop`).
+`gpu-unusable`, `berth`, `claim-ended`, `orphan`, `start`, `stop`, and with a value after a colon `claim:RULE`, `exit:CODE`
+and `client:NAME`).
 
 ## Tasks
 
@@ -78,7 +79,7 @@ line and `log` the file to read. `cause` says why it is in that state (`cli`, `s
 | New API consumer | `vesta clients add NAME --harness other` (key in `~/.config/vesta/keys/NAME.key`) |
 | Pair a browser | `vesta ui pair NAME` (a URL and QR code, valid once, for 10 minutes) |
 | Pool, Plan, Role questions | `vesta pools --since 7d`, `vesta plans`, `vesta roles` |
-| Add a Host to the Fleet | `vesta host add SSH-TARGET` (from an existing Host; needs ssh keys and a tailnet address in `listen`) |
+| Add a Host to the Fleet | `vesta host add SSH-TARGET` (from an existing Host; needs ssh keys and an address the other Hosts can reach in `listen`, such as a LAN or Tailscale address) |
 
 ## When a start fails
 

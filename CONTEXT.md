@@ -214,8 +214,8 @@ _Avoid_: available model, served model, model entry
 **Pool**:
 A model name Vesta resolves at each request to one of an ordered list of members of one Capability that the Cookbook
 keeps for it, among those its Strategies keep; a member is an Alias, served by any Host of the Fleet, or a Provider's
-model through one Plan. The endpoint serves a Local member, or one whose Plan has a key (pay-per-token, Coding Plan); a
-subscription member is called only by a Harness that holds its Plan, which Vesta tells which model to use. `auto` is
+model through one Plan. The endpoint serves the Local members; a Provider member is called by a Harness that holds its Plan,
+which Vesta tells which model to use. `auto` is
 the default Pool. Unlike an Alias it names no recipe, so telemetry records the member the Pool resolved to.
 _Avoid_: router, route (forwarding to another Host), dynamic alias, auto model, role
 

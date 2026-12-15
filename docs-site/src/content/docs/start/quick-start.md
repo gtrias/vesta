@@ -22,19 +22,24 @@ Not built yet: image and speech Deployments.
 On Linux with an NVIDIA GPU, Docker and the NVIDIA container toolkit:
 
 ```sh
-curl -fsSL https://getvesta.app/install.sh | sh   # into ~/.local/bin, sha256 checked, no sudo
-vesta init                                        # sets up this Host, three questions at most
-vesta doctor                                      # repeat until it reports 0 blocking
-vesta models                                      # what this Host's GPU can run
-vesta install MODEL && vesta up MODEL             # MODEL is a name from `vesta models`
-vesta alias add MODEL                             # a short name; the first one is the default
+curl -fsSL https://getvesta.app/install.sh | sh   # vesta into ~/.local/bin; sha256 checked; no sudo
+vesta init                                        # Registry, Cookbook, Berth, host.json, service; runs vesta doctor
+vesta try                                         # installs a model that fits this card, names it, starts it, asks it once
 vesta connect claude-code                         # or omp, opencode, pi, codex, hermes, --all
 ```
 
-`vesta init` installs Berth, creates your Cookbook, fetches the Registry, writes `host.json` and starts the user service,
-without `sudo`. A second run changes nothing. `vesta init --dry-run` prints every file it would write and command it
-would run first. To do the steps yourself, follow [Set up a Host by hand](/docs/start/set-up-a-host-by-hand/); on a Mac,
-`vesta init` makes the Host with the local Executor and a LaunchAgent.
+`vesta init` installs Berth, the separate program that arbitrates the cards between Deployments. It creates your Cookbook, your
+own git repo of recipes and aliases, and fetches the Registry, the shared git repo of recipes with measured speeds. Then it
+writes `host.json` and starts the user service, without `sudo`. It asks about the card, the Cookbook and, with Tailscale,
+the tailnet address; `--yes` asks nothing. A second run repairs what is missing and changes nothing else.
+`vesta init --dry-run` prints every file it would write and command it would run first. To do the steps yourself, follow
+[Set up a Host by hand](/docs/start/set-up-a-host-by-hand/); on a Mac, `vesta init` makes the Host with the local
+Executor and a LaunchAgent.
+
+`vesta try` picks a model that fits this card and has a proof of chat and tool requests at 20 tok/s or more, installs and
+starts it under a short alias, and asks it one question. To choose the model yourself, run `vesta models` (what this
+Host's GPU can run), then `vesta install MODEL && vesta up MODEL` and `vesta alias add MODEL`; the first alias is the
+default. `vesta connect` writes the config of a Harness, a coding tool such as Claude Code, so it calls the endpoint.
 
 When it works, the endpoint answers on `http://127.0.0.1:7700/v1`, the web UI is at `http://127.0.0.1:7700/ui/`, and your
 tool calls the model you started. If a step fails, `vesta doctor` names a fix for each finding; the

@@ -56,7 +56,7 @@ func initFlags() (*flag.FlagSet, *initOpts) {
 	fs.BoolVar(&o.yes, "yes", false, "ask nothing: take every default")
 	fs.BoolVar(&o.dryRun, "dry-run", false, "print every file it would write and command it would run, and change nothing")
 	fs.StringVar(&o.card, "card", "", "the `ID` of this Host's card, instead of detecting it")
-	fs.StringVar(&o.name, "name", "", "the Host's `NAME` (default: the machine's hostname)")
+	fs.StringVar(&o.name, "name", "", "the Host's `NAME` (default: the first label of the machine's hostname)")
 	fs.StringVar(&o.cookbook, "cookbook", "", "the `DIR` the Cookbook lives in (default ~/vesta-cookbook)")
 	fs.StringVar(&o.exec, "executor", "", "what starts the engines, `KIND`: berth (Linux default) or local (macOS default)")
 	fs.BoolVar(&o.cpu, "cpu", false, "a CPU evaluation Host: executor local and the x86-64-avx2-cpu card, for a machine without a supported GPU")

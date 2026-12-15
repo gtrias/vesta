@@ -47,7 +47,7 @@ func peerJoin(ctl ctlFunc, in io.Reader, out io.Writer) error {
 		return refuse(err)
 	}
 	if me.Self.URL == "" {
-		return refuse(fmt.Errorf("%s listens only on loopback: add its tailnet address to host.json listen", me.Self.Name))
+		return refuse(fmt.Errorf("%s listens only on loopback: add an address the other Hosts can reach (a LAN or Tailscale address) to host.json listen", me.Self.Name))
 	}
 	if hello.Name == me.Self.Name {
 		return refuse(fmt.Errorf("both Hosts are named %s; rename one in its host.json", hello.Name))

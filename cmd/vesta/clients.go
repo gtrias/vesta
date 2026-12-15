@@ -18,8 +18,7 @@ import (
 var clientsUsage = "clients add NAME --harness " + strings.Join(append(clients.Harnesses(), "other"), "|") + `
 clients rm NAME
 clients sync
-clients check
-clients rename-roles`
+clients check`
 
 func init() {
 	commands["clients"] = command{usage: clientsUsage, json: true, run: runClients, flags: func(sub string) *flag.FlagSet {
@@ -56,7 +55,8 @@ func runClients(args []string, out io.Writer) error {
 }
 
 // clientsRenameRoles rewrites the model references in this user's omp config.yml that still name the provider by its
-// old name, llamos: `vesta clients rename-roles`. It runs here, without the daemon, on the user's own file.
+// old name, llamos: `vesta clients rename-roles`. It runs here, without the daemon, on the user's own file. It is not in the
+// usage or the docs: only a Host moved from the old name needs it.
 func clientsRenameRoles(out io.Writer) error {
 	home, err := clients.OmpHome()
 	if err != nil {
@@ -70,10 +70,10 @@ func clientsRenameRoles(out io.Writer) error {
 		return json.NewEncoder(out).Encode(map[string]int{"renamed": n})
 	}
 	if n == 0 {
-		fmt.Fprintln(out, "config.yml names no llamos/ model; nothing to rename")
+		fmt.Fprintln(out, "config.yml names no model of the earlier provider; nothing to rename")
 		return nil
 	}
-	fmt.Fprintf(out, "renamed %d references from llamos/ to vesta/ in %s (a .bak copy is beside it)\n", n, filepath.Join(home, "config.yml"))
+	fmt.Fprintf(out, "renamed %d model references to the vesta/ provider in %s (a .bak copy is beside it)\n", n, filepath.Join(home, "config.yml"))
 	return nil
 }
 

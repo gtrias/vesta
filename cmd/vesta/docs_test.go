@@ -56,6 +56,9 @@ func namesIn(t *testing.T, text string, re *regexp.Regexp) []string {
 func TestEveryCommandAndFlagIsInTheCLIReference(t *testing.T) {
 	sections := cliSections(t)
 	for name := range commands {
+		if commands[name].hidden {
+			continue
+		}
 		sec, ok := sections[name]
 		if !ok {
 			t.Errorf("command %q has no \"### `vesta %s`\" section in %s", name, name, cliReference)
@@ -89,6 +92,9 @@ func TestCLIReferenceListsWhatTakesJSONAndHost(t *testing.T) {
 	sections := cliSections(t)
 	var noJSON, host []string
 	for name, c := range commands {
+		if c.hidden {
+			continue
+		}
 		if !c.json {
 			noJSON = append(noJSON, name)
 		}
