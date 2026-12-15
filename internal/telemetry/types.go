@@ -76,6 +76,10 @@ type Request struct {
 	Pool          string    `json:"pool"`        // the Pool the request named; "" for an Alias or recipe
 	PoolReason    string    `json:"pool_reason"` // why the Pool chose the recipe: "ready", "first" or "context"
 	PoolWhy       string    `json:"pool_why"`    // for a Provider member, the Plan's state when it was chosen
+	PoolClass     string    `json:"pool_class"`  // what the step Strategy took the request to ask: "tool-short", "reply-long", ...; "" without it
+	// PoolDropped is the members that Strategy dropped, comma-separated; "?" before them when it only recorded what it
+	// would drop (shadow), "none-fit" when it would have dropped every member and kept them all.
+	PoolDropped string `json:"pool_dropped"`
 }
 
 // Override reasons: the values of Step.Override.

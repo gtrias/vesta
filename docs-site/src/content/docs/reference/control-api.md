@@ -156,7 +156,7 @@ two minutes); `speeds` is keyed by recipe id; `plans` is `GET /plans?fleet=1`'s.
 ### `GET /pools`
 
 `?since=WINDOW` (default `30d`), `?fleet=1` for the Fleet. Replies `{window, pools, unreachable}`; each Pool is
-`{name, members, avoidable, advice, reserve, roles, kept, clients, recent}` and each member `{alias, plan, host, recipe,
+`{name, members, avoidable, advice, reserve, roles, kept, clients, recent, step, proposal}` and each member `{alias, plan, host, recipe,
 cannot_start, vision, ctx, decode_tps, requests, loads, calls, tokens, duration_ms, signals, now, checks, holders,
 exams}`. `exams` is, for each Role of this Pool that an Exam covers, `{harness, role, exam, status, why}`: `status` is
 `passed`, `failed`, `missing`, `stale` or `reference` against the Role's bar in the Exam's `bars.json`. A pool's `advice`
@@ -178,6 +178,17 @@ member's checks and a Pool's `roles` are computed from the Plans' states, across
 (ten at most, newest first, from every Host the report reached), each `{at, host, client, member, recipe, reason,
 why, outcome, status, api}` where `member` is the Pool member it resolved to (the recorded recipe when that left the
 Pool) and `reason` is `ready`, `first` or `context`.
+
+`step` is present for a Pool with the step Strategy: `{mode, min_verdicts, unknown, classes, evidence}`, where `mode` is `on` or
+`shadow`, `evidence` is, per member and class, `fit`, `unfit` or `unknown`, and `classes` has, per class that saw a
+request, `{class, requests, rerouted, ok, errors, cancelled, rerouted_ok, rerouted_errors, rerouted_cancelled}`.
+`proposal` is the order of members the saved Auditions and Exams favour, when it differs from the Pool's.
+
+### `POST /pools/order`
+
+`{pool, members}`: rewrites the order of a Pool's members in this Host's Cookbook's `vesta/pools.json` and commits it,
+replying `{commit, push_error}`. `members` must be the Pool's own members, once each (400 otherwise); a Pool that file
+does not hold is a 404. It is what *Apply proposed order* in the Pools view calls.
 
 ### `GET /roles`
 
@@ -316,7 +327,7 @@ Anthropic SDKs do not retry it.
 Peer Hosts use `/v1/vesta/*` with the key `vesta host add` made: `GET /v1/vesta/hello` (who the Host is, its version and
 cards), `GET /v1/vesta/measured` (its measured speeds), `GET /v1/vesta/weights/<org>/<repo>@<revision>/<path>` (the
 verified files of its weights store, served only when `host.json` sets `serve_weights`, to peers' keys, never a Client's;
-the `peers` weights source reads it), `POST /v1/vesta/choose` and `POST /v1/vesta/report` (omp's
+the `peers` weights source reads it), `POST /v1/vesta/choose` (`{role}`, and optionally `shape: {tools, tokens}`, the step's shape, for a Pool's step Strategy) and `POST /v1/vesta/report` (omp's
 extension; a report names the call's `model`, `outcome` and tokens, the `role` it was made for, the omp `session` id and `cwd` it belongs to, the `pool` and `member`
 Vesta chose and, when the owner put another model in their place, `override` as `picked` or `off`) and `/v1/vesta/control/{route}`, which serves the web UI's control routes to another Host. Every control
 route there answers with `X-Vesta-Control` so a 404 from the route is told from an older `vesta` that has none.

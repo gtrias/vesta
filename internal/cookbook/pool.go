@@ -16,6 +16,51 @@ import (
 type Pool struct {
 	Members []PoolMember `json:"members"`
 	Reserve bool         `json:"reserve,omitempty"`
+	// Strategies are the Strategies the endpoint applies to each request beyond the built-in ones: "step" keeps the
+	// members fit for what the step asks; "step?" classifies and records what it would drop, and drops nothing.
+	Strategies []string `json:"strategies,omitempty"`
+	// MinVerdicts is the fewest judged pairs an Audition group needs to count as evidence for a class (0: the default,
+	// DefaultMinVerdicts).
+	MinVerdicts int `json:"min_verdicts,omitempty"`
+	// Unknown says what the step Strategy does with a member it has no evidence for: UnknownKeep (the default) or
+	// UnknownDrop.
+	Unknown string `json:"unknown,omitempty"`
+}
+
+// The step Strategy's names in Pool.Strategies, and the values of Pool.Unknown.
+const (
+	StrategyStep       = "step"
+	StrategyStepShadow = "step?"
+	UnknownKeep        = "keep"
+	UnknownDrop        = "drop"
+	// DefaultMinVerdicts is Pool.MinVerdicts when it is 0.
+	DefaultMinVerdicts = 5
+)
+
+// Step reports whether the Pool applies the step Strategy, and whether only in shadow (it records, it drops nothing).
+func (p Pool) Step() (on, shadow bool) {
+	for _, s := range p.Strategies {
+		switch s {
+		case StrategyStep:
+			return true, false
+		case StrategyStepShadow:
+			on, shadow = true, true
+		}
+	}
+	return on, shadow
+}
+
+// MinVerdictsOrDefault is the fewest judged pairs a group needs as evidence.
+func (p Pool) MinVerdictsOrDefault() int {
+	if p.MinVerdicts > 0 {
+		return p.MinVerdicts
+	}
+	return DefaultMinVerdicts
+}
+
+// plain reports whether the Pool is only its members, which pools.json writes as a list.
+func (p Pool) plain() bool {
+	return !p.Reserve && len(p.Strategies) == 0 && p.MinVerdicts == 0 && p.Unknown == ""
 }
 
 // PoolMember is an Alias, served by any Host of the Fleet, or a Provider's model through one Plan. In pools.json an
@@ -56,9 +101,9 @@ func (p *Pool) UnmarshalJSON(b []byte) error {
 	return strictjson.Decode(b, (*plain)(p))
 }
 
-// MarshalJSON writes a Pool without the reserve as its list of members.
+// MarshalJSON writes a Pool with nothing but members as its list of members.
 func (p Pool) MarshalJSON() ([]byte, error) {
-	if !p.Reserve {
+	if p.plain() {
 		return json.Marshal(p.Members)
 	}
 	type plain Pool
@@ -135,6 +180,18 @@ func (c *Catalog) checkPools(byID map[string]Recipe) []error {
 		}
 		if len(c.Pools[name].Members) == 0 {
 			bad("has no members")
+		}
+		pool := c.Pools[name]
+		for _, st := range pool.Strategies {
+			if st != StrategyStep && st != StrategyStepShadow {
+				bad("names strategy %q: only %q and %q exist", st, StrategyStep, StrategyStepShadow)
+			}
+		}
+		if pool.MinVerdicts < 0 {
+			bad("has min_verdicts %d: it must not be negative", pool.MinVerdicts)
+		}
+		if pool.Unknown != "" && pool.Unknown != UnknownKeep && pool.Unknown != UnknownDrop {
+			bad("has unknown %q: it is %q or %q", pool.Unknown, UnknownKeep, UnknownDrop)
 		}
 		byCap := map[string][]string{} // Capability -> the Alias members that serve it
 		seen := map[string]bool{}

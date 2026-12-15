@@ -19,6 +19,7 @@ import (
 	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/dialect"
 	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/roles"
 	"github.com/vestahq/vesta/internal/telemetry"
 )
 
@@ -71,7 +72,7 @@ func (s *Server) proxyFor(api, want string, apply applyFunc) http.HandlerFunc {
 			writeErrorDetail(w, r, http.StatusBadRequest, "model is required", "", "model")
 			return
 		}
-		cands, pool, err := s.resolve(r.Context(), client, model, rb)
+		cands, pool, step, err := s.resolve(r.Context(), client, model, rb)
 		if err != nil {
 			s.writeResolveError(w, r, err, client, model)
 			return
@@ -82,6 +83,9 @@ func (s *Server) proxyFor(api, want string, apply applyFunc) http.HandlerFunc {
 		}
 		label := clientLabel(client, r)
 		q := telemetry.Request{At: started, Host: s.deps.Host.Name, RequestID: requestIDFrom(r.Context()), Client: label, API: api, Pool: pool}
+		if step != nil {
+			q.PoolClass, q.PoolDropped = string(step.Class), stepDropped(step)
+		}
 		if p := cands[0].target.Peer; p != nil && pool == "" {
 			s.forwardPeer(w, r, *p, client, rb.raw, q)
 			return
@@ -509,4 +513,17 @@ func copyResponseHeaders(w http.ResponseWriter, res *http.Response) {
 		h.Set(engineRequestIDHeader, engine)
 	}
 	w.WriteHeader(res.StatusCode)
+}
+
+// stepDropped writes what the step Strategy dropped for a Request record: the members, "?" before them when the Pool
+// only records what it would drop, and "none-fit" when it would have dropped every member and kept them all.
+func stepDropped(d *roles.StepDecision) string {
+	out := strings.Join(d.Dropped, ",")
+	if d.NoneFit {
+		out = "none-fit"
+	}
+	if d.Shadow && out != "" {
+		out = "?" + out
+	}
+	return out
 }

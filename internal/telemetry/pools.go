@@ -216,3 +216,66 @@ func (s *Store) Loads(host string, since time.Time) (map[string]int, error) {
 	}
 	return out, nil
 }
+
+// StepUse is what a Pool's step Strategy did to the requests of one class over a window: how many it saw, how many it
+// dropped a member from (or, in shadow, would have), and how those and the others ended.
+type StepUse struct {
+	Class     string `json:"class"`
+	Requests  int    `json:"requests"`
+	Rerouted  int    `json:"rerouted"`           // requests it dropped a member from, or would have
+	OK        int    `json:"ok"`                 // of all requests
+	Errors    int    `json:"errors"`             //
+	Cancelled int    `json:"cancelled"`          //
+	ReOK      int    `json:"rerouted_ok"`        // of the rerouted ones
+	ReErrors  int    `json:"rerouted_errors"`    //
+	ReCancels int    `json:"rerouted_cancelled"` //
+}
+
+// PoolStepUse reads StepUse per class for the Pool on host since the time given: requests that carry a class.
+// "none-fit" is no reroute: the Strategy kept every member.
+func (s *Store) PoolStepUse(host, pool string, since time.Time) ([]StepUse, error) {
+	rows, err := s.read.Query(`SELECT pool_class, pool_dropped NOT IN ('', 'none-fit'), outcome, count(*) FROM requests
+		WHERE pool = ? AND host = ? AND at >= ? AND pool_class != '' GROUP BY 1, 2, 3 ORDER BY 1`, pool, host, since.UnixMilli())
+	if err != nil {
+		return nil, fmt.Errorf("telemetry: pool step use: %w", err)
+	}
+	defer rows.Close()
+	out := []StepUse{}
+	for rows.Next() {
+		var class, outcome string
+		var re bool
+		var n int
+		if err := rows.Scan(&class, &re, &outcome, &n); err != nil {
+			return nil, fmt.Errorf("telemetry: pool step use: %w", err)
+		}
+		if len(out) == 0 || out[len(out)-1].Class != class {
+			out = append(out, StepUse{Class: class})
+		}
+		u := &out[len(out)-1]
+		u.Requests += n
+		if re {
+			u.Rerouted += n
+		}
+		switch {
+		case outcome == "ok":
+			u.OK += n
+			if re {
+				u.ReOK += n
+			}
+		case outcome == "cancelled":
+			u.Cancelled += n
+			if re {
+				u.ReCancels += n
+			}
+		default:
+			u.Errors += n
+			if re {
+				u.ReErrors += n
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("telemetry: pool step use: %w", err)
+	}
+	return out, nil
+}
