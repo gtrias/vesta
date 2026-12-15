@@ -309,6 +309,37 @@ Keeps the Cookbook's `vesta/aliases.json`. It runs without the daemon.
 
 A launch with no entry in `dialects.json` runs: see [Cookbook files](/docs/reference/cookbook-files/).
 
+### `vesta suggest`
+
+```
+vesta suggest [--n N] [--max-download SIZE] [--all]
+```
+
+Lists the recipes to try first on this Host. It reads host.json, the Cookbook and the Registry and runs without the daemon.
+A recipe qualifies when this Host can install it (a container image with Docker, an archive, a Nix package with Nix; a
+pip or shell install is not), it fits its card with 15 % of the memory kept free and 5 GiB of disk beyond the download,
+a proof for this card passed the `chat` and `tools` gates at 20 tok/s or more, and it downloads at most `--max-download`.
+They are ordered by Artificial Analysis index, then size, one recipe per model. The Cookbook's `vesta/starter.json`, a
+list of model names, puts those models first.
+
+| Flag | Meaning |
+| --- | --- |
+| `--n N` | list at most N recipes (default 3) |
+| `--max-download SIZE` | skip recipes that download more than SIZE (default `8GiB`) |
+| `--all` | also list the recipes that did not qualify, with the reason |
+
+With no candidate it says why and names the closest recipe. `--json` prints `{card, picks, rejected, why, closest}`.
+
+### `vesta try`
+
+```
+vesta try [RECIPE]
+```
+
+Installs RECIPE (default: the first `vesta suggest` gives), makes an alias for it, starts it, sends one request through
+the endpoint as the Client `try` and prints the answer and its speed. It needs the daemon. `--json` prints
+`{recipe, alias, answer, tokens, seconds, tps}`.
+
 ### `vesta ui pair`
 
 ```
