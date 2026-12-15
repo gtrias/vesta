@@ -19,7 +19,7 @@ func init() {
 		fs := newFlagSet("install")
 		fs.Bool("force", false, "install again what is installed")
 		fs.Bool("cancel", false, "stop the install that is running (not with --force)")
-		fs.String("source", "", "fetch the weights from this source alone: hf, http, peers or torrent (default: host.json's sources)")
+		fs.String("source", "", "fetch the weights from this `SOURCE` alone: hf, http, peers or torrent (default: host.json's sources)")
 		return fs
 	}}
 }

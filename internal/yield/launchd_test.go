@@ -10,7 +10,7 @@ import (
 )
 
 // The testdata/print-*.txt files are launchctl print as macOS 15 writes it, set down by hand from its documented shape
-// until the first run on a Mac replaces them (kata tpp4, the borrowed-MacBook protocol).
+// until the first run on a Mac replaces them.
 
 // fakeLaunchctl puts a launchctl on PATH that serves the print text in dir/LABEL, answers 113 for a label without one,
 // logs its arguments, and on stop either fails or marks the label stopped: its second print after that serves

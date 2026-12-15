@@ -1,5 +1,7 @@
 # Pools choose subscription models too, but only the Harness that holds the Plan calls them
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 A Pool's members may now be a Provider's model through one Plan, next to Aliases, so one rule chooses every model a
 Role gets: local, pay-per-token and subscription alike. llamOS never calls a subscription member and never holds its
 OAuth token: the endpoint serves Local members and those whose Plan has a key (pay-per-token, Coding Plan), and for a

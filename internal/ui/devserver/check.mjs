@@ -44,6 +44,11 @@ function check(ok, what) {
 const card = (page, alias) => page.locator(`article.model[data-alias="${alias}"]`);
 
 // pickHost picks a Host in the switcher. With four Hosts it is one button that opens a list.
+// openPairwise opens the Roles view's collapsed Audition section, where the Judge buttons are.
+async function openPairwise(page) {
+  if ((await page.locator("details.pairwise[open]").count()) === 0) await page.click("details.pairwise > summary");
+}
+
 async function pickHost(page, name) {
   if (await page.locator("#hostbtn").isVisible()) await page.click("#hostbtn");
   await page.click(`.hopt[data-host="${name}"]`);
@@ -971,6 +976,7 @@ try {
       `the Plans card lists each Plan and what Pace does to it (${plans} rows)`);
     check((await p.locator(".plans-table tr.stale").count()) === 1, "a Plan whose reading is stale is marked");
     // The judge's keys act inside the judge only: a stray 1, 2, 3 or u elsewhere on the page changes no verdict.
+    await openPairwise(p);
     await p.locator("button[data-judge]:not([disabled])").first().click();
     await p.locator("#judge .verdict").first().waitFor({ timeout: 15000 });
     const judged = () => p.textContent("#judge .panel-head .num");
@@ -1079,6 +1085,7 @@ try {
       const sent = posts(p);
       await slow(p, /\/ui\/api\/hosts\/dev-peer\/(roles|plans|auditions)/, 3000);
       await p.goto(`${base}#view=roles`);
+      await openPairwise(p);
       await p.locator("#roles-summary button[data-save]").first().waitFor({ timeout: 15000 });
       await pickHost(p, "dev-peer");
       check((await p.locator("#roles-summary button[data-save]").count()) === 0 && ((await p.textContent("#roles-summary")) ?? "").includes("Loading"),
@@ -1165,6 +1172,8 @@ try {
       const p = await newPage();
       const toasts = [];
       await p.goto(`${base}#view=roles`);
+      await p.locator("#evidence").waitFor({ timeout: 15000 });
+      await openPairwise(p);
       await p.locator("button[data-judge-all]").waitFor({ timeout: 15000 });
       await p.click("button[data-judge-all]");
       await p.locator('#judge button[data-pick="A"]').waitFor({ timeout: 15000 });
@@ -1181,6 +1190,85 @@ try {
       check(!toasts.some((t) => t.includes("Cannot set properties") || t.includes("next pair")), "a failed next pair after a Host switch raises no error");
       await p.close();
     }
+    await ctx.close();
+  }
+
+  // Evidence: the Role's Exam results come first with the Audition collapsed under them. A run shows its progress and
+  // can be cancelled; one that spends a Plan's quota needs the box ticked; a finished run is saved from the card, and its
+  // human-check list is a page of its own.
+  {
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => pageErrors.push(String(e)));
+    await p.goto(`${base}#view=roles`);
+    await p.locator("#evidence .ev-table").first().waitFor({ timeout: 15000 });
+    const rows = await p.locator('.ev-role[aria-label="review Exam results"] .ev-table tbody tr').allTextContents();
+    check(rows.length === 3 && rows.some((r) => r.includes("qwen4") && r.includes("fresh") && r.includes("GPU-s")) &&
+      rows.some((r) => r.includes("gemma2") && r.includes("stale")) && rows.some((r) => r.includes("broken-template") && r.includes("probe failed")),
+      `the evidence card has a row per candidate with its status (got ${JSON.stringify(rows.map((r) => r.slice(0, 40)))})`);
+    check(await p.evaluate(() => {
+      const t = document.querySelector("#evidence .ev-table");
+      const d = document.querySelector("#evidence details.pairwise");
+      return Boolean(t && d && !d.open && t.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), "the Exam results come first and the pairwise section is collapsed under them");
+    await p.screenshot({ path: path.join(outDir, "evidence-deck-dark.png"), fullPage: true });
+
+    await p.click("#evidence .ev-form > summary");
+    await p.selectOption("#ev-role", "task");
+    await p.fill("#ev-candidate", "newbie");
+    await p.fill("#ev-judge", "anthropic/claude-sonnet-5-5");
+    await p.fill("#ev-attempts", "2");
+    await p.click("#ev-go");
+    await p.locator("#ev-err:not([hidden])").waitFor({ timeout: 10000 });
+    check((await p.textContent("#ev-err")).includes("confirmation") && (await p.locator(".ev-run").count()) === 0,
+      "a judge that spends a Plan's quota is refused until the box is ticked");
+    check(await p.inputValue("#ev-candidate") === "newbie", "the form keeps what was typed");
+
+    // Cancel a run in its Probe.
+    await p.check("#ev-confirm");
+    await p.click("#ev-go");
+    await p.locator('.ev-run [role="progressbar"]').waitFor({ timeout: 10000 });
+    check((await p.textContent(".ev-progress")).startsWith("Probe"), "a running Exam shows its progress");
+    await p.click("button[data-ev-cancel]");
+    await p.locator(".ev-run .tag", { hasText: "cancelled" }).waitFor({ timeout: 10000 });
+    check((await p.locator("button[data-ev-save]").count()) === 0, "a cancelled run offers no Save");
+    await p.click("button[data-ev-dismiss]");
+
+    // A candidate that fails the Probe ends there.
+    await p.click("#evidence .ev-form > summary");
+    await p.fill("#ev-candidate", "broken-x");
+    await p.click("#ev-go");
+    await p.locator(".ev-run .tag", { hasText: "probe failed" }).waitFor({ timeout: 20000 });
+    check((await p.textContent(".ev-run")).includes("No Exercise ran") && (await p.locator(".ev-step").count()) === 0,
+      "a candidate that fails the Probe ends the Exam with no Exercise run");
+    await p.click("button[data-ev-dismiss]");
+
+    // A whole run: progress by Attempt, then Save and the human check.
+    await p.click("#evidence .ev-form > summary");
+    await p.fill("#ev-candidate", "newbie");
+    await p.click("#ev-go");
+    await p.locator(".ev-step").first().waitFor({ timeout: 30000 });
+    check((await p.textContent(".ev-progress")).includes("Exercise"), "once the Probe passed the progress names the Exercise and Attempt");
+    await p.locator(".ev-run .tag", { hasText: "done" }).waitFor({ timeout: 60000 });
+    const sum = (await p.textContent(".ev-sum")) ?? "";
+    check(sum.includes("strict") && sum.includes("forgiving") && (await p.locator(".ev-step").count()) === 8, `both Harness modes are reported over 8 Attempts (${sum})`);
+    await p.screenshot({ path: path.join(outDir, "evidence-run-dark.png"), fullPage: true });
+    await p.click("button[data-ev-save]");
+    await p.locator("button[data-ev-save][disabled]").waitFor({ timeout: 15000 });
+    await p.locator('.ev-table tbody tr[data-candidate="newbie"]').waitFor({ timeout: 15000 });
+    check((await p.locator('.ev-table tbody tr[data-candidate="newbie"]').textContent()).includes("fresh"), "a saved run's report joins the Role's table as fresh");
+    await p.click("button[data-ev-review]");
+    await p.locator("#exam-review pre").first().waitFor({ timeout: 15000 });
+    check(await p.locator("#roles-summary").isHidden() && (await p.textContent("#exam-review")).includes("Candidate's change") &&
+      (await p.textContent("#exam-review")).includes("Reference") && (await p.textContent("#exam-review")).includes("1 of 3"),
+      "the human-check page shows the task, the candidate's change and the reference");
+    check(await p.evaluate(() => document.activeElement?.id === "rv-h"), "and puts the focus on its heading");
+    await p.screenshot({ path: path.join(outDir, "evidence-review-dark.png"), fullPage: true });
+    await p.click("button[data-rv-next]");
+    await p.locator("#exam-review .num", { hasText: "2 of 3" }).waitFor({ timeout: 15000 });
+    await p.click("button[data-rv-back]");
+    await p.locator("#evidence").waitFor({ state: "visible", timeout: 10000 });
+    check(await p.locator("#exam-review").isHidden(), "Back to the summary closes the human-check page");
     await ctx.close();
   }
 

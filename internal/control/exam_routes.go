@@ -99,28 +99,34 @@ func examRoutes(mux *http.ServeMux, d Deps) {
 		if !decode(w, r, &rep) {
 			return
 		}
-		file, err := rep.File()
+		reply, status, err := saveReport(r.Context(), d, rep)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, status, err)
 			return
 		}
-		e, err := exam.Load(exam.Path(d.Drafts.Dir, rep.Exam))
-		if err != nil {
-			writeError(w, http.StatusNotFound, fmt.Errorf("no readable Exam %q in the Cookbook: %w", rep.Exam, err))
-			return
-		}
-		if e.Hash != rep.Hash {
-			writeError(w, http.StatusConflict, fmt.Errorf("the report is of Exam %s at %.12s, the Cookbook's is %.12s: it would be stale", rep.Exam, rep.Hash, e.Hash))
-			return
-		}
-		msg := fmt.Sprintf("Exam report %s %s %s: %s", rep.Exam, rep.Role, rep.Candidate, reportSummary(rep))
-		commit, pushErr, err := d.Drafts.Commit(r.Context(), rep.Path(), file, msg)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-		httpjson.Write(w, http.StatusOK, saveReportReply{Commit: commit, PushError: errText(pushErr)})
+		httpjson.Write(w, http.StatusOK, reply)
 	})
+}
+
+// saveReport commits rep to the Cookbook. The status is the HTTP status of its error.
+func saveReport(ctx context.Context, d Deps, rep exam.Report) (saveReportReply, int, error) {
+	file, err := rep.File()
+	if err != nil {
+		return saveReportReply{}, http.StatusBadRequest, err
+	}
+	e, err := exam.Load(exam.Path(d.Drafts.Dir, rep.Exam))
+	if err != nil {
+		return saveReportReply{}, http.StatusNotFound, fmt.Errorf("no readable Exam %q in the Cookbook: %w", rep.Exam, err)
+	}
+	if e.Hash != rep.Hash {
+		return saveReportReply{}, http.StatusConflict, fmt.Errorf("the report is of Exam %s at %.12s, the Cookbook's is %.12s: it would be stale", rep.Exam, rep.Hash, e.Hash)
+	}
+	msg := fmt.Sprintf("Exam report %s %s %s: %s", rep.Exam, rep.Role, rep.Candidate, reportSummary(rep))
+	commit, pushErr, err := d.Drafts.Commit(ctx, rep.Path(), file, msg)
+	if err != nil {
+		return saveReportReply{}, http.StatusInternalServerError, err
+	}
+	return saveReportReply{Commit: commit, PushError: errText(pushErr)}, http.StatusOK, nil
 }
 
 // reportSummary is the completion rate of each mode of rep, for a commit message.
@@ -128,6 +134,9 @@ func reportSummary(rep exam.Report) string {
 	var parts []string
 	for _, m := range rep.Modes {
 		parts = append(parts, fmt.Sprintf("%s %.0f %%", m.Mode, m.CompletionRate*100))
+	}
+	if len(parts) == 0 {
+		return "the Probe failed, no Exercise ran"
 	}
 	return "completion " + strings.Join(parts, ", ")
 }

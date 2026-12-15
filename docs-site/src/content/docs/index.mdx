@@ -1,10 +1,10 @@
 ---
 title: "Vesta documentation"
-description: "Vesta is a personal control plane for local AI models on your own Hosts: one binary, a CLI, a server per Host, an OpenAI-compatible endpoint for the whole Fleet, and a web UI."
+description: "Vesta is a personal control plane for local AI models on your own Hosts: one binary, a CLI, a server per Host, an OpenAI- and Anthropic-compatible endpoint for the whole Fleet, and a web UI."
 template: splash
 hero:
   title: "Vesta <em>documentation.</em>"
-  tagline: Set up a Host, connect your coding tools, run models across your Fleet. Every command, setting and route, written engineer to engineer.
+  tagline: Set up a Host, connect your coding tools, run models across your Fleet. Guides for each step, and a reference for every command, setting and route.
   image:
     file: ../../../../site/assets/personal-lab-optimized.webp
     alt: "Illustration of a personal GPU tower, small computer, laptop and handheld on a shared plinth."
@@ -23,9 +23,9 @@ hero:
       variant: minimal
 ---
 
-Vesta is one Go binary, `vesta`. On each Host `vesta serve` starts and stops inference engines through Berth, serves
-an OpenAI- and Anthropic-compatible endpoint on port 7700, and keeps the record of what ran and how fast. Hosts that
-register with each other form a Fleet: any Host's endpoint serves every Host's models.
+Vesta runs local models on your own GPUs. It is one Go binary, `vesta`. On each machine, a Host, `vesta serve` starts and
+stops inference engines, serves an OpenAI- and Anthropic-compatible endpoint on port 7700, and keeps the record of what
+ran and how fast. Hosts that register with each other form a Fleet: any Host's endpoint serves every Host's models.
 
 Install a release with `curl -fsSL https://getvesta.app/install.sh | sh` (it checks the download and never uses
 `sudo`), or build it with `go install github.com/vestahq/vesta/cmd/vesta@latest` (needs Go 1.27 or later; the source is
@@ -38,14 +38,14 @@ at [github.com/vestahq/vesta](https://github.com/vestahq/vesta)), then the [Quic
     <span class="num" aria-hidden="true">01</span>
     <div>
       <h2>Start</h2>
-      <p><a href="/docs/start/overview/">How it fits together</a>, then <a href="/docs/start/quick-start/">Quick start</a> and <a href="/docs/start/connect-a-harness/">connect a Harness</a>.</p>
+      <p>The <a href="/docs/start/overview/">overview</a>, the <a href="/docs/start/quick-start/">Quick start</a>, <a href="/docs/start/what-is-a-recipe/">what a Recipe is</a>, <a href="/docs/start/connect-a-harness/">connecting a Harness</a> and the <a href="/docs/start/faq/">FAQ</a>.</p>
     </div>
   </li>
   <li>
     <span class="num" aria-hidden="true">02</span>
     <div>
       <h2>Guides</h2>
-      <p>The <a href="/docs/guides/web-ui/">web UI</a>, <a href="/docs/guides/run-models/">run models</a>, <a href="/docs/guides/join-a-fleet/">join a Fleet</a>, <a href="/docs/guides/pools/">Pools</a>, <a href="/docs/guides/plans-roles-auditions/">Plans, Roles and Auditions</a>, <a href="/docs/guides/operate/">operate a Host</a>.</p>
+      <p><a href="/docs/guides/run-models/">Run models</a>, the <a href="/docs/guides/web-ui/">web UI</a>, <a href="/docs/guides/join-a-fleet/">join a Fleet</a>, <a href="/docs/guides/pools/">Pools</a>, <a href="/docs/guides/plans-and-roles/">Plans and Roles</a>, <a href="/docs/guides/auditions/">Auditions</a>, <a href="/docs/guides/exams/">Exams</a>, <a href="/docs/guides/operate/">operate</a> and <a href="/docs/guides/uninstall/">uninstall</a> a Host.</p>
     </div>
   </li>
   <li>
@@ -79,5 +79,5 @@ at [github.com/vestahq/vesta](https://github.com/vestahq/vesta)), then the [Quic
 </ol>
 
 <figure class="vesta-shot">
-  <a href="/docs/shots/models.png"><img class="shot" src="/docs/shots/models.png" width="1440" height="900" decoding="async" alt="The Vesta web UI's Models view: the rail with the VRAM meter and Start buttons, the list of models ranked Smartest, and one model's recipes on every Host with their measured and lab speeds, in demo data." /></a>
+  <a href="/docs/shots/models.png"><img class="shot" src="/docs/shots/models.png" width="1440" height="900" decoding="async" alt="The Vesta web UI's Models view: the rail with the VRAM meter and Start buttons, the list of models ranked Smartest, and one model's recipes on every Host with their measured and lab speeds." /></a>
 </figure>

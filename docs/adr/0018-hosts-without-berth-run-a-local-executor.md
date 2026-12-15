@@ -11,7 +11,8 @@ leaves to a trial on real hardware, such as the GPU memory limit rule, is checke
   for a Host whose GPU needs no arbiter. It starts each engine behind a small guard process of the same binary that
   watches its parent with kqueue and stops the engine's process group when Vesta dies, which is what `Pdeathsig` and
   Berth's wrapper do on Linux. `host.json` `executor` chooses; unset means Berth on Linux and `local` on macOS. Containers
-  are not run there: Docker has no Metal.
+  are not run there: Docker has no Metal. (On Linux they are, since [0019](0019-a-cpu-only-linux-host-is-an-evaluation-host.md):
+  a CPU evaluation Host.)
 - **Unified memory is a property of the Host, not a size of the card.** A Mac's "card memory" is the part of RAM the GPU
   may wire (about two thirds up to 32 GB, three quarters above, or what `iogpu.wired_limit_mb` says), shared with the
   system and with every other process. Fit adds GPU and RAM needs into one budget on such a Host and keeps a reserve for
@@ -51,4 +52,4 @@ exists, which the interface already says and the Mac makes testable: `executorte
 non-NVIDIA Cards enter the Cookbook (`vendor: apple`, `backend: metal`, `unifiedMemory`) and have no Registry recipes, so
 every Mac recipe is the Cookbook's and is proven on a Mac. Mac support is experimental and has no permanent Host: it is
 built and unit-tested in CI on every change, with fakes for what a virtual runner cannot expose, and run on real hardware
-by hand before a release that touches it. The README says so.
+by hand before a release that touches it. The documentation says so (Set up a Host by hand).

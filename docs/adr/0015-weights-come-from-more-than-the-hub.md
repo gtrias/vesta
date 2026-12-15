@@ -1,5 +1,7 @@
 # Weights come from more than the hub, checked against a lock in the Cookbook
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 `vesta install` fetches a recipe's weights from the sources `host.json` orders (`hf`, `http`, `peers`, `torrent`; the
 hub alone when unset), each file from the first that sends bytes with the listed hash. A source other than the hub is
 only used for a revision in the Cookbook's weights lock, `vesta/weights.lock.json`: every file of the pinned revision

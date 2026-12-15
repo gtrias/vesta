@@ -20,6 +20,7 @@ type Profile struct {
 	Kind       string            `json:"kind"`   // "host" or "" (container)
 	Engine     string            `json:"engine"` // "vllm", "basalt", ...
 	Backend    string            `json:"backend"`
+	Capability string            `json:"capability"` // Vesta's own, see Launch.Capability
 	About      string            `json:"about"`
 	Image      string            `json:"image"` // container
 	Entrypoint OneOrMany         `json:"entrypoint"`
@@ -96,7 +97,7 @@ func (p Profile) Render(r Recipe, card Card) (Launch, error) {
 	if err := p.APIKey.Check(p.Kind); err != nil {
 		return fail(err)
 	}
-	l := Launch{ID: p.ID, Kind: p.Kind, Engine: p.Engine, Backend: p.Backend, Port: p.Port, Vision: truthy(s["vision"]),
+	l := Launch{ID: p.ID, Kind: p.Kind, Engine: p.Engine, Backend: p.Backend, Capability: p.Capability, Port: p.Port, Vision: truthy(s["vision"]),
 		APIKey: p.APIKey}
 	if l.Ctx, err = settingInt(s["ctx"]); err != nil {
 		return fail(fmt.Errorf("setting ctx: %w", err))

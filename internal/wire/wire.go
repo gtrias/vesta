@@ -17,6 +17,7 @@ import (
 	"github.com/vestahq/vesta/internal/cookbook/draft"
 	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/endpoint"
+	"github.com/vestahq/vesta/internal/exam"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/install"
@@ -57,6 +58,7 @@ type Adapters struct {
 	Warnings  func(ctx context.Context, cat *cookbook.Catalog, current map[string]map[string]string) []string
 	Auditions *audition.Store // the Auditions routes; nil answers 503
 	Prover    *prove.Prover   // POST /prove; nil answers 503
+	ExamRuns  *exam.Runner    // the Exam run routes; nil answers 503
 }
 
 // Handlers is what Build assembles: the control socket's Deps (control.Serve opens it with them), the public mux, and
@@ -113,6 +115,7 @@ func Build(a Adapters) (Handlers, error) {
 		Warnings:     a.Warnings,
 		Auditions:    a.Auditions,
 		Prover:       a.Prover,
+		ExamRuns:     a.ExamRuns,
 	}
 	ctl := control.Handler(cdeps)
 	mux := http.NewServeMux()
@@ -126,15 +129,16 @@ func Build(a Adapters) (Handlers, error) {
 		Version:  a.Version,
 	}))
 	mux.Handle("/", endpoint.New(endpoint.Deps{
-		Host:    a.Host,
-		Catalog: a.Catalog,
-		Manager: a.Manager,
-		Keys:    a.Keys,
-		Store:   a.Store,
-		Fleet:   a.Fleet,
-		Peers:   peers,
-		Speeds:  a.Store,
-		Room:    room,
+		Host:        a.Host,
+		Catalog:     a.Catalog,
+		CookbookDir: a.Host.Cookbook,
+		Manager:     a.Manager,
+		Keys:        a.Keys,
+		Store:       a.Store,
+		Fleet:       a.Fleet,
+		Peers:       peers,
+		Speeds:      a.Store,
+		Room:        room,
 		// localFits reports whether a recipe on this Host's card can start now: Fit's card check, so a Pool never
 		// loads a recipe whose card is contested. Fit errors (not installed, no launch) leave the member in — the
 		// start path refuses with its own named cause.

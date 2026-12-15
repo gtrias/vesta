@@ -1,5 +1,7 @@
 # Per-Host GPU arbitration is delegated to an Executor, Berth first
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 llamOS does not start engines or arbitrate cards itself. Each Host runs an Executor that does: starting and stopping
 Deployments, handing a card from one to another, parking weights in RAM, and giving the cards up when a game starts.
 llamOS owns the recipes, proofs, multi-Host view, telemetry store and UI, and talks to the Executor only through its own

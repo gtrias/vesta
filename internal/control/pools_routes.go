@@ -3,10 +3,14 @@ package control
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +24,7 @@ import (
 	"github.com/vestahq/vesta/internal/peerapi"
 	"github.com/vestahq/vesta/internal/quota"
 	"github.com/vestahq/vesta/internal/roles"
+	"github.com/vestahq/vesta/internal/strictjson"
 	"github.com/vestahq/vesta/internal/telemetry"
 )
 
@@ -57,10 +62,25 @@ type PoolReport struct {
 	// Kept is, for each of those Roles, the share of its Steps over the last 7 days (not the window) that Vesta chose and
 	// the owner kept, in the same order.
 	Kept []RoleShare `json:"kept"`
+	// Step is what the Pool's step Strategy did over the window; nil when the Pool has none.
+	Step *StepReport `json:"step,omitempty"`
+	// Proposal is the order the saved Auditions and Exams favour for the members, when it differs from the Pool's; the
+	// UI's "Apply order" and POST /pools/order write it. Empty otherwise.
+	Proposal []string `json:"proposal,omitempty"`
 	// Clients are who asked this Pool over the window, the most active first.
 	Clients []telemetry.PoolClient `json:"clients"`
 	// Recent are its newest requests over the window, newest first, from every Host the report reached.
 	Recent []PoolRecent `json:"recent"`
+}
+
+// StepReport is the step Strategy of one Pool: how it is set and, per class, what it did over the window.
+type StepReport struct {
+	Mode        string              `json:"mode"` // "on" or "shadow"
+	MinVerdicts int                 `json:"min_verdicts"`
+	Unknown     string              `json:"unknown"` // "keep" or "drop"
+	Classes     []telemetry.StepUse `json:"classes"` // by class, the classes that saw a request
+	// Evidence is, per member and class, what the Cookbook's evidence says: "fit", "unfit" or "unknown".
+	Evidence map[string]map[string]string `json:"evidence"`
 }
 
 // keptWindow is how far back the share of Steps Vesta chose and the owner kept looks, whatever the report's window.
@@ -104,7 +124,7 @@ type PoolMember struct {
 	Requests    map[string]int `json:"requests"`   // the Pool's requests it answered, per reason
 	Loads       int            `json:"loads"`      // times it became Ready on Host, whoever asked for it
 	// Signals are what the Steps Harnesses made on it over the window say of the choice: overrides, cancels, retries
-	// and errors (ADR 0018).
+	// and errors (ADR 0020).
 	Signals    telemetry.Signals `json:"signals"`
 	Calls      int               `json:"calls"`       // a Provider member's calls
 	Tokens     int               `json:"tokens"`      // their prompt and output tokens
@@ -135,6 +155,7 @@ type MemberExam struct {
 // (ParseWindow); it is passed on to the peers.
 func poolsRoutes(mux *http.ServeMux, d Deps) {
 	mux.HandleFunc("GET /pools", poolsRoute(d))
+	mux.HandleFunc("POST /pools/order", poolsOrderRoute(d))
 }
 
 func poolsRoute(d Deps) http.HandlerFunc {
@@ -313,6 +334,15 @@ func mergePools(hosts [][]PoolReport) []PoolReport {
 			rep.Kept[j] = roleShare(k.Harness, k.Role, k.Steps, k.Kept)
 		}
 		rep.Advice = rep.advice()
+		rep.Proposal = own.Proposal
+		if own.Proposal != nil {
+			rep.Advice = append(rep.Advice, own.Advice[len(own.Advice)-1])
+		}
+		if own.Step != nil {
+			st := *own.Step
+			st.Classes = mergeStepUse(hosts, own.Name)
+			rep.Step = &st
+		}
 		rep.Clients = slices.SortedFunc(maps.Values(clients), func(a, b telemetry.PoolClient) int {
 			return cmp.Or(cmp.Compare(b.Requests, a.Requests), cmp.Compare(a.Client, b.Client))
 		})
@@ -380,6 +410,29 @@ func poolReport(d Deps, cat *cookbook.Catalog, name string, speeds map[string]te
 	rep.Avoidable = avoidable(rep.Members, switches)
 	rep.fillExams()
 	rep.Advice = rep.advice()
+	if on, shadow := pool.Step(); on {
+		sr := &StepReport{Mode: "on", MinVerdicts: pool.MinVerdictsOrDefault(), Unknown: cmp.Or(pool.Unknown, cookbook.UnknownKeep),
+			Evidence: map[string]map[string]string{}}
+		if shadow {
+			sr.Mode = "shadow"
+		}
+		if sr.Classes, err = d.Store.PoolStepUse(d.Host.Name, name, since); err != nil {
+			return PoolReport{}, err
+		}
+		ev := roles.StepEvidence(cat, d.Host.Cookbook, name)
+		for _, m := range pool.Members {
+			sr.Evidence[m.String()] = map[string]string{}
+			for _, c := range roles.Classes {
+				f, _ := ev[m.String()].Of(c, pool.MinVerdictsOrDefault())
+				sr.Evidence[m.String()][string(c)] = [...]string{"unknown", "fit", "unfit"}[f]
+			}
+		}
+		rep.Step = sr
+	}
+	if order, line := roles.StepOrder(pool, name, roles.StepEvidence(cat, d.Host.Cookbook, name)); line != "" {
+		rep.Proposal = order
+		rep.Advice = append(rep.Advice, line)
+	}
 	if rep.Clients, err = d.Store.PoolClients(d.Host.Name, name, since); err != nil {
 		return PoolReport{}, err
 	}
@@ -508,4 +561,99 @@ func poolAdvice(members []PoolMember) []string {
 		advice = append(advice, "no member runs on a Host this report reached")
 	}
 	return advice
+}
+
+// mergeStepUse sums the step Strategy's use of the Pool called name over the Hosts' reports, by class.
+func mergeStepUse(hosts [][]PoolReport, name string) []telemetry.StepUse {
+	by := map[string]telemetry.StepUse{}
+	for _, reports := range hosts {
+		i := slices.IndexFunc(reports, func(r PoolReport) bool { return r.Name == name })
+		if i < 0 || reports[i].Step == nil {
+			continue
+		}
+		for _, u := range reports[i].Step.Classes {
+			t := by[u.Class]
+			t.Class = u.Class
+			t.Requests += u.Requests
+			t.Rerouted += u.Rerouted
+			t.OK += u.OK
+			t.Errors += u.Errors
+			t.Cancelled += u.Cancelled
+			t.ReOK += u.ReOK
+			t.ReErrors += u.ReErrors
+			t.ReCancels += u.ReCancels
+			by[u.Class] = t
+		}
+	}
+	return slices.SortedFunc(maps.Values(by), func(a, b telemetry.StepUse) int { return strings.Compare(a.Class, b.Class) })
+}
+
+// orderRequest is the POST /pools/order body: a Pool and its members in the order to write.
+type orderRequest struct {
+	Pool    string   `json:"pool"`
+	Members []string `json:"members"`
+}
+
+// poolsOrderRoute is POST /pools/order: it rewrites the member order of a Pool in this Host's Cookbook's
+// vesta/pools.json and commits it, the owner's act on a proposal. The members must be the Pool's own, once each; a
+// Pool the Cookbook's pools.json does not hold (a Registry's) is a 404.
+func poolsOrderRoute(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if d.Drafts == nil {
+			writeError(w, http.StatusServiceUnavailable, errors.New("this Host does not write its Cookbook"))
+			return
+		}
+		var req orderRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		path := filepath.Join(d.Host.Cookbook, "vesta", "pools.json")
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			writeError(w, http.StatusNotFound, fmt.Errorf("this Host's Cookbook has no vesta/pools.json: %w", err))
+			return
+		}
+		var pools map[string]cookbook.Pool
+		if err := strictjson.Decode(raw, &pools); err != nil {
+			writeError(w, http.StatusInternalServerError, fmt.Errorf("vesta/pools.json: %w", err))
+			return
+		}
+		pool, ok := pools[req.Pool]
+		if !ok {
+			writeError(w, http.StatusNotFound, fmt.Errorf("this Host's Cookbook's pools.json has no Pool %q", req.Pool))
+			return
+		}
+		byName := map[string]cookbook.PoolMember{}
+		for _, m := range pool.Members {
+			byName[m.String()] = m
+		}
+		if len(req.Members) != len(pool.Members) {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("members must be the %d members of %s, once each", len(pool.Members), req.Pool))
+			return
+		}
+		ordered := make([]cookbook.PoolMember, 0, len(req.Members))
+		for _, n := range req.Members {
+			m, ok := byName[n]
+			if !ok {
+				writeError(w, http.StatusBadRequest, fmt.Errorf("%q is no member of %s, or is listed twice", n, req.Pool))
+				return
+			}
+			delete(byName, n)
+			ordered = append(ordered, m)
+		}
+		pool.Members = ordered
+		pools[req.Pool] = pool
+		out, err := json.MarshalIndent(pools, "", "  ")
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		commit, pushErr, err := d.Drafts.Commit(r.Context(), "vesta/pools.json", append(out, '\n'),
+			fmt.Sprintf("Pool %s: order %s", req.Pool, strings.Join(req.Members, ", ")))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		httpjson.Write(w, http.StatusOK, saveAuditionReply{Commit: commit, PushError: errText(pushErr)})
+	}
 }

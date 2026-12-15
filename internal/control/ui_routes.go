@@ -53,6 +53,8 @@ type StatusReply struct {
 	// it is part of), "none" (no GPU: no card, or only CPU cards) or "dedicated" (VRAM). Storage and wire names stay
 	// vram_*; this carries the word.
 	Memory gpumem.View `json:"memory"`
+	// Evaluation is true on a CPU evaluation Host: every card of host.json is the machine's CPU (`vesta init --cpu`).
+	Evaluation bool `json:"evaluation"`
 	// CatalogError is the Cookbook or Registry commit serve refused to load, and what it uses instead, until a good one
 	// is swapped in; null when the Catalog in use is the current one.
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
@@ -214,6 +216,7 @@ func Status(d Deps) (StatusReply, error) {
 		GPUUnusable: gpuUnusable(d),
 		Aliases:     slices.Sorted(maps.Keys(cat.Aliases)),
 		Memory:      memoryView(d),
+		Evaluation:  cookbook.Evaluation(d.Host.Cards, cat.Cards),
 
 		CatalogError: d.Catalog.Refusal(),
 	}

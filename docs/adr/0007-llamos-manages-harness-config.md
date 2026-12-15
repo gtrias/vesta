@@ -1,5 +1,7 @@
 # llamOS writes its own section of each Harness's config, and translates Dialects at the endpoint
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 Harness configs were written by hand per model, per engine and per Host (context window, max output, vision, how to turn
 reasoning on, which token field), drifted from what actually ran, and pointed at ports where nothing listened. llamOS is
 the only place that knows what runs, with which context and how it reasons, so `llos clients sync` writes and `llos

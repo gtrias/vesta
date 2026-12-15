@@ -23,6 +23,7 @@ import (
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/cookbook/draft"
 	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/exam"
 	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/executor/berth"
 	"github.com/vestahq/vesta/internal/executor/local"
@@ -409,6 +410,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 			return warns
 		},
 		Auditions: &audition.Store{Dir: filepath.Join(config.DataDir(), "auditions")},
+		ExamRuns:  exam.NewRunner(ctx, o.Host.Cookbook, newExamEnv(o.Host, o.Catalog)),
 		Prover: &prove.Prover{Host: o.Host, Catalog: o.Catalog.Current, Manager: mgr, Store: o.Store,
 			Lab:      prove.Registry{Dir: o.Host.LabDir(), Cookbook: o.Host.Cookbook},
 			Cookbook: drafts, Evidence: filepath.Join(config.DataDir(), "proofs"), Now: time.Now},

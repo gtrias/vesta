@@ -15,6 +15,15 @@ import (
 // chooseRequest is the POST /v1/vesta/choose body: the Role of the calling Client's Harness to choose a model for.
 type chooseRequest struct {
 	Role string `json:"role"`
+	// Shape is the shape of the step the Harness is about to take, so that a Pool's step Strategy classifies it; nil
+	// asks for the Role's Choice without it.
+	Shape *chooseShape `json:"shape,omitempty"`
+}
+
+// chooseShape is what a Harness knows of its next step: whether it offers tools, and its context in tokens.
+type chooseShape struct {
+	Tools  bool `json:"tools"`
+	Tokens int  `json:"tokens"`
 }
 
 // choose answers which model the calling Harness gives one of its Roles now (ADR 0013): the first member of the
@@ -29,7 +38,13 @@ func (s *Server) choose(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	harness := clientFrom(r.Context()).Harness
-	c, ok := roles.Decide(s.deps.Catalog.Current(), s.planStates(r), harness, req.Role)
+	cat := s.deps.Catalog.Current()
+	var st *roles.StepRequest
+	if req.Shape != nil {
+		st = &roles.StepRequest{Shape: roles.Shape{Tools: req.Shape.Tools, Tokens: req.Shape.Tokens},
+			Evidence: func(pool string) map[string]roles.MemberEvidence { return s.stepEvidence(cat, pool) }}
+	}
+	c, ok := roles.DecideStep(cat, s.planStates(r), harness, req.Role, st)
 	if !ok {
 		writeError(w, r, http.StatusNotFound, "the Cookbook claims no Role "+req.Role+" of "+harness)
 		return
@@ -58,6 +73,8 @@ type reportRequest struct {
 	TTFTMS       int64  `json:"ttft_ms"`
 	DurationMS   int64  `json:"duration_ms"`
 	Effort       string `json:"effort"`
+	Session      string `json:"session"` // the Harness session the call belonged to, when it says
+	Cwd          string `json:"cwd"`     // the directory the session ran in
 }
 
 // report records one call a Harness made, never its content: as a Step when it names its Role, and, for a Provider
@@ -73,11 +90,15 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "override must be \"picked\" or \"off\"")
 		return
 	}
+	if len(req.Session) > 200 || len(req.Cwd) > 4096 {
+		writeError(w, r, http.StatusBadRequest, "session is at most 200 bytes and cwd at most 4096")
+		return
+	}
 	now, client := time.Now(), clientFrom(r.Context())
 	if req.Role != "" {
 		x := telemetry.Step{At: now, Host: s.deps.Host.Name, Client: client.Name, Harness: client.Harness, Role: req.Role,
 			Pool: req.Pool, Member: req.Member, Model: req.Model, Override: req.Override, Outcome: req.Outcome,
-			DurationMS: req.DurationMS}
+			DurationMS: req.DurationMS, Session: req.Session, Cwd: req.Cwd}
 		if err := s.deps.Store.AddStep(x); err != nil {
 			writeError(w, r, http.StatusInternalServerError, err.Error())
 			return

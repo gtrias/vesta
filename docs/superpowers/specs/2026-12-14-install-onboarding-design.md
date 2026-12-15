@@ -79,7 +79,7 @@ next: vesta connect --all      the Web UI: vesta ui pair phone
 ## Design
 
 Nine pieces. 1 to 4 are the spine (install, doctor, recipes that just work, init); 5 and 6 make the first answer and
-connect the tools; 7 and 8 are the Web UI and the docs; 9 is hardware. The order in [Slices](#slices-kata-cards) follows
+connect the tools; 7 and 8 are the Web UI and the docs; 9 is hardware. The order in [Slices](#slices) follows
 the dependencies.
 
 ### 1. Releases and `install.sh`
@@ -350,28 +350,28 @@ Resolved 2026-12-14: Genar accepted the recommendation of each. The cards are `r
   docs site say the same thing about what is supported; `scripts/check.sh`, `scripts/docscheck.sh` and
   `scripts/uicheck.sh` are green.
 
-## Slices (kata cards)
+## Slices
 
 Cards are `needs-triage` until the decisions above are answered; the ones that need Genar's answer say `## Review:
 decision`.
 
 1. Releases and `install.sh`: the tag workflow, the three binaries, checksums, `vesta version`, `site/install.sh`.
-   (Decisions 1 and 2.) (kata t0vk)
+   (Decisions 1 and 2.)
 2. `vesta doctor`: the new checks, grouped output, `host check` alias, and the honest errors in `up`, `fit`, the local
-   executor, `berth install`, and `vesta` with no arguments. (kata kbjq)
+   executor, `berth install`, and `vesta` with no arguments.
 3. Registry recipes without Cookbook edits: dialect defaults, `vesta alias`, `clients sync` without an alias.
-   (Decision 4.) (kata nhxp)
+   (Decision 4.)
 4. `vesta init` and `vesta service install`: the embedded unit and plist, the Registry clone, the three questions.
-   Needs 2 and 3. (kata nqsr)
-5. `vesta suggest` and `vesta try`. Needs 3. (kata 2r7d)
-6. `vesta connect`. Needs 3. (kata kb72)
+   Needs 2 and 3.
+5. `vesta suggest` and `vesta try`. Needs 3.
+6. `vesta connect`. Needs 3.
 7. Web UI first run: the Get started card, Install button, no-GPU widgets, pairing text. Needs 5 for the suggested
-   recipe. (Decision 10.) (kata 532h)
+   recipe. (Decision 10.)
 8. Quick start and docs: README section, landing, requirements table, Set up a Host by hand, Troubleshooting, a stopgap
-   version in week one. (kata 8ehe)
+   version in week one.
 9. macOS first run: the Registry's Metal `install` form, "not installable" hints, the Apple Cookbook seeds in
-   `cookbook init`. (Decision 7; the macOS design's own trial protocol stays.) (kata 082v)
-10. CPU evaluation mode on Linux and `scripts/onboarding-smoke.sh` with its CI job. (Decision 5.) Needs 4 and 5. (kata czsn)
+   `cookbook init`. (Decision 7; the macOS design's own trial protocol stays.)
+10. CPU evaluation mode on Linux and `scripts/onboarding-smoke.sh` with its CI job. (Decision 5.) Needs 4 and 5.
 
 ## Not in scope
 

@@ -165,7 +165,7 @@ func (s *Server) peerRequest(r *http.Request, p fleet.Peer, client clients.Clien
 	up.Header.Set("Authorization", "Bearer "+token)
 	up.Header.Set(originHeader, client.Name)
 	setForwardedFor(up.Header, r, client)
-	up.Header.Set("Content-Type", "application/json")
+	setBodyType(up.Header, r.URL.Path)
 	setRequestID(up.Header, requestIDFrom(r.Context()))
 	for k, v := range set {
 		up.Header.Set(k, v)

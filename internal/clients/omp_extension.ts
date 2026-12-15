@@ -5,7 +5,7 @@
 // keeps being managed: Vesta records its choice in the session, and /new keeps the model Vesta left. `/vesta off`
 // stops all of it for the process (the model stays as it is), `/vesta on` resumes and applies the Choice at once, and
 // `/vesta` alone toggles. It reports every call omp makes, never its content: a call to a cloud Provider, and for each
-// call the Role it was made for and whether the user put another model in place of Vesta's Choice (`override`), so
+// call the Role it was made for, the session and directory it belongs to, and whether the user put another model in place of Vesta's Choice (`override`), so
 // Vesta can measure how often its choice was kept. When Vesta does not answer within 300 ms, omp keeps the model its config gives
 // the Role and Vesta is not asked again for 30 s. The model is set for the session only: omp's config is never
 // changed.
@@ -54,8 +54,10 @@ async function post(path: string, body: unknown, timeout: number, quiet: boolean
 
 // choose returns Vesta's Choice for role, undefined to keep what omp's config gives it: Vesta did not answer, the
 // answer was no JSON Choice, the Cookbook claims no such Role, or the Strategies dropped every member.
-async function choose(role: string): Promise<Choice | undefined> {
-	const res = await post("/vesta/choose", { role }, CHOOSE_MS, true);
+// tokens is the context the step starts with, which a Pool's step Strategy classifies with the step's tools (an omp
+// agent always has them); a step with no context yet counts as 0.
+async function choose(role: string, tokens = 0): Promise<Choice | undefined> {
+	const res = await post("/vesta/choose", { role, shape: { tools: true, tokens } }, CHOOSE_MS, true);
 	if (!res?.ok) return undefined;
 	try {
 		const c = (await res.json()) as Choice;
@@ -128,7 +130,7 @@ export default function vesta(pi: ExtensionAPI) {
 		const now = nameOf(ctx.models.current());
 		// The model is not the one Vesta left: the user switched it.
 		if (!force && held !== undefined && now !== held) return unpick();
-		const c = await choose("default");
+		const c = await choose("default", ctx.getContextUsage?.()?.tokens ?? 0);
 		const model = c && ctx.models.resolve(c.model);
 		if (!c || !model) return ctx.ui.setStatus("vesta", undefined);
 		// A new session on a model that is neither omp's config's nor Vesta's: `--model`, so it stays.
@@ -207,6 +209,8 @@ export default function vesta(pi: ExtensionAPI) {
 				ttft_ms: Math.round(m.ttft ?? 0),
 				duration_ms: Math.round(m.duration ?? 0),
 				effort: pi.getThinkingLevel() ?? "",
+				session: ctx.sessionManager.getSessionId(),
+				cwd: ctx.sessionManager.getCwd(),
 			},
 			REPORT_MS,
 			false,

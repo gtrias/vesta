@@ -5,18 +5,20 @@ Personal project of Genar. Read `README.md` and `CONTEXT.md` (vocabulary) first;
 ## Where things live
 
 `cmd/vesta` is the CLI: one file per command group, each registering its commands into the `commands` map of `main.go`
-from an `init`. `README.md`'s Commands section must list every command (`cmd/vesta/readme_test.go` checks it).
+from an `init`. `docs-site/src/content/docs/reference/cli.md` must cover every command and flag (`cmd/vesta/docs_test.go` checks it).
 In text output, `cmd/vesta/format.go` is where times, durations, shares and token counts are written and where a line
 longer than 119 columns is wrapped.
 
-`docs-site/` is the public documentation (Starlight, served at getvesta.app/docs; README "Documentation site"). Its
-pages come from README.md, CONTEXT.md, `docs/adr` and `skills/vesta/SKILL.md` by `docs-site/scripts/sync.mjs`, so edit
-those, not `docs-site/src/content/docs/{start,guides,concepts,adr}`. `reference/cli.md` and `reference/control-api.md` are
-written by hand: a command or flag added to `cmd/vesta` needs its place in `cli.md` (`cmd/vesta/docs_test.go` fails
-without it) and a changed route needs `control-api.md`. A README link to an anchor that no longer exists fails the docs
-build. `scripts/docscheck.sh` is its gate. The docs are public: no real Host names (the generator rewrites them with the
+`docs-site/` is the public documentation (Starlight, served at getvesta.app/docs; `docs/maintaining.md`). The
+pages of `start/`, `guides/` and `reference/` are written by hand in `docs-site/src/content/docs/`; the glossary, the
+decisions and the agent skill page are generated from CONTEXT.md, `docs/adr` and `skills/vesta/SKILL.md` by
+`docs-site/scripts/sync.mjs`, so edit those, not `concepts/`, `adr/` or `agents/skill.md`. A command or flag added to
+`cmd/vesta` needs its place in `reference/cli.md` (`cmd/vesta/docs_test.go` fails without it) and a changed route needs
+`control-api.md`. The README keeps the requirements table and the Quick start, which `readme_test.go` keeps equal to
+the docs'. A link to a page that does not exist fails the docs build, and so does a banned word (`docs-site/scripts/textlint.mjs`: the
+old name, "demo data", "fixture"). `scripts/docscheck.sh` is its gate. The docs are public: no real Host names (the generator rewrites them with the
 landing's aliases) and no links into this private repo. Their design is the landing's (`site/index.html`'s tokens, read
-at build time; style in `docs-site/src/styles/vesta.css`). The README's screenshots are `docs-site/public/shots/*.png`,
+at build time; style in `docs-site/src/styles/vesta.css`). The docs' screenshots are `docs-site/public/shots/*.png`,
 captured from the dev server by `docs-site/scripts/shots.mjs`: recapture the ones a UI change alters.
 
 The packages are under `internal/`; each has a package doc comment (`go doc ./internal/NAME`). Tests sit next to the
@@ -79,8 +81,7 @@ stops them; its header lists the environment it takes. To run one by hand:
 
 ## Live services: hands off
 
-`vesta serve` runs as `vesta.service` on alpaca and vicuna (`llos.service` on a Host not yet moved, see README
-"Move a Host from llamOS") and serves every Harness. Build and test only: never
+`vesta serve` runs as `vesta.service` on alpaca and vicuna (`llos.service` on a Host not yet moved, see `docs/migrating-from-llamos.md`) and serves every Harness. Build and test only: never
 restart, stop or reinstall it, never run `vesta up/down/free/berth install` or anything else that loads or unloads
 models on the cards, and never edit `~/.config` Harness files, unless the issue asks for exactly that. The landing page
 (`site/`) is published by Genar.
@@ -89,7 +90,7 @@ runs it against fakes (`scripts/testdata/mactrial`), which is safe and needs bas
 
 ## Deploying
 
-Only when Genar asks. `scripts/deploy.sh [--dry-run] [--rollback] [HOST...]` deploys (README, "Update a Host"); agents
+Only when Genar asks. `scripts/deploy.sh [--dry-run] [--rollback] [HOST...]` deploys (docs, "Operate": "Update a Host"); agents
 may run `--dry-run`, never the real thing. It refuses a dirty tree, except for `--rollback`.
 
 ## Issues

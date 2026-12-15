@@ -31,9 +31,13 @@ func (t tally) summary() string {
 }
 
 // failure is the error of a check command that found errors, or nil when it found none.
+// doctor and host check call an error a blocking finding, as their own summary does.
 func (t tally) failure(command string) error {
 	if t.errs == 0 {
 		return nil
+	}
+	if command == "doctor" || command == "host check" {
+		return fmt.Errorf("%s: %d blocking", command, t.errs)
 	}
 	return fmt.Errorf("%s: %s", command, plural(t.errs, "error"))
 }

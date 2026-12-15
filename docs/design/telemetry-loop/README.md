@@ -1,6 +1,6 @@
 # Fleet Telemetry loop and the Pools view
 
-Kata faas (Part 1, the Fleet Telemetry screen) and w3tx (Part 2, the Pools view). Genar's live screenshots of Fleet
+Part 1 (the Fleet Telemetry screen) and Part 2 (the Pools view). The maintainer's live screenshots of Fleet
 (this Host on a 5090, a peer on a 3090, a third Host not answering, 1H) showed a Telemetry screen that stopped
 being readable once Harnesses sent many Provider calls through Pools. The loop reproduced it in the dev server and
 changed one category per round, inside direction B (Basalt): no new palette, type or components; the same hairlines, mono
@@ -15,7 +15,7 @@ PAIR_URL OUT_DIR` writes `NAME-{desktop,phone}-{dark,light}.png` at 1440 and 390
 
 | Folder | State |
 |---|---|
-| `round-0/` | before: the UI as it was, on the busy fixture (reproduces every problem Genar listed) |
+| `round-0/` | before: the UI as it was, on the busy fixture (reproduces every problem the maintainer listed) |
 | `round-1/` | Local and Provider apart, tiles that cannot overlap, palette off the accent's hue |
 | `round-2/` | repeated failures as one marker, the rail's Host head, one "did not answer" |
 | `round-3/` | Recent requests: filters, Pool column, Client, row detail |

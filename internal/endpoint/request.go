@@ -18,13 +18,14 @@ import (
 // raw, so every other byte reaches the engine as the client sent it. Anything else (invalid JSON, a repeated key, not
 // an object) is decoded at once and always re-encoded.
 type reqBody struct {
-	raw     []byte
-	model   string         // the "model" member as a string; "" when absent or not a string
-	obj     map[string]any // the decoded body; nil until object() on a scanned body
-	part    map[string]any // the members a Dialect reads, decoded; nil until reads() on a scanned body
-	scanned bool
-	members []topMember // scanned: the top-level members in order
-	open    int         // scanned: where the object's "{" is
+	raw      []byte
+	model    string         // the "model" member as a string; "" when absent or not a string
+	obj      map[string]any // the decoded body; nil until object() on a scanned body
+	part     map[string]any // the members a Dialect reads, decoded; nil until reads() on a scanned body
+	scanned  bool
+	boundary string      // a multipart/form-data body (parseMultipart): its boundary; "" for JSON
+	members  []topMember // scanned: the top-level members in order
+	open     int         // scanned: where the object's "{" is
 }
 
 // topMember is one top-level member of a scanned body: raw[key:val] is its key, the colon and the space around it, and
@@ -99,6 +100,9 @@ func (b *reqBody) reads(names []string) map[string]any {
 // nothing changes, else only the values of the members that change are replaced, the members e deletes are cut out
 // and the members e adds go at the end in key order. A body that was not scanned is decoded, changed and encoded.
 func (b *reqBody) rewrite(name string, e dialect.Edit) ([]byte, error) {
+	if b.boundary != "" {
+		return b.rewriteMultipart(name)
+	}
 	if !b.scanned {
 		m := e.Apply(b.obj)
 		m["model"] = name

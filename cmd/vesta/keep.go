@@ -25,8 +25,8 @@ func init() {
 // keepFlags defines the flags of keep.
 func keepFlags() (fs *flag.FlagSet, forTime, note *string, release *bool) {
 	fs = newFlagSet("keep")
-	forTime = fs.String("for", "", "keep the card this long (4h, 90m); without it, until you release it")
-	note = fs.String("note", "", "one line for whoever is refused, in the error and the web UI")
+	forTime = fs.String("for", "", "keep the card this `DURATION` (4h, 90m); without it, until you release it")
+	note = fs.String("note", "", "one line of `TEXT` for whoever is refused, in the error and the web UI")
 	release = fs.Bool("release", false, "end the Keep of each UNIT")
 	return fs, forTime, note, release
 }

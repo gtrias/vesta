@@ -76,6 +76,10 @@ type Request struct {
 	Pool          string    `json:"pool"`        // the Pool the request named; "" for an Alias or recipe
 	PoolReason    string    `json:"pool_reason"` // why the Pool chose the recipe: "ready", "first" or "context"
 	PoolWhy       string    `json:"pool_why"`    // for a Provider member, the Plan's state when it was chosen
+	PoolClass     string    `json:"pool_class"`  // what the step Strategy took the request to ask: "tool-short", "reply-long", ...; "" without it
+	// PoolDropped is the members that Strategy dropped, comma-separated; "?" before them when it only recorded what it
+	// would drop (shadow), "none-fit" when it would have dropped every member and kept them all.
+	PoolDropped string `json:"pool_dropped"`
 }
 
 // Override reasons: the values of Step.Override.
@@ -100,6 +104,10 @@ type Step struct {
 	Override   string    `json:"override"` // "", OverridePicked or OverrideOff
 	Outcome    string    `json:"outcome"`  // "ok", "error", "cancelled"
 	DurationMS int64     `json:"duration_ms"`
+	// Session and Cwd name the Harness session the call belonged to and the directory it ran in, "" when the Harness
+	// did not say. Neither is content: they let a failed Step point at the work it was part of.
+	Session string `json:"session,omitempty"`
+	Cwd     string `json:"cwd,omitempty"`
 }
 
 // Sample is one reading of a Host's hardware, taken while a Deployment is active or, with Deployment "", while none is.

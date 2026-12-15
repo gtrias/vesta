@@ -1,6 +1,6 @@
 # The Registry is shared and read-only; every owner keeps their own Cookbook
 
-Status: accepted (2026-12-14, Genar). Supersedes the Consequences of [0001](0001-registry-format-personal-tool.md) that call the Cookbook
+Status: accepted (2026-12-14, the maintainer). Supersedes the Consequences of [0001](0001-registry-format-personal-tool.md) that call the Cookbook
 "a small private repo" and the Registry "the public catalogue", now that Vesta is open source.
 
 ## Decisions
@@ -10,9 +10,9 @@ Status: accepted (2026-12-14, Genar). Supersedes the Consequences of [0001](0001
   images, drafts) lives in the owner's Cookbook, never in a second catalogue.
 - **Registry and Cookbook are roles, not repos.** A Registry is any read-only catalogue in the format (Sybil's by
   default; `host.json`'s `registry` may list several, each with a name and an `upstream` or `own` role). The Cookbook is
-  the owner's own repo. Genar's `gtrias/vesta-cookbook` stays private and is one example, not the product's.
-- **Outside users start with their own Cookbook.** `vesta cookbook init` creates a minimal one (and the README's Set up a
-  Host stops pointing at Genar's). A template repo is rejected: it goes stale against the code.
+  the owner's own repo. The maintainer's own Cookbook stays private and is one example, not the product's.
+- **Outside users start with their own Cookbook.** `vesta cookbook init` creates a minimal one (and the documentation's Set up a
+  Host by hand stops pointing at the maintainer's). A template repo is rejected: it goes stale against the code.
 - **Own proofs are published only on request.** `vesta publish` is explicit; nothing is sent by default. Sybil's
   catalogue gets proofs when a person chooses, since a proof made with Vesta is the lab's own (0005).
 - **`vesta prove` keeps depending on Sybil's Python lab.** Accepted and documented as a prerequisite of proving, not of

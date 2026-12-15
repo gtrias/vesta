@@ -35,7 +35,7 @@ and fill in the advisory form. Include what you found, the Vesta commit (`vesta 
 addresses, whether the endpoint is exposed beyond loopback), steps or a proof of concept, and the impact you see. Remove
 real keys and tokens first.
 
-This is a personal project, maintained by one person in spare time. Expect an answer within about a week, and a fix, or
+This is a personal project, maintained by one person in spare time. I aim to answer within a week, and to follow with a fix, or
 a decision not to fix with the reasons, as soon as it can be done. A confirmed issue is fixed on `main` first and
 disclosed through a GitHub security advisory, crediting you if you want. Please give a reasonable time to fix before
 publishing.

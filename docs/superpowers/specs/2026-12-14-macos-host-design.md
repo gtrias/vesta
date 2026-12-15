@@ -373,7 +373,7 @@ Genar's answers (2026-12-14). 1 to 6 are the brief; 7 to 16 accept the recommend
 12. **`vesta guard`**: a new internal command, the engine's parent watch. launchd's group kill does not cover serve run
     from a terminal, as the trial does.
 13. **No Games mode on a Mac until someone wants it.** `free`, Keep and Yield cover the case where the Mac is also
-    someone's computer; process-name claim rules are the later design (kata nmv9, needs-triage until then).
+    someone's computer; process-name claim rules are the later design.
 14. **Joining from the borrowed MacBook**: an ephemeral, tagged, single-use Tailscale auth key and an ssh key made for
     the trial; `vesta host add` is run from the Mac, so Remote Login stays off; both keys, the node and the peer keys are
     revoked at uninstall (step 9). Whether Tailscale is the app or a userspace `tailscaled` in the trial folder is
@@ -399,22 +399,22 @@ Genar's answers (2026-12-14). 1 to 6 are the brief; 7 to 16 accept the recommend
   unified Host, GPU memory, Executor's second adapter), docs-site `reference/cli.md` for `guard`, and `scripts/check.sh`
   green on Linux.
 
-## Slices (kata cards)
+## Slices
 
 1. macOS CI: darwin compile fixes (the three `Pdeathsig` sites behind `procattr_*`), a workflow that vets, tests and
-   builds on a macOS arm64 runner, uploads the binary; triage the tests that fail there. (kata jsd3)
-2. Telemetry on Apple Silicon: `GPUSource`, the `metal` source with parsers and fakes, `HostRAM` per OS. (kata p8ch)
-3. Unified-memory Fit and the "GPU memory" words: memory model, limit, reserve, Apple cards, `/status`, UI, CLI. (kata g71a)
-4. The local Executor and the guard. (kata p6hp)
-5. launchd: LaunchAgent for serve and Yield through `launchctl`. (kata tpp4)
+   builds on a macOS arm64 runner, uploads the binary; triage the tests that fail there.
+2. Telemetry on Apple Silicon: `GPUSource`, the `metal` source with parsers and fakes, `HostRAM` per OS.
+3. Unified-memory Fit and the "GPU memory" words: memory model, limit, reserve, Apple cards, `/status`, UI, CLI.
+4. The local Executor and the guard.
+5. launchd: LaunchAgent for serve and Yield through `launchctl`.
 6. Engine install without Nix: the archive kind, llama.cpp Metal engine profile, Apple cards and a recipe in the
-   Cookbook. (Decision 11.) (kata j9js)
-7. The borrowed-MacBook trial script and its Tailscale and key policy. (Decision 14.) (kata 1873) Built as `scripts/mactrial.sh`, tested against fakes in `scripts/mactrial_test.go`; `scripts/testdata/mactrial` holds hand-written step 1 captures and their sanitized form until the first real run.
-8. MLX engine. (Decision 11.) (kata vyny) Built: the `python` install kind (`internal/install/python.go`), the `mlx-lm-metal` engine profile and a recipe in `internal/cookbook/testdata/apple`, and a `ready` probe, since `mlx_lm.server` answers `/v1/models` before its model loads and takes a model name for a hub download; its Proof is measured in the first borrowed-MacBook session.
-9. vllm-metal engine. (kata mfw8)
-10. Games mode on a Mac. (Decision 13.) (kata nmv9, needs-triage until wanted)
+   Cookbook. (Decision 11.)
+7. The borrowed-MacBook trial script and its Tailscale and key policy. (Decision 14.) Built as `scripts/mactrial.sh`, tested against fakes in `scripts/mactrial_test.go`; `scripts/testdata/mactrial` holds hand-written step 1 captures and their sanitized form until the first real run.
+8. MLX engine. (Decision 11.) Built: the `python` install kind (`internal/install/python.go`), the `mlx-lm-metal` engine profile and a recipe in `internal/cookbook/testdata/apple`, and a `ready` probe, since `mlx_lm.server` answers `/v1/models` before its model loads and takes a model name for a hub download; its Proof is measured in the first borrowed-MacBook session.
+9. vllm-metal engine.
+10. Games mode on a Mac. (Decision 13.)
 
-Slices 2, 4 and 5 need only slice 1 (kata's blocked-by says so); 3 also needs 2; 6 and 10 need 4; 7 needs 4 and 5, and the fixtures of its first run replace slice 2's hand-written ones; 8 needs 6 and 9 needs 8.
+Slices 2, 4 and 5 need only slice 1 (the blocked-by links say so); 3 also needs 2; 6 and 10 need 4; 7 needs 4 and 5, and the fixtures of its first run replace slice 2's hand-written ones; 8 needs 6 and 9 needs 8.
 
 ## Not in scope
 

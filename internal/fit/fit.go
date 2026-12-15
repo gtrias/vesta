@@ -87,9 +87,10 @@ const NoGPUSample = "no readable GPU sample: run vesta doctor"
 
 // cardUnread reports whether the card's memory cannot be read on h: a Host with a telemetry store whose latest sample
 // within sampleWindow says the card has no memory, or has none and whose card file has no memory either. A unified Host
-// takes its memory from the RAM, so it is never unread.
+// takes its memory from the RAM, and a CPU card has no memory of its own (its recipes need RAM, which Room judges), so
+// neither is ever unread.
 func cardUnread(st *telemetry.Store, h config.Host, mem gpumem.Memory, card cookbook.Card) bool {
-	if st == nil || mem.Unified {
+	if st == nil || mem.Unified || card.CPU() {
 		return false
 	}
 	x, ok, err := st.LatestSample(h.Name, now().Add(-sampleWindow))

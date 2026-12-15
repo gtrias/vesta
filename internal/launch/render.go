@@ -27,7 +27,7 @@ import (
 //	                  for "file://" installs the file's sha256 must equal the #sha256 fragment, else an error that says the
 //	                  engine binary changed since the launch was pinned.
 //	container launch: Container = "vesta-" + recipe.Short() with every char outside [a-z0-9_.-] replaced by "-";
-//	                  Argv = docker run --rm --name <Container> --label vesta.deployment=<Short()> --gpus all
+//	                  Argv = docker run --rm --name <Container> --label vesta.deployment=<Short()> [--gpus all]
 //	                         [--shm-size <Shm>] -p 127.0.0.1:<hostPort>:<Port>
 //	                         -v <weights dir>:<w.At>:ro ... [-v <config file>:<Config.At>:ro] [-v <cache dir>:<Cache>]
 //	                         [-e K=V ...] [--entrypoint <Entrypoint>] <image ref> <Args...>,
@@ -36,6 +36,7 @@ import (
 //	                  cache dir = StateDir()/cache/<launch id>, created when missing and kept across starts;
 //	                  url = http://127.0.0.1:<hostPort>;
 //	                  hostPort = h.HostPort(): host.json's container_port, 18200 when unset.
+//	                  --gpus all is left out when the recipe's card is a CPU (backend cpu): it has no GPU to give.
 //	Name = recipe.Short().
 //
 // A launch with an api_key (see cookbook.APIKey) gets a new random key at every Render: Spec.APIKey is it, and the
@@ -58,7 +59,7 @@ func Render(h config.Host, c *cookbook.Catalog, r cookbook.Recipe) (spec executo
 		spec, err = renderHost(h, l, r)
 		port = l.Port
 	} else {
-		spec, err = renderContainer(h, l, r)
+		spec, err = renderContainer(h, l, r, c.Cards[r.Card].CPU())
 	}
 	if err != nil {
 		return executor.Spec{}, "", err
@@ -199,12 +200,15 @@ func engineDirOf(l cookbook.Launch) (string, error) {
 	return "", nil
 }
 
-func renderContainer(h config.Host, l cookbook.Launch, r cookbook.Recipe) (executor.Spec, error) {
+func renderContainer(h config.Host, l cookbook.Launch, r cookbook.Recipe, cpu bool) (executor.Spec, error) {
 	if len(l.Entrypoint) > 1 {
 		return executor.Spec{}, fmt.Errorf("%s: entrypoint has %d elements; a container launch takes one", l.ID, len(l.Entrypoint))
 	}
 	name := containerName(r.Short())
-	argv := []string{"docker", "run", "--rm", "--name", name, "--label", executor.ContainerLabel + "=" + r.Short(), "--gpus", "all"}
+	argv := []string{"docker", "run", "--rm", "--name", name, "--label", executor.ContainerLabel + "=" + r.Short()}
+	if !cpu {
+		argv = append(argv, "--gpus", "all")
+	}
 	if l.Shm != "" {
 		argv = append(argv, "--shm-size", l.Shm)
 	}

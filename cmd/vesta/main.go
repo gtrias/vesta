@@ -28,11 +28,17 @@ var hostName string
 // subcommand's, when it has some); the listing indents them and help prints them.
 type command struct {
 	usage string
+	// about is a sentence or two on what the command does, printed by `vesta help COMMAND` above the usage; empty for a
+	// command whose name and usage say enough.
+	about string
 	// json says the command honors --json; run refuses the flag for the others.
 	json bool
 	// host says the command honors --host NAME; run refuses the flag for the others.
 	host bool
-	run  func(args []string, out io.Writer) error
+	// hidden keeps the command out of `vesta help`'s listing and out of the docs site's reference: it is for a Host that
+	// still needs it, and `vesta help COMMAND` still prints it.
+	hidden bool
+	run    func(args []string, out io.Writer) error
 	// flags returns a FlagSet that describes the flags of the subcommand sub ("" for a command without subcommands),
 	// or nil when it has none. -h and every usage error print its flags with their units; run does not parse with it.
 	flags func(sub string) *flag.FlagSet
@@ -376,16 +382,19 @@ func printHelp(w io.Writer, name string, args []string) error {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		sub = args[0]
 	}
+	if about := commands[name].about; about != "" {
+		fmt.Fprintln(w, wrap(about, "", "", helpWidth)+"\n")
+	}
 	fmt.Fprintln(w, usageMessage(forms(name, sub))+flagsText(name, sub, true))
 	return nil
 }
 
-// commandGroups orders the commands of `vesta help` by what they are for; every command is in exactly one.
+// commandGroups orders the commands of `vesta help` by what they are for; every command that is not hidden is in exactly one.
 var commandGroups = []struct {
 	title string
 	names []string
 }{
-	{"Set up a Host", []string{"init", "doctor", "service", "registry", "berth", "cookbook", "serve", "clients", "connect", "ui", "migrate"}},
+	{"Set up a Host", []string{"init", "doctor", "service", "registry", "berth", "cookbook", "serve", "clients", "connect", "ui"}},
 	{"Run models", []string{"suggest", "try", "models", "install", "up", "down", "ps", "fit", "free", "keep", "alias"}},
 	{"Watch and plan", []string{"metrics", "pools", "plans", "roles"}},
 	{"Prove and share", []string{"prove", "publish", "audition", "exam"}},
@@ -408,16 +417,16 @@ func printUsage(w io.Writer) {
 	}
 }
 
-// printStart is what `vesta` with no arguments prints: the five commands of a first run, in order.
+// printStart is what `vesta` with no arguments prints: the commands of a first run, in order.
 func printStart(w io.Writer) {
-	fmt.Fprint(w, `vesta puts the models on your GPUs behind one OpenAI-compatible endpoint.
+	fmt.Fprint(w, `vesta puts the models on your GPUs behind one OpenAI- and Anthropic-compatible endpoint.
 
 Getting started, in this order:
-  vesta doctor                       check this machine and say what to fix
-  vesta models                       list the recipes this Host's card can run
-  vesta install MODEL                download one
-  vesta up MODEL                     load it on the card
-  vesta clients add NAME --harness H point a coding tool at the endpoint (H: omp, claude-code, opencode, pi, codex, hermes)
+  vesta init                set up this Host and start vesta serve (--yes asks nothing)
+  vesta try                 install a model that fits this card, start it and ask it one question
+  vesta connect HARNESS     point a coding tool at the endpoint (HARNESS: omp, claude-code, opencode, pi, codex, hermes)
+
+Then vesta doctor checks the Host and says what to fix; vesta models lists what the card can run.
 
 vesta help lists every command and vesta help COMMAND describes one. Documentation: https://getvesta.app/docs
 `)

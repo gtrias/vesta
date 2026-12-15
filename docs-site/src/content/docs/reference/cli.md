@@ -6,19 +6,19 @@ sidebar:
 ---
 
 `vesta` is one Go binary. `vesta serve` is the daemon; every other command is a client of it, except where a command
-says it runs without the daemon. `vesta` with no arguments prints a short getting-started page (five commands, in the
-order of a first run); `vesta help` lists the commands by group, `vesta help COMMAND` (or `COMMAND --help`) prints a
+says it runs without the daemon. `vesta` with no arguments prints a short getting-started page (six commands, in the
+order of a first run, from `vesta init` to `vesta connect`); `vesta help` lists the commands by group, `vesta help COMMAND` (or `COMMAND --help`) prints a
 command's usage and each flag with its unit and default.
 
 This page is checked against the commands the binary registers: a command or flag missing here fails
 `go test ./cmd/vesta`.
 
-## Global behaviour
+## Global behavior
 
 ### `--json`
 
 `--json` can stand anywhere on the command line and prints one JSON document instead of text. Times are cut to the
-whole second. A command that does not honor it exits 2: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `migrate`, `peer` and `audition run`.
+whole second. A command that does not honor it exits 2: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `peer` and `audition run`.
 
 ### `--host NAME`
 
@@ -39,7 +39,7 @@ With `--host`, the commands an error tells you to run carry it too (`vesta insta
 | `2` | a mistake on the command line: the reason, then the usage and flags of that command only, on stderr |
 
 Errors go to stderr: the reason first, then the next step as a command to run. A command that needs the daemon and
-finds none says `vesta serve is not running (no …/control.sock)`. A daemon older than the CLI says which route it lacks:
+finds none says `no vesta serve answers on …/control.sock` and names the next step: `vesta service install` the first time, else `vesta service status` and `vesta doctor`. A daemon older than the CLI says which route it lacks:
 restart it.
 
 ### Names a command takes
@@ -147,7 +147,7 @@ Keeping takes exactly one UNIT. `--json` prints `{units: [{unit, active, kept: {
 vesta fit MODEL
 ```
 
-Whether MODEL fits this Host, from measured data: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
+Whether MODEL fits this Host: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
 needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail; a
 `registry` source says which of `host.json`'s Registries proved it. `--json` prints `{recipe, card, fits, vram, ram,
 disk, source, registry, detail}` with sizes in bytes (0 is unknown; `registry` only with that source). It applies the
@@ -219,7 +219,7 @@ vesta plans
 Each Plan's quota window (used, share of the window passed, Pace in points, the reset, which Host read it and when), its
 ceiling, and what that does to its models; then the Hosts whose readings could not be read and the peers that did not
 answer. Read-only. `--json` prints the reply of `GET /plans?fleet=1`. See
-[Plans](/docs/guides/plans-roles-auditions/#plans).
+[Plans](/docs/guides/plans-and-roles/#plans).
 
 ### `vesta pools`
 
@@ -230,8 +230,9 @@ vesta pools [--since 30d]
 Each Pool across the Fleet over the window: its members in order with the Host that serves each, their speed, how many of
 the Pool's requests each answered and why, loads, per member the steps Harnesses made on it with their overrides,
 cancels, retries and errors, per Role the share of its last 7 days' steps that Vesta chose and the owner kept, the
-switches the Pool would have avoided per client, per member its Exam status for each Role an Exam covers, advice (an
-Exam's too: a candidate to add, a member below its bar, a cheaper order), and the peers it could not reach.
+switches the Pool would have avoided per client, per member its Exam status for each Role an Exam covers, for a Pool
+with the step Strategy its evidence per member and class and what it rerouted, advice (an Exam's too: a candidate to
+add, a member below its bar, a cheaper order; the order saved Auditions favour), and the peers it could not reach.
 
 | Flag | What it does |
 | --- | --- |
@@ -263,7 +264,7 @@ vesta host check [--deep]
 
 | Subcommand | What it does |
 | --- | --- |
-| `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
+| `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and an address the other can reach in `listen` (a LAN or Tailscale address). Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
 | `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
 | `check [--deep]` | the older name of [`vesta doctor`](#vesta-doctor): the same checks, output and `--deep` flag |
@@ -280,16 +281,14 @@ vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other
 vesta clients rm NAME
 vesta clients sync
 vesta clients check
-vesta clients rename-roles
 ```
 
 | Subcommand | What it does |
 | --- | --- |
 | `add NAME --harness H` | registers a Client and its key, written to `~/.config/vesta/keys/NAME.key`; prints the token once (and `--json` has it as `token`). `other` gets a key only. `web` Clients are made by `ui pair`, `peer` ones by `host add`; `add` refuses both |
 | `rm NAME` | removes the Client; its key stops working at once. Harness files that still name its key are listed (`named_in`); they are not rewritten |
-| `sync` | writes each Harness's config (omp, Claude Code, OpenCode, Pi, Codex, Hermes); removes what was written under the old name, llamOS |
+| `sync` | writes each Harness's config (omp, Claude Code, OpenCode, Pi, Codex, Hermes) |
 | `check` | reports where the configs differ and whether the default alias and each Harness's Vesta model is served; findings are grouped by Client |
-| `rename-roles` | rewrites the model references in this user's omp `config.yml` that name the old `llamos` provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy; runs without the daemon; `--json` prints `{renamed}` |
 
 `add` flags: `--harness HARNESS` (required). See [Connect a Harness](/docs/start/connect-a-harness/).
 
@@ -467,6 +466,8 @@ vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quot
 vesta exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE]
                   [--reference MODEL] [--harness VERSION] [--remote] [--save]
 vesta exam reports [EXAM]
+vesta exam calibrate [--exam main] [--since 7d] [--pass 0.5] [--min-steps 20] [--kept 0.6]
+vesta exam propose [--exam main] [--since 7d]
 vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
                [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
 vesta exam rm EXAM ID...
@@ -483,6 +484,8 @@ Cookbook; `probe` and `attempt` call the Host's endpoint.
 | `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
 | `attempt` | runs the Attempts of an Exam's Exercises through omp headless, in a clean shallow clone each, with wall and turn caps, in strict and forgiving mode; prints how each ended and, with `--json`, the diff it left. It does not grade |
 | `grade` | grades the Attempts `attempt --json` wrote: by running each Exercise's check in a clean clone with the merge's tests, or by a judge of another family (`accept`, `partial`, `fail`); lists the disagreements, the ungraded Attempts and 3 random judge-graded ones for a human |
+| `calibrate` | sets each saved Exam report beside the share of Steps the owner kept of its candidate over `--since` (through the daemon): `contested` when the report passed (the Role's bar when its reference's report is saved, else `--pass` and a passed Probe) but a member with `--min-steps` Steps had under `--kept` of them kept, with the Exercises to look at first and the re-run commands |
+| `propose` | lists the omp sessions that struggled in a repo of the Exam over `--since` (through the daemon), and whether `vesta exam add --session` can make an Exercise of each now; adds nothing |
 | `add` | adds one Exercise you choose to an Exam, from a commit, a merged pull request, an omp session or a task you write; verifies it like `build` does, prints what it verified, and saves the Exam as its next version (a new Exam starts at version 1), committed when the Cookbook is a git repository |
 | `rm` | takes Exercises out of an Exam, which becomes its next version; an Exam keeps at least one |
 | `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts, or with an Exam's name the Exercises of that Exam; an Exercise file edited after the freeze is an error |
@@ -548,7 +551,7 @@ vesta audition import DIR
 The pipeline that decides whether a model is good enough for a Role, by blind comparison on that Role's own past
 requests. Samples and answers are files under `~/.local/share/vesta/auditions/`; the judge's verdicts are in the
 telemetry database. `sample`, `run` and `ls` end with a `next:` line naming the command to run next. `audition run`
-refuses `--json`. See [Auditions](/docs/guides/plans-roles-auditions/#auditions).
+refuses `--json`. See [Auditions](/docs/guides/auditions/).
 
 | Subcommand | What it does |
 | --- | --- |
@@ -596,12 +599,13 @@ fix is a command or a link to copy.
 | `berth binary`, `berth socket`, `berth gpu` | Berth runs and answers; when it does not and `journalctl --user -u berthd` shows its GPU inventory refused the machine, the finding says the card is not supported by Berth |
 | `docker`, `nix` | the tools the recipes of the Host's cards need, docker reached by this user (a permission error says to join the `docker` group) |
 | `docker gpu` | docker's GPU runtime for an NVIDIA card: the NVIDIA container toolkit's runtime or a CDI device (the finding is `docker`, blocking when recipes run in a container); `--deep` runs `ubuntu:24.04` with `--gpus all` and `nvidia-smi -L` to prove docker, the toolkit and the driver work together, and pulls the image the first time |
-| `nvidia driver`, `gpu` | `nvidia-smi` starts NVML; a machine with no NVIDIA card it reads and no AMD card is "not supported by Berth: Vesta runs on NVIDIA and AMD RDNA3/RDNA4 on Linux, and Apple Silicon on macOS" |
+| `nvidia driver`, `gpu` | `nvidia-smi` starts NVML; a machine with no NVIDIA card it reads and no AMD card is "not supported by Berth: Vesta supports NVIDIA on Linux, and Apple Silicon on macOS" |
 | `card` | the card `cards` names against the card in the machine: `nvidia-smi`'s name and memory against the Catalog's card names and `match.names`; a wrong card is an error that names the right card id, a card the Catalog lacks a warning |
 | `PATH` | the directory of `vesta`, and of an absolute `berth.bin`, is on `PATH` (a warning) |
 | `user session`, `linger` | a systemd user session (`systemctl --user` answers, `XDG_RUNTIME_DIR` set; an error on a Host that runs Berth) and `loginctl enable-linger` (a warning) |
 | `port` | each address of `listen` (`127.0.0.1:7700` without a `host.json`) can be bound, or is held by this Host's own `vesta serve` |
-| `executor` | on a Host whose `executor` is `local`, the recipes of its cards that run in a container, which the local executor cannot start |
+| `executor` | on a Host whose `executor` is `local`, the recipes of its cards that run in a container: docker starts them on Linux; on a Mac the local executor cannot (a warning) |
+| `evaluation` | on a CPU evaluation Host (every card of `cards` is a CPU, as `vesta init --cpu` writes): says the models run on the CPU, small ones and slowly |
 | `yield`, `apple card` | on a Mac: launchd jobs with `KeepAlive`, and the card id of this machine |
 
 Without a `host.json` (or with one that does not load) the machine's checks still run. `--json` prints
@@ -627,8 +631,8 @@ Does what [Set up a Host by hand](/docs/start/set-up-a-host-by-hand/) does, for 
 7. runs [`vesta service install`](#vesta-service) and waits until the daemon answers;
 8. runs `vesta doctor`, prints the pairing URL and QR code for the web UI, and ends with `next: vesta try`.
 
-It asks at most three questions, each with a default (Enter takes it): the card it found, where the Cookbook lives, and,
-only when Tailscale is here, whether to listen on the tailnet address as well. `--yes` asks none. A card the Registry has
+It asks about the card it found, where the Cookbook lives and, only when Tailscale is here, whether to listen on the
+tailnet address as well; each question has a default (Enter takes it). `--yes` asks nothing. A card the Registry has
 no entry for is offered its nearest smaller one, and Vesta then estimates. It never listens on `0.0.0.0`.
 
 Running it again repairs what is missing and changes nothing else: an existing `host.json` keeps everything it says (a
@@ -639,11 +643,11 @@ file that does not parse is replaced only when you say so.
 | --- | --- |
 | `--yes` | ask nothing: take every default |
 | `--dry-run` | print every file it would write and command it would run, and change nothing |
-| `--card ID` | the card of this machine, instead of detecting it; replaces `cards` of an existing `host.json` |
+| `--card ID` | the ID of this Host's card, instead of detecting it; replaces `cards` of an existing `host.json` |
 | `--name NAME` | the Host's name (default: the hostname's first label) |
 | `--cookbook DIR` | where the Cookbook lives (default `~/vesta-cookbook`) |
 | `--executor berth\|local` | what starts the engines: Berth on Linux by default, `local` on a Mac |
-| `--cpu` | a CPU evaluation Host: executor `local` and the `x86-64-avx2-cpu` card, for a machine without a supported GPU |
+| `--cpu` | a CPU evaluation Host: executor `local` and the `x86-64-avx2-cpu` card, for a machine without a supported GPU; the Cookbook it creates gets a `vesta/starter.json` that puts LFM3 1.7B first, so `vesta try` answers with it |
 | `--no-service` | do not install or start the user service |
 
 Runs without the daemon (it starts one); refuses `--json`.
@@ -718,7 +722,9 @@ vesta guard --parent PID [--grace DURATION] [--parent-file PATH] [--started-fd N
 
 Internal: on a Host whose `executor` is `local` (no Berth), `vesta serve` starts every engine behind it. It runs
 COMMAND in a process group of its own, forwards `SIGTERM` and `SIGINT` to it, exits with its status, and stops it
-(`SIGTERM`, then `SIGKILL` after the grace) when the process PID exits. On macOS that exit is seen through kqueue.
+(`SIGTERM`, then `SIGKILL` after the grace) when the process PID exits. On Linux it asks the kernel for a signal at its
+parent's death (`prctl(PR_SET_PDEATHSIG)`), on macOS it sees the exit through kqueue, and a PID that is not its parent
+(after `--parent-file`) is polled.
 Refuses `--json`.
 
 | Flag | What it does |
@@ -727,23 +733,6 @@ Refuses `--json`.
 | `--grace DURATION` | how long the engine gets after `SIGTERM` before its group is killed (default `30s`) |
 | `--parent-file PATH` | on `SIGUSR1`, watch the pid in this file instead and cancel a stop under way: how a restarted serve adopts the engine |
 | `--started-fd N` | the descriptor that receives the `started <pid>` line |
-
-### `vesta migrate`
-
-```
-vesta migrate [--dry-run] [--reverse]
-```
-
-Moves this Host from llamOS's names once, with the daemon stopped: moves `~/.config/llamos`, `~/.local/share/llamos` and
-`~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites old paths in their top-level JSON
-files and symlinks, renames the install and weights markers, and renames the provider in saved Audition answers. Each step
-goes to `~/.local/state/vesta/migrated.json` as it is done. Refuses `--json`. See
-[Move a Host from llamOS](/docs/guides/operate/#move-a-host-from-llamos).
-
-| Flag | What it does |
-| --- | --- |
-| `--dry-run` | print the steps and change nothing |
-| `--reverse` | undo a migration from its journal, putting the llamos directories back |
 
 ### `vesta version`
 
@@ -761,4 +750,4 @@ prints just that commit (12 hex digits, `+dirty` with uncommitted changes), and 
 ## Which commands need the daemon
 
 Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `cookbook`, `alias`, `doctor`, `host check`,
-`migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.
+`publish`, `suggest`, `version` and `audition sample`.

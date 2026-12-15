@@ -23,6 +23,7 @@ import (
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/cookbook/draft"
 	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/exam"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/gpumem"
@@ -90,6 +91,8 @@ type Deps struct {
 	// Start backs GET /start, the web UI's Get started card (doctor, the first model to try, the Harnesses); nil makes
 	// it answer 503.
 	Start StartFunc
+	// ExamRuns backs the Exam run routes (the Roles view); nil makes them answer 503.
+	ExamRuns *exam.Runner
 }
 
 // Handler returns the control API's routes. It is the one mux for this socket: fitRoutes and clientRoutes register
@@ -116,6 +119,8 @@ func Handler(d Deps) http.Handler {
 	rolesRoutes(mux, d)
 	auditionRoutes(mux, d)
 	examRoutes(mux, d)
+	examRunRoutes(mux, d)
+	examOnlineRoutes(mux, d)
 	forwardRoutes(mux, d)
 	mux.HandleFunc("GET /stream", streamRoute(d))
 	pairRoutes(mux, d)

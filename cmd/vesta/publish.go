@@ -19,7 +19,7 @@ import (
 func init() {
 	commands["publish"] = command{usage: "publish [--dry-run] [--to NAME] MODEL", json: true, run: runPublish, flags: func(string) *flag.FlagSet {
 		fs := newFlagSet("publish")
-		fs.String("to", "", "the Registry of host.json's registry to publish to, by name (needed when it lists more than one)")
+		fs.String("to", "", "the Registry of host.json's registry to publish to, by `NAME` (needed when it lists more than one)")
 		fs.Bool("dry-run", false, "check what would be sent with lab.py check, without forking, pushing or opening the pull request")
 		return fs
 	}}

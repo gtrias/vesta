@@ -1,6 +1,8 @@
 # Pools prefer the Deployment that holds the card
 
-A Pool is a model name the Cookbook maps to an ordered list of Aliases (`llamos/pools.json`); `auto` is the one we use.
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
+A Pool is a model name the Cookbook maps to an ordered list of Aliases (`vesta/pools.json`); `auto` is the one we use.
 The endpoint resolves it per request on this Host: members that cannot take the request drop out (an image needs
 vision; the prompt and reply budget, estimated high, must fit the context), the Deployment that holds the card answers
 when it is one of the members left, and otherwise the first member left in list order loads. A Host runs one

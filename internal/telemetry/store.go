@@ -121,6 +121,10 @@ var columns = []struct{ table, name, decl string }{
 	{"requests", "pool_reason", "TEXT NOT NULL DEFAULT ''"},
 	{"requests", "pool_why", "TEXT NOT NULL DEFAULT ''"},
 	{"requests", "request_id", "TEXT NOT NULL DEFAULT ''"},
+	{"requests", "pool_class", "TEXT NOT NULL DEFAULT ''"},
+	{"requests", "pool_dropped", "TEXT NOT NULL DEFAULT ''"},
+	{"steps", "session", "TEXT NOT NULL DEFAULT ''"},
+	{"steps", "cwd", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // indexes run after columns, since they may name one. samples_deployment indexed every row by its Deployment name, 18 MB
@@ -234,18 +238,19 @@ func (s *Store) AddEvent(e Event) error {
 func (s *Store) AddRequest(r Request) error {
 	return s.insert("request", `INSERT INTO requests (at, host, deployment, recipe, client, api, status, outcome,
 		prompt_tokens, cached_tokens, output_tokens, ttft_ms, duration_ms, prefill_tps, decode_tps,
-		draft_offered, draft_accepted, effort, pool, pool_reason, pool_why, request_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		draft_offered, draft_accepted, effort, pool, pool_reason, pool_why, request_id, pool_class, pool_dropped)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.At.UnixMilli(), r.Host, r.Deployment, r.Recipe, r.Client, r.API, r.Status, r.Outcome,
 		r.PromptTokens, r.CachedTokens, r.OutputTokens, r.TTFTMS, r.DurationMS, r.PrefillTPS, r.DecodeTPS,
-		r.DraftOffered, r.DraftAccepted, r.Effort, r.Pool, r.PoolReason, r.PoolWhy, r.RequestID)
+		r.DraftOffered, r.DraftAccepted, r.Effort, r.Pool, r.PoolReason, r.PoolWhy, r.RequestID, r.PoolClass, r.PoolDropped)
 }
 
 // AddStep records one Step a Harness reported.
 func (s *Store) AddStep(x Step) error {
 	return s.insert("step", `INSERT INTO steps (at, host, client, harness, role, pool, member, model, override, outcome,
-		duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		x.At.UnixMilli(), x.Host, x.Client, x.Harness, x.Role, x.Pool, x.Member, x.Model, x.Override, x.Outcome, x.DurationMS)
+		duration_ms, session, cwd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		x.At.UnixMilli(), x.Host, x.Client, x.Harness, x.Role, x.Pool, x.Member, x.Model, x.Override, x.Outcome, x.DurationMS,
+		x.Session, x.Cwd)
 }
 
 // AddSample records one 1 s sample of one GPU.

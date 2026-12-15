@@ -243,7 +243,7 @@ func hostAdd(target, remote string, ctl ctlFunc, out io.Writer) error {
 		return err
 	}
 	if me.Self.URL == "" {
-		return fmt.Errorf("%s listens only on loopback: add its tailnet address to host.json listen, restart vesta serve, "+
+		return fmt.Errorf("%s listens only on loopback: add an address the other Hosts can reach (a LAN or Tailscale address) to host.json listen, restart vesta serve, "+
 			"and run host add again", me.Self.Name)
 	}
 	s, err := openSession(target, remote, "peer", "join")

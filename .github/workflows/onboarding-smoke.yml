@@ -1,0 +1,42 @@
+name: onboarding-smoke
+
+# The Quick start as a test (scripts/onboarding-smoke.sh): in a fresh ubuntu:24.04 container with Docker and no GPU,
+# install.sh over a snapshot release of this commit, vesta init --yes --cpu, vesta try, vesta connect other and its curl,
+# each timed against its budget. Nightly and on demand, and on a pull request only when it changes the smoke itself: it
+# pulls about 1.2 GiB.
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/onboarding-smoke.sh
+      - .github/workflows/onboarding-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onboarding-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: scripts/onboarding-smoke.sh
+        env:
+          SMOKE_OUT: /tmp/onboarding-smoke
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-smoke
+          path: /tmp/onboarding-smoke
+          if-no-files-found: ignore
