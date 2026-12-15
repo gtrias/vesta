@@ -470,6 +470,12 @@ used without this), `--force` (grade although the judge's Plan is ahead of Pace 
 An Attempt that changed nothing fails without a judge call; an invalid judge answer is asked for once more, then the Attempt is
 ungraded and counts as failed. A judge's accept on a failed check is a disagreement and goes on the list; the check decides.
 
+`report` flags: `--role ROLE` and `--candidate MODEL` (required), `--attempts FILE` (the JSON array of `attempt --json`) and
+`--grades FILE` (`grade --json`), both required, `--exam NAME` (`main`), `--probe FILE` (`probe --json`), `--reference MODEL` (the
+provider/model whose learned output price prices the quota a local candidate saves), `--harness VERSION` (default the one
+the Attempts ran in), `--remote` (a Provider model: no GPU time), `--save` (commit the report to the Cookbook). `reports`
+lists the saved reports of an Exam and marks one stale when the Exam's hash or the candidate's launch changed.
+
 `add` takes exactly one entry point. `--commit COMMIT` makes the Exercise of a commit: its first parent is the start, its message the
 instructions and its diff, without the test files, the reference. `--pr N` is the same for merged pull request N, found with `gh`
 (its title and body are the instructions). `--session ID` takes an omp session (a unique part of its id, or the path of its file): its
