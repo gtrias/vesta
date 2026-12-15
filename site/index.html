@@ -279,7 +279,7 @@ usage: vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
 <p class="viz-note">A fixed answer shown at <span data-vesta="speed-inkling.decode">347.9</span> tok/s, not live model output. Measured by Vesta on <span data-vesta="speed-inkling.host">alpaca</span>: the median of <span data-vesta="speed-inkling.runs">1,984</span> inkling answers in the last 30 days, the latest on <span data-vesta="speed-inkling.last">14 Dec 2026</span>. The first token comes after <span data-vesta="speed-inkling.ttft">0.28</span> s, also a median.</p></figure></div></li>
 <li><span class="hood-num" aria-hidden="true">03</span><h3>Telemetry you own.</h3><div><p>Events, request records and hardware samples live in <a href="https://www.sqlite.org">SQLite</a> on each machine.</p><p>The endpoint never stores request or response content. Auditions keep the steps they sample from your omp sessions, on the Host.</p><figure class="viz">
 <ul class="chips"><li>tokens</li><li>time to first token</li><li>prefill and decode speed</li><li>draft acceptance</li><li>client</li><li>outcome</li></ul>
-<div class="not-stored"><span class="chip off"><span class="sr-only">Not recorded: </span><s>request and response bodies</s></span><span class="off-note">never stored</span></div></figure></div></li>
+<div class="not-stored"><span class="chip off"><span class="sr-only">Not recorded: </span><s>request and response bodies</s></span><span class="off-note">not kept by the endpoint</span></div></figure></div></li>
 </ol>
 <p class="hood-foot">Recipes follow the <a href="https://github.com/sybil-solutions/local-ai-registry">local-ai-registry</a> format.</p>
 </div></section>

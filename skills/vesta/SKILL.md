@@ -37,7 +37,7 @@ the local daemon through a unix socket. Docs: https://getvesta.app/docs/.
 - Exit status: `0` success; `1` the command ran and failed, or a check found errors (`doctor`, `cookbook check`,
   `clients check`) or `prove` failed a gate; `2` a command-line mistake (the message names the usage of that command only).
 - Errors go to stderr, one reason and then the next step as a command to run. Follow that step rather than guessing.
-- `no vesta serve answers on .../control.sock` means the daemon is down; the CLI cannot start it. The error names the next step (`vesta service install` the first time, else `vesta service status` and `vesta doctor`); tell the user, and do not install a service unasked.
+- `no vesta serve answers on .../control.sock` means the daemon is down; the CLI cannot start it. The error names the next step: `vesta service install` the first time, else `vesta service status` and `vesta doctor`. Tell the user; do not install a service unasked.
 - Commands that follow a long operation (`up`, `install`) wait; Ctrl-C stops waiting, not the load. Set a generous
   timeout (a cold start can take minutes: `ready_timeout` defaults to 15 minutes).
 - Model names: `up`, `fit`, `install`, `prove` and `publish` take an **alias** (`inkling`) or a full **recipe id**
