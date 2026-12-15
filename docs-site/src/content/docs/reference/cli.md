@@ -604,7 +604,8 @@ fix is a command or a link to copy.
 | `PATH` | the directory of `vesta`, and of an absolute `berth.bin`, is on `PATH` (a warning) |
 | `user session`, `linger` | a systemd user session (`systemctl --user` answers, `XDG_RUNTIME_DIR` set; an error on a Host that runs Berth) and `loginctl enable-linger` (a warning) |
 | `port` | each address of `listen` (`127.0.0.1:7700` without a `host.json`) can be bound, or is held by this Host's own `vesta serve` |
-| `executor` | on a Host whose `executor` is `local`, the recipes of its cards that run in a container, which the local executor cannot start |
+| `executor` | on a Host whose `executor` is `local`, the recipes of its cards that run in a container: docker starts them on Linux; on a Mac the local executor cannot (a warning) |
+| `evaluation` | on a CPU evaluation Host (every card of `cards` is a CPU, as `vesta init --cpu` writes): says the models run on the CPU, small ones and slowly |
 | `yield`, `apple card` | on a Mac: launchd jobs with `KeepAlive`, and the card id of this machine |
 
 Without a `host.json` (or with one that does not load) the machine's checks still run. `--json` prints
@@ -646,7 +647,7 @@ file that does not parse is replaced only when you say so.
 | `--name NAME` | the Host's name (default: the hostname's first label) |
 | `--cookbook DIR` | where the Cookbook lives (default `~/vesta-cookbook`) |
 | `--executor berth\|local` | what starts the engines: Berth on Linux by default, `local` on a Mac |
-| `--cpu` | a CPU evaluation Host: executor `local` and the `x86-64-avx2-cpu` card, for a machine without a supported GPU |
+| `--cpu` | a CPU evaluation Host: executor `local` and the `x86-64-avx2-cpu` card, for a machine without a supported GPU; the Cookbook it creates gets a `vesta/starter.json` that puts LFM3 1.7B first, so `vesta try` answers with it |
 | `--no-service` | do not install or start the user service |
 
 Runs without the daemon (it starts one); refuses `--json`.
@@ -721,7 +722,9 @@ vesta guard --parent PID [--grace DURATION] [--parent-file PATH] [--started-fd N
 
 Internal: on a Host whose `executor` is `local` (no Berth), `vesta serve` starts every engine behind it. It runs
 COMMAND in a process group of its own, forwards `SIGTERM` and `SIGINT` to it, exits with its status, and stops it
-(`SIGTERM`, then `SIGKILL` after the grace) when the process PID exits. On macOS that exit is seen through kqueue.
+(`SIGTERM`, then `SIGKILL` after the grace) when the process PID exits. On Linux it asks the kernel for a signal at its
+parent's death (`prctl(PR_SET_PDEATHSIG)`), on macOS it sees the exit through kqueue, and a PID that is not its parent
+(after `--parent-file`) is polled.
 Refuses `--json`.
 
 | Flag | What it does |

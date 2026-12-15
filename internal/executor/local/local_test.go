@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -15,6 +16,9 @@ import (
 	"github.com/vestahq/vesta/internal/executor/executortest"
 	"github.com/vestahq/vesta/internal/guard"
 )
+
+// No test reaches the machine's docker: an Executor finds none unless a test gives it fakeDocker.
+func init() { dockerBin = "vesta-test-no-docker" }
 
 // The test binary doubles as `vesta guard`, so the guard is real.
 func TestMain(m *testing.M) {
@@ -36,10 +40,62 @@ func TestExecutorContract(t *testing.T) {
 	})
 }
 
-func TestContainerLaunchIsRefused(t *testing.T) {
+func TestContainerLaunchIsRefusedWhereDockerHasNoGPU(t *testing.T) {
+	if RunsContainers(runtime.GOOS) {
+		t.Skip("the local executor runs container launches on " + runtime.GOOS)
+	}
 	_, err := newExec(t).Start(context.Background(), executor.Spec{Name: "c", Argv: engine, Container: "c"})
 	if want := containerRefusal(runtime.GOOS, "c"); err == nil || err.Error() != want.Error() {
 		t.Fatalf("Start of a container = %v; want the refusal for %s: %v", err, runtime.GOOS, want)
+	}
+}
+
+// On Linux a container launch runs behind the guard like a host launch, and its stop leaves no labelled container: the
+// one a killed client left before the start is gone before the engine starts, and the engine's own after the stop.
+func TestContainerLaunchRunsAndItsStopRemovesTheContainer(t *testing.T) {
+	if !RunsContainers(runtime.GOOS) {
+		t.Skip("no container launches on " + runtime.GOOS)
+	}
+	docker, left := fakeDocker(t, map[string]string{"old": "c", "other": "x"})
+	e := New(Config{Bin: os.Args[0], Dir: t.TempDir(), Grace: 2 * time.Second, Docker: docker})
+	ctx := context.Background()
+	if _, err := e.Start(ctx, executor.Spec{Name: "c", Argv: engine, Container: "vesta-c"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := left(); got["old"] != "" || got["other"] != "x" {
+		t.Fatalf("containers after the start = %v; want c's leftover removed and x's kept", got)
+	}
+	addContainer(t, docker, "new", "c") // what docker run made
+	if err := e.Stop(ctx, "c"); err != nil {
+		t.Fatal(err)
+	}
+	if got := left(); len(got) != 1 || got["other"] != "x" {
+		t.Fatalf("containers after the stop = %v; want only x's", got)
+	}
+}
+
+// A labelled container with no guard here is unleased, and stopping its name removes it.
+func TestUnleasedListsContainersWithNoGuard(t *testing.T) {
+	if !RunsContainers(runtime.GOOS) {
+		t.Skip("no container launches on " + runtime.GOOS)
+	}
+	docker, left := fakeDocker(t, map[string]string{"a1": "a", "b1": "b"})
+	e := New(Config{Bin: os.Args[0], Dir: t.TempDir(), Grace: 2 * time.Second, Docker: docker})
+	ctx := context.Background()
+	if _, err := e.Start(ctx, executor.Spec{Name: "b", Argv: engine, Container: "vesta-b"}); err != nil {
+		t.Fatal(err)
+	}
+	addContainer(t, docker, "b2", "b")
+	defer e.Stop(ctx, "b")
+	got, err := e.Unleased(ctx)
+	if err != nil || !slices.Equal(got, []string{"a"}) {
+		t.Fatalf("Unleased = %v, %v; want [a]", got, err)
+	}
+	if err := e.Stop(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if c := left(); c["a1"] != "" {
+		t.Fatalf("containers = %v; want a's removed", c)
 	}
 }
 
@@ -197,11 +253,10 @@ func waitFile(path string) error {
 	return os.ErrNotExist
 }
 
-// The refusal of a container launch names the system it is on and the real reason, not a Mac's on a Linux Host.
+// The refusal of a container launch names the system it is on and the real reason, not a Mac's on every system.
 func TestContainerRefusalNamesTheOperatingSystem(t *testing.T) {
 	for goos, want := range map[string]string{
 		"darwin":  "Docker on a Mac has no Metal",
-		"linux":   "the local executor on Linux starts host launches only: containers run through Berth",
 		"freebsd": "the local executor on freebsd starts host launches only",
 	} {
 		err := containerRefusal(goos, "big")

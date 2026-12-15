@@ -38,6 +38,12 @@ func init() {
 // cpuCard is the card of `vesta init --cpu`: a CPU evaluation Host.
 const cpuCard = "x86-64-avx2-cpu"
 
+// cpuStarter is the vesta/starter.json `vesta init --cpu` gives the Cookbook it creates: LFM3 1.7B first. It has the
+// fastest CPU proof of the Registry (49.6 tok/s) and a 32K context, enough for a coding tool's prompt; the Registry has
+// no Artificial Analysis index for it, so without the file `vesta try` would pick the rated LFM2.5 2.6B, whose 8K
+// context is not.
+var cpuStarter = cookbook.SeedFile{Path: starterFile, Body: "[\"lfm3-1.7b\"]\n"}
+
 // initOpts are the flags of init.
 type initOpts struct {
 	yes, dryRun, cpu, noService bool
@@ -513,9 +519,16 @@ func runInitWith(ctx context.Context, o initOpts, env initEnv, out io.Writer) er
 	if entries, err := os.ReadDir(cookDir); err == nil && len(entries) > 0 {
 		act.say("the Cookbook is already at " + cookDir)
 	} else if err := act.do("create the Cookbook (a git repo) in "+cookDir, func() error {
-		_, err := createCookbook(cookDir)
+		var extra []cookbook.SeedFile
+		if o.cpu {
+			extra = append(extra, cpuStarter)
+		}
+		res, err := createCookbook(cookDir, extra...)
+		if res.Note != "" {
+			fmt.Fprintln(out, "note: "+res.Note)
+		}
 		return err
-	}); err != nil {
+	}, cookbookDetails(o)...); err != nil {
 		return err
 	}
 
@@ -612,6 +625,14 @@ func runInitWith(ctx context.Context, o initOpts, env initEnv, out io.Writer) er
 	}
 	fmt.Fprintf(out, "next: vesta try   (took %s)\n", env.now().Sub(start).Round(time.Second))
 	return finishErr
+}
+
+// cookbookDetails are the lines a dry run lists under the Cookbook's creation.
+func cookbookDetails(o initOpts) []string {
+	if !o.cpu {
+		return nil
+	}
+	return []string{starterFile + ": " + strings.TrimSpace(cpuStarter.Body) + " (vesta try picks LFM3 1.7B on the CPU)"}
 }
 
 // installService installs and starts the service; restart is set when host.json changed under a service that may already

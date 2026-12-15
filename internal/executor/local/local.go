@@ -1,6 +1,8 @@
-// Package local is the executor.Executor of a Host that needs no card arbiter, a Mac with one integrated GPU (ADR 0018).
-// Every engine runs behind `vesta guard`, a child of this process that outlives it, stops the engine when its parent
-// dies, and gives it a process group of its own.
+// Package local is the executor.Executor of a Host that needs no card arbiter: a Mac with one integrated GPU (ADR 0018),
+// or a Linux machine whose card is its CPU (a CPU evaluation Host). Every engine runs behind `vesta guard`, a child of
+// this process that outlives it, stops the engine when its parent dies, and gives it a process group of its own. On
+// Linux a container launch runs too: its engine is the docker client, and a stop also removes the Deployment's
+// labelled container, which a killed client leaves behind.
 package local
 
 import (
@@ -26,6 +28,7 @@ import (
 
 	"github.com/vestahq/vesta/internal/atomicfile"
 	"github.com/vestahq/vesta/internal/executor"
+	"github.com/vestahq/vesta/internal/executor/containers"
 	"github.com/vestahq/vesta/internal/guard"
 )
 
@@ -43,9 +46,17 @@ type Config struct {
 	// Room says whether s fits beside the Deployments running; without it only one Deployment runs at a time and a
 	// start stops the one running.
 	Room func(ctx context.Context, running []string, s executor.Spec) bool
+	// Docker is the docker CLI that finds and removes a Deployment's containers; "docker" when empty.
+	Docker string
 	// ps lists "pid pgid rss(KiB)" rows; tests replace it.
 	ps func(ctx context.Context) ([]psRow, error)
 }
+
+// dockerBin is the docker CLI of a Config that names none. Tests point it at one that does not exist.
+var dockerBin = "docker"
+
+// removePoll is how often a stop retries a container removal docker refused.
+const removePoll = time.Second
 
 // Executor runs Deployments behind guards. It is safe for concurrent use.
 type Executor struct {
@@ -70,18 +81,22 @@ func New(cfg Config) *Executor {
 	if cfg.ps == nil {
 		cfg.ps = psRows
 	}
+	if cfg.Docker == "" {
+		cfg.Docker = dockerBin
+	}
 	return &Executor{cfg: cfg, procs: map[string]*proc{}, subs: map[int]chan executor.Event{}}
 }
 
 type proc struct {
-	name     string
-	id       string
-	guardPID int
-	engine   int // the engine's pid, which leads its process group
-	base     uint64
-	done     chan struct{}
-	err      error
-	stopping bool
+	name      string
+	id        string
+	guardPID  int
+	engine    int // the engine's pid, which leads its process group
+	base      uint64
+	container string // the docker container of a container launch, "" for a host launch
+	done      chan struct{}
+	err       error
+	stopping  bool
 }
 
 func (p *proc) PID() int   { return p.guardPID }
@@ -99,6 +114,7 @@ type record struct {
 	GuardStart string `json:"guard_start"` // what ps says the guard's start time is: tells it from a reused pid
 	Engine     int    `json:"engine"`
 	Base       uint64 `json:"base"`
+	Container  string `json:"container,omitempty"`
 }
 
 func (e *Executor) recordPath(name string) string { return filepath.Join(e.cfg.Dir, name+".json") }
@@ -116,22 +132,22 @@ func (e *Executor) emit(ev executor.Event) {
 	}
 }
 
+// RunsContainers reports whether the local executor starts container launches on the operating system goos: on Linux
+// only, where Docker runs them on the machine itself.
+func RunsContainers(goos string) bool { return goos == "linux" }
+
 // containerRefusal is why the local executor does not start the container launch name on the operating system goos: it
 // names that system and the real reason, not the Mac's on every machine.
 func containerRefusal(goos, name string) error {
-	switch goos {
-	case "darwin":
+	if goos == "darwin" {
 		return fmt.Errorf("%s is a container launch and this Host has no Berth: Docker on a Mac has no Metal, so a container cannot use the GPU", name)
-	case "linux":
-		return fmt.Errorf("%s is a container launch and the local executor on Linux starts host launches only: containers run through Berth, "+
-			"which needs an NVIDIA card or an AMD RDNA3/RDNA4 card (vesta doctor says what this machine has)", name)
 	}
 	return fmt.Errorf("%s is a container launch and the local executor on %s starts host launches only", name, goos)
 }
 
 // Start runs s behind a guard and returns once the guard says the engine runs.
 func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, error) {
-	if s.Container != "" {
+	if s.Container != "" && !RunsContainers(runtime.GOOS) {
 		return nil, containerRefusal(runtime.GOOS, s.Name)
 	}
 	e.starts.Lock()
@@ -148,6 +164,12 @@ func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, e
 			if err := e.stop(ctx, name); err != nil {
 				return nil, err
 			}
+		}
+	}
+	// A container a killed client left under this name would make docker run refuse the name.
+	if s.Container != "" {
+		if err := containers.Remove(ctx, e.cfg.Docker, s.Name, e.cfg.Grace, removePoll); err != nil {
+			return nil, err
 		}
 	}
 	if err := os.MkdirAll(e.cfg.Dir, 0o755); err != nil {
@@ -183,7 +205,7 @@ func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, e
 		return nil, fmt.Errorf("start the guard %q: %w", e.cfg.Bin, err)
 	}
 	_ = w.Close()
-	p := &proc{name: s.Name, id: newID(), guardPID: cmd.Process.Pid, base: base, done: make(chan struct{})}
+	p := &proc{name: s.Name, id: newID(), guardPID: cmd.Process.Pid, base: base, container: s.Container, done: make(chan struct{})}
 	go func() {
 		p.err = cmd.Wait()
 		close(p.done)
@@ -212,7 +234,8 @@ func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, e
 		}
 		return nil, fmt.Errorf("start %s: %w", s.Name, ctx.Err())
 	}
-	rec := record{Name: s.Name, ID: p.id, GuardPID: p.guardPID, GuardStart: procStart(p.guardPID), Engine: p.engine, Base: base}
+	rec := record{Name: s.Name, ID: p.id, GuardPID: p.guardPID, GuardStart: procStart(p.guardPID), Engine: p.engine, Base: base,
+		Container: s.Container}
 	if b, err := json.Marshal(rec); err == nil {
 		_ = atomicfile.Write(e.recordPath(s.Name), b, 0o644)
 	}
@@ -265,7 +288,8 @@ func (e *Executor) reap(p *proc) {
 }
 
 // Stop ends the Deployment's engine: SIGTERM to its guard, which forwards it, then SIGKILL after the grace. It returns
-// once the guard has gone, and nil when nothing runs under name.
+// once the guard has gone and, on a Host that runs containers, no container labelled name is left; nil when nothing
+// runs under name.
 func (e *Executor) Stop(ctx context.Context, name string) error {
 	e.starts.Lock()
 	defer e.starts.Unlock()
@@ -280,18 +304,28 @@ func (e *Executor) stop(ctx context.Context, name string) error {
 		p.stopping = true
 	}
 	e.mu.Unlock()
-	if p == nil {
+	switch {
+	case p == nil:
+	case !first:
+		if err := waitGone(ctx, p, 0); err != nil {
+			return err
+		}
+	default:
+		e.emit(executor.Event{Kind: executor.EvDraining, Name: name, ID: p.id})
+		_ = syscall.Kill(p.guardPID, syscall.SIGTERM)
+		if err := waitGone(ctx, p, e.cfg.Grace+5*time.Second, func() {
+			_ = syscall.Kill(-p.engine, syscall.SIGKILL)
+			_ = syscall.Kill(p.guardPID, syscall.SIGKILL)
+		}); err != nil {
+			return err
+		}
+	}
+	if !RunsContainers(runtime.GOOS) || p != nil && p.container == "" {
 		return nil
 	}
-	if !first {
-		return waitGone(ctx, p, 0)
-	}
-	e.emit(executor.Event{Kind: executor.EvDraining, Name: name, ID: p.id})
-	_ = syscall.Kill(p.guardPID, syscall.SIGTERM)
-	return waitGone(ctx, p, e.cfg.Grace+5*time.Second, func() {
-		_ = syscall.Kill(-p.engine, syscall.SIGKILL)
-		_ = syscall.Kill(p.guardPID, syscall.SIGKILL)
-	})
+	// The client forwards the SIGTERM to its container; one it could not (killed after the grace), or one an earlier
+	// serve left with no guard here, is removed.
+	return containers.Remove(ctx, e.cfg.Docker, name, e.cfg.Grace, removePoll)
 }
 
 func waitGone(ctx context.Context, p *proc, limit time.Duration, kill ...func()) error {
@@ -378,8 +412,27 @@ func (e *Executor) Usage(ctx context.Context) (map[string]uint64, error) {
 	return out, nil
 }
 
-// Unleased is always empty: nothing here starts containers.
-func (e *Executor) Unleased(context.Context) ([]string, error) { return nil, nil }
+// Unleased returns the Deployments with a labelled container and no guard running here, sorted: a container whose
+// client was killed. It is empty where the local executor starts no containers.
+func (e *Executor) Unleased(ctx context.Context) ([]string, error) {
+	if !RunsContainers(runtime.GOOS) {
+		return nil, nil
+	}
+	cs, err := containers.List(ctx, e.cfg.Docker, "")
+	if err != nil || len(cs) == 0 {
+		return nil, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var out []string
+	for _, name := range cs {
+		if _, ok := e.procs[name]; !ok && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
 
 // Events streams granted, draining, freed and reattached events. The first subscriber also gets the reattached events
 // of the engines Adopt took over.
@@ -440,7 +493,7 @@ func (e *Executor) Adopt() error {
 			_ = os.Remove(f)
 			continue
 		}
-		p := &proc{name: r.Name, id: r.ID, guardPID: r.GuardPID, engine: r.Engine, base: r.Base, done: make(chan struct{})}
+		p := &proc{name: r.Name, id: r.ID, guardPID: r.GuardPID, engine: r.Engine, base: r.Base, container: r.Container, done: make(chan struct{})}
 		go func() {
 			for syscall.Kill(p.guardPID, 0) == nil {
 				time.Sleep(200 * time.Millisecond)

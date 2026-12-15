@@ -229,6 +229,24 @@ func TestRenderContainerLaunch(t *testing.T) {
 	}
 }
 
+// A container launch on a CPU card gets no --gpus: there is no GPU to give, and docker without the NVIDIA toolkit
+// refuses the flag.
+func TestRenderContainerLaunchOnACPUCard(t *testing.T) {
+	h := setup(t)
+	l := cookbook.Launch{ID: "llama.cpp-lfm3-cpu", Engine: "llama.cpp", Image: "img@sha256:ab", Port: 8080}
+	c := &cookbook.Catalog{Launches: map[string]cookbook.Launch{l.ID: l},
+		Cards: map[string]cookbook.Card{"x86-64-avx2-cpu": {Backend: cookbook.BackendCPU}, "rtx-5090-32gb": {Backend: "nvidia"}}}
+	for card, gpus := range map[string]bool{"x86-64-avx2-cpu": false, "rtx-5090-32gb": true} {
+		spec, _, err := Render(h, c, cookbook.Recipe{ID: card + "/lfm3.llama.cpp.32k", Engine: l.ID + "@ab", Card: card})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(spec.Argv, "--gpus"); got != gpus {
+			t.Errorf("%s: argv %q has --gpus %v; want %v", card, spec.Argv, got, gpus)
+		}
+	}
+}
+
 func TestRenderContainerRejectsTwoEntrypoints(t *testing.T) {
 	h := setup(t)
 	l := cookbook.Launch{

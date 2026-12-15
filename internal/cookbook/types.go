@@ -42,6 +42,29 @@ type Card struct {
 	Match   CardMatch `json:"match"`
 }
 
+// BackendCPU is the backend of a card that is the machine's CPU: it has no memory of its own to read or to fit into.
+const BackendCPU = "cpu"
+
+// CPU reports whether the card is the machine's CPU.
+func (c Card) CPU() bool { return c.Backend == BackendCPU }
+
+// Evaluation reports whether a Host with the cards ids is a CPU evaluation Host: it has cards, and each one the Catalog's
+// cards know is a CPU. Such a Host is for trying Vesta, not for daily use (`vesta init --cpu`).
+func Evaluation(ids []string, cards map[string]Card) bool {
+	known := 0
+	for _, id := range ids {
+		c, ok := cards[id]
+		if !ok {
+			continue
+		}
+		if !c.CPU() {
+			return false
+		}
+		known++
+	}
+	return known > 0
+}
+
 // CardMatch is how a program recognises the card. Vesta reads whether the card shares its memory with the CPU, which
 // changes how vLLM must load weights, and the short names `vesta doctor` matches against the machine's GPU name.
 type CardMatch struct {

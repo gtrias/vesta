@@ -19,6 +19,7 @@ import (
 	"github.com/vestahq/vesta/internal/config"
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/executor/berth"
+	"github.com/vestahq/vesta/internal/executor/local"
 	"github.com/vestahq/vesta/internal/usersession"
 )
 
@@ -59,7 +60,7 @@ const DefaultListen = "127.0.0.1:7700"
 // command that fixes it and never a sudo Vesta runs itself. h is the zero Host and cat nil when host.json did not load;
 // the checks that need them are then left out.
 func Machine(ctx context.Context, h config.Host, cat *cookbook.Catalog, env Env) []Finding {
-	var out []Finding
+	out := evaluation(h, cat)
 	out = append(out, pathDirs(h, env)...)
 	gpus, found := gpuChecks(ctx, h, cat, env)
 	out = append(out, gpus...)
@@ -422,17 +423,30 @@ func portOf(addr string) string {
 	return p
 }
 
-// executorRecipes warns when the Host's executor cannot start the container recipes of its cards.
+// evaluation says so first on a CPU evaluation Host: every card of host.json is the machine's CPU.
+func evaluation(h config.Host, cat *cookbook.Catalog) []Finding {
+	if cat == nil || !cookbook.Evaluation(h.Cards, cat.Cards) {
+		return nil
+	}
+	return []Finding{{Level: OK, Check: "evaluation", Message: fmt.Sprintf("this is a CPU evaluation Host (%s): models run on the CPU, "+
+		"small ones and slowly, to try Vesta; for daily use run it on a machine with an NVIDIA card or an Apple Silicon Mac", strings.Join(h.Cards, ", "))}}
+}
+
+// executorRecipes warns when the Host's executor cannot start the container recipes of its cards: the local executor
+// starts them on Linux only.
 func executorRecipes(h config.Host, cat *cookbook.Catalog) []Finding {
 	if cat == nil || h.ExecutorKind(runtime.GOOS) != config.ExecutorLocal {
 		return nil
 	}
 	docker, _ := needs(h, cat)
 	n := docker.own + docker.registry
-	if n == 0 {
+	switch {
+	case n == 0:
 		return []Finding{{Level: OK, Check: "executor", Message: "local: no recipe of this Host's cards runs in a container"}}
+	case local.RunsContainers(runtime.GOOS):
+		return []Finding{{Level: OK, Check: "executor", Message: fmt.Sprintf("local: %s of this Host's cards run in a container, which docker starts with no card arbiter", plural(n, "recipe"))}}
 	}
-	why := "containers need Berth on Linux, and Berth needs a supported GPU"
+	why := "the local executor runs containers on Linux only"
 	if runtime.GOOS == "darwin" {
 		why = "Docker on a Mac has no Metal, so a container cannot use the GPU"
 	}

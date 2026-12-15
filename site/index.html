@@ -297,7 +297,7 @@ usage: vesta install [--force|--cancel] [--source hf|http|peers|torrent] MODEL
 <li class="later"><span class="when">Next</span><p>Image and speech Deployments.</p></li>
 </ol></div>
 <div class="know"><h3>Good to know</h3><ul>
-<li>Linux with NVIDIA cards (daily-driven) and Apple Silicon Macs (experimental). AMD RDNA3/RDNA4, Intel and CPU-only machines are not supported yet. <a href="/docs/start/quick-start/">The requirements table</a> is the full statement.</li>
+<li>Linux with NVIDIA cards (daily-driven) and Apple Silicon Macs (experimental). AMD RDNA3/RDNA4 and Intel are not supported yet; a Linux machine without a supported GPU can try Vesta on its CPU as an evaluation Host (<code>vesta init --cpu</code>). <a href="/docs/start/quick-start/">The requirements table</a> is the full statement.</li>
 <li>The web UI is served on port 7700 with no TLS. It is meant for a tailnet and must not be exposed publicly.</li>
 <li>Install a release: <code>curl -fsSL https://getvesta.app/install.sh | sh</code>. It checks the download's sha256 and never uses sudo; <a href="/install.sh">read the script</a> first if you like. Or with Go: <code>go install github.com/vestahq/vesta/cmd/vesta@latest</code>. The source and the <a href="https://github.com/vestahq/vesta/releases">releases</a> are on <a href="https://github.com/vestahq/vesta">GitHub</a>.</li>
 </ul></div>

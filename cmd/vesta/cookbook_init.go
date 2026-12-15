@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -75,6 +76,7 @@ func cookbookInit(out io.Writer, dir string) error {
 	if err != nil {
 		return err
 	}
+	created := res.Note
 	dir = res.Dir
 	line, _ := json.Marshal(dir)
 	res.Line = `"cookbook": ` + string(line)
@@ -93,8 +95,8 @@ func cookbookInit(out io.Writer, dir string) error {
 		return printJSON(out, res)
 	}
 	fmt.Fprintf(out, "created the Cookbook in %s\n", dir)
-	if !res.Committed {
-		fmt.Fprintf(out, "note: %s\n", strings.SplitN(res.Note, "; ", 2)[0])
+	if created != "" {
+		fmt.Fprintf(out, "note: %s\n", created)
 	}
 	if set {
 		fmt.Fprintf(out, "set cookbook in %s\n", config.DefaultPath())
@@ -105,9 +107,11 @@ func cookbookInit(out io.Writer, dir string) error {
 	return nil
 }
 
-// createCookbook writes the skeleton of a Cookbook into dir (absent or empty) and makes its first commit when git has an
-// identity to commit as. It leaves host.json alone.
-func createCookbook(dir string) (cookbookInitResult, error) {
+// createCookbook writes the skeleton of a Cookbook into dir (absent or empty), with extra files on top, and makes its
+// first commit. When git has no identity to commit as (a fresh machine), the Cookbook gets one of its own, so this and
+// every later commit in it (an alias, a Draft) land and vesta serve, which reloads on a new commit, sees them; Note says
+// so. It leaves host.json alone.
+func createCookbook(dir string, extra ...cookbook.SeedFile) (cookbookInitResult, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return cookbookInitResult{}, err
@@ -126,6 +130,7 @@ func createCookbook(dir string) (cookbookInitResult, error) {
 	if seedApple {
 		files = append(slices.Clone(files), cookbook.AppleSeeds()...)
 	}
+	files = append(slices.Clone(files), extra...)
 	for _, f := range files {
 		file := filepath.Join(dir, f.Path)
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
@@ -142,12 +147,45 @@ func createCookbook(dir string) (cookbookInitResult, error) {
 	if b, err := exec.Command("git", "-C", dir, "add", "-A").CombinedOutput(); err != nil {
 		return res, fmt.Errorf("git add: %v: %s", err, strings.TrimSpace(string(b)))
 	}
+	if ident, err := ensureGitIdentity(dir); err != nil {
+		return res, err
+	} else if ident != "" {
+		res.Note = "git has no identity on this machine, so the Cookbook commits as " + ident +
+			" (git -C " + dir + " config user.name and user.email change it)"
+	}
 	if b, err := exec.Command("git", "-C", dir, "commit", "--quiet", "-m", "Create the Cookbook").CombinedOutput(); err == nil {
 		res.Committed = true
 	} else {
-		res.Note = "nothing committed (" + strings.TrimSpace(string(b)) + "): set user.name and user.email, then commit"
+		res.Note = joinNotes(res.Note, "nothing committed ("+strings.TrimSpace(string(b))+"): set user.name and user.email, then commit")
 	}
 	return res, nil
+}
+
+// ensureGitIdentity gives the repository dir a committer identity of its own when git has none for it (`git var
+// GIT_COMMITTER_IDENT` fails: no user.email, and a host name git cannot make one from): the user's name, and
+// user@host as the address. It returns the identity it set, or "" when git already had one.
+func ensureGitIdentity(dir string) (string, error) {
+	if exec.Command("git", "-C", dir, "var", "GIT_COMMITTER_IDENT").Run() == nil {
+		return "", nil
+	}
+	name := "vesta"
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		name = u.Username
+	}
+	if b, err := exec.Command("git", "-C", dir, "config", "user.name").Output(); err == nil && strings.TrimSpace(string(b)) != "" {
+		name = strings.TrimSpace(string(b))
+	}
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		host = "localhost"
+	}
+	email := nonNameChar.ReplaceAllString(strings.ToLower(name), "-") + "@" + host
+	for _, kv := range [][2]string{{"user.name", name}, {"user.email", email}} {
+		if b, err := exec.Command("git", "-C", dir, "config", kv[0], kv[1]).CombinedOutput(); err != nil {
+			return "", fmt.Errorf("git config %s: %v: %s", kv[0], err, strings.TrimSpace(string(b)))
+		}
+	}
+	return name + " <" + email + ">", nil
 }
 
 // requireEmptyDir refuses a dir that holds anything, or that is not a directory. A dir that does not exist passes.

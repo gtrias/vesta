@@ -551,3 +551,34 @@ func TestFitIsUnknownWhenTheCardCannotBeRead(t *testing.T) {
 		t.Errorf("with a sample of no memory: Fit = %+v, %v; want unknown", got, err)
 	}
 }
+
+// A CPU card has no memory of its own to read or to contest: with no GPU sample, or a sample of no memory, a recipe the
+// Registry proved on it fits, and a start is not told that vesta doctor has the cause.
+func TestFitOnACPUCardNeedsNoGPUSample(t *testing.T) {
+	cat := catalog(t, 0, true)
+	card := cat.Cards["rtx-5090-32gb"]
+	card.Backend = cookbook.BackendCPU
+	cat.Cards["rtx-5090-32gb"] = card
+	h := host(t)
+	st := store(t)
+	putWeights(t, h, 100)
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.Local)
+	for _, sample := range []bool{false, true} {
+		if sample {
+			fit.PinNow(t, at.Add(time.Second))
+			if err := st.AddSample(telemetry.Sample{At: at, Host: "alpaca", VRAMTotal: 0}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := fit.Fit(h, roomy, cat, st, "m.basalt.64k"); err != nil || got.Fits != "yes" {
+			t.Errorf("sample %v: Fit = %+v, %v; want yes", sample, got, err)
+		}
+		r, err := cat.Resolve("m.basalt.64k", h.Cards)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, err := fit.Of(h, roomy, cat, st, r); err != nil || v.CardUnread || v.Card != "" {
+			t.Errorf("sample %v: Verdict card = %q, unread %v, %v; want neither", sample, v.Card, v.CardUnread, err)
+		}
+	}
+}
