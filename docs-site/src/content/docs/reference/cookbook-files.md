@@ -72,6 +72,22 @@ appended when a recipe has an `adapter` (`{"weights": "org/repo@<revision>", "pa
 adapter's path in the container. Both are Vesta's own extensions, as is the recipe's `adapter`; native engine profiles
 and frozen launches take no adapter.
 
+### Image and speech-to-text engines
+
+A profile or frozen launch may declare a `capability`, Vesta's own field and not part of the launch's pin: `"image"`
+(served on `POST /v1/images/generations`) or `"transcribe"` (served on `POST /v1/audio/transcriptions`). Without one, a
+model is chat when its Dialect honours an effort level, and is otherwise not classified (embeddings, rerank,
+classification). A model with a `capability` is served only on its own route, is not a chat model (no Harness section
+lists it) and cannot share a Pool with models of another Capability (`vesta cookbook check` refuses the Pool). Only
+`image` and `transcribe` exist; text to speech is not served.
+
+Engines such as stable-diffusion.cpp's and whisper.cpp's servers have no `/v1/models`, so the profile names a `ready`
+probe (`{"health": "/health", "model": "<name>"}`: Vesta waits for the health path to answer 200 and serves `model`),
+and the engine's own route must be the one the endpoint forwards to (whisper.cpp's `--inference-path
+/v1/audio/transcriptions`). A transcription Deployment is one speech model, an image Deployment one checkpoint with its
+other files pinned in the same recipe. They are Deployments like the others: a Host runs one at a time (see the
+[glossary](/docs/concepts/glossary/#deployment)), so a request for one stops the model that holds the card.
+
 A profile or frozen launch that names an `api_key` makes Vesta start its engine with a key of its own. Without one the
 engine listens on loopback with no key, so any local process, or a web page in the Host's browser, can talk to it
 directly and skip the Clients' keys and the telemetry. Vesta makes a new random key (256 bits, hex) at every start, tells

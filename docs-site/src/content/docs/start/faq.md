@@ -37,7 +37,10 @@ other machine can also call a Host's endpoint with a Client's key. The endpoint 
 
 ## Does it serve images or speech?
 
-Not yet. Chat, embeddings and rerank have Recipes and Proofs; image and speech Deployments are not built.
+Yes, with an engine profile and recipes of your own: no Recipes or Proofs ship for them yet. The endpoint serves
+`POST /v1/images/generations` and `POST /v1/audio/transcriptions` (speech to text; text to speech is not served). They are
+Deployments like any other, so a Host runs one at a time: a request for an image model stops the chat model that holds the
+card, and the next chat request loads it back. See [Cookbook files](/docs/reference/cookbook-files/#image-and-speech-to-text-engines).
 
 ## What does it do when a game starts?
 

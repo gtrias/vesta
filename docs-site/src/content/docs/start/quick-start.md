@@ -15,7 +15,7 @@ What Vesta runs on. This table is the one statement of support; the landing page
 | Linux x86-64 with no supported GPU (Intel, older AMD, none) | Evaluation only | Docker. `vesta init --cpu` runs small models on the CPU, slowly; `vesta try` answers with LFM3 1.7B |
 | Windows | Not supported | |
 
-Not built yet: image and speech Deployments.
+Image and speech-to-text models run as Deployments too, from an engine profile of your own; no recipes ship for them yet.
 
 ## Install and run
 

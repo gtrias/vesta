@@ -1,6 +1,6 @@
 # Image and speech Deployments
 
-Status: proposal, for Genar's review. Design only; no code. Closes README roadmap item 4 once approved and built.
+Status: built (the endpoint, Cookbook and docs parts); the follow-ups at the end are not.
 
 ## Problem
 
@@ -22,69 +22,57 @@ not route and Fit cannot reason about.
 2. **One model per Deployment** ([ADR 0006](../adr/0006-one-model-per-deployment.md)) applies unchanged. A diffusion
    Deployment is one checkpoint (with its VAE and text encoder as pinned parts of the same recipe); a speech Deployment is
    one Whisper model. No server-side model switching.
-3. **They share cards the way LLM Deployments do: through the Executor, with no special case.** A card is held by
-   Deployments; image and speech Deployments are Deployments. Fit sums their memory like any recipe's.
-4. **Capability decides the route.** Each recipe/launch declares a Capability (`chat`, `embed`, `image`, `transcribe`);
-   Pools are already per Capability. The endpoint maps `/v1/images/generations` to `image` and
+3. **They take the card the way LLM Deployments do: through the Executor, one Deployment at a time** (see Sharing
+   cards).
+4. **Capability decides the route.** A launch or profile declares `capability` (`image` or `transcribe`); a chat model
+   is still told by its Dialect. The endpoint maps `/v1/images/generations` to `image` and
    `/v1/audio/transcriptions` to `transcribe`, resolves the model name with `fleet.Route`, and forwards to the Host that
-   runs it ([ADR 0008](../adr/0008-endpoints-forward-to-the-host-that-runs-the-model.md)). Dialects stay for chat only:
-   both engines get `passthrough`.
+   runs it ([ADR 0008](../adr/0008-endpoints-forward-to-the-host-that-runs-the-model.md)). Dialects stay for chat only.
 
 ## Sharing cards
 
-LLM Deployments are long-lived and large; image and speech ones are bursty and mostly idle. Three options:
+A Host runs one Deployment ([ADR 0011](../adr/0011-pools-prefer-the-deployment-that-holds-the-card.md)): the Executor
+gives the card to one at a time, and a request for another model switches. This design leaves that alone, and an image or
+transcription model is one more Deployment. I first wrote that image and speech models would sit next to a chat model
+on the card and that Fit would refuse a start that does not fit; the Manager does not work that way, and this section
+is corrected.
 
-| Option | Behavior | Verdict |
-| --- | --- | --- |
-| A. Treat as any Deployment | Holds its memory until stopped; Fit refuses if the card is full | Chosen first: no new mechanism, correct, wasteful |
-| B. Park when idle | Executor parks it (Berth park / `cuda-checkpoint`) after an idle period and restores on request | Next step; needs the Executor's park, not the engine's own sleep (ADR 0006) |
-| C. Evict LLMs for it | Endpoint stops an LLM to serve an image request | Rejected: surprising, violates "Executor decides what holds a card" |
+Owner's decision: plain Deployments first, idle parking later. In practice:
 
-Ship A, then B. Under B the endpoint's first request to a parked Deployment waits for the restore and the reply carries
-the wait in telemetry. Fit's verdict for these recipes states the peak (diffusion activation memory grows with
-resolution and batch) as a measured value after the first proof, an estimate before it.
+- A request for an image or transcription model stops the model that holds the card (after the requests it serves
+  finish: `Acquire` holds a Deployment while it answers) and loads this one. The next chat request switches back. Each
+  switch costs a load and the chat Client's prompt cache.
+- Nothing is lost to idle image models: they hold the card only while they are the Deployment that holds it.
+
+Follow-up, not built: parking (Berth's park or `cuda-checkpoint`, not the engine's own sleep, ADR 0006) would let a
+chat model stay loaded in RAM while the image model runs, so the switch back is a restore, not a load. Running both
+models on the card at once is a different change to the Manager's one-Deployment rule and is not proposed here.
 
 ## Recipes and proofs
 
-- Engine profiles `sd-cpp` and `whisper-cpp` (native, pinned by launch digest like Basalt).
-- Recipe fields stay the registry's; the Capability and its default request shape (image size and steps; audio format)
-  are Vesta extensions in the Cookbook, as adapters already are.
-- Proof gates replace the chat ones: the process answers `/health`; one fixed prompt produces a non-empty PNG of the
-  requested size (image); one fixed WAV clip transcribes to text within a word-error bound (speech). Measured speed is
-  seconds per image at a stated size and steps, and real-time factor. Published only when proven, as for chat recipes.
+- Engine profiles are the Cookbook's, as for any engine ([ADR 0016](../adr/0016-registry-is-shared-cookbook-is-yours.md)):
+  Vesta ships none for `sd.cpp` or `whisper.cpp`. A profile declares `capability` and a `ready` probe (neither engine
+  has `/v1/models`); the documentation shows the shape.
+- Proofs: the existing gates test chat, so image and transcription recipes are Drafts. Proof gates for them (a fixed
+  prompt yields a PNG of the requested size; a fixed clip transcribes within a word-error bound) are a follow-up.
 - Exams ([ADR 0017](../adr/0017-exams-decide-pool-membership.md)) apply to chat Roles only.
 
 ## Surfaces
 
-- CLI: `vesta up` / `down` / `ps` / `fit` work unchanged on these recipes. `ps` and the Models view show the Capability.
-  No new commands; `docs-site` reference gains only the Capability column and the two endpoint routes.
-- Endpoint: two new routes, request ids, telemetry and peer forwarding as for chat. Request bodies pass through
-  unmodified (large multipart audio is streamed, not buffered whole).
-- Web UI: Models cards show an image or speech badge; no playground in the first cut.
-- Telemetry: per request, duration and bytes in and out; tokens do not apply, so those columns are empty.
+- Endpoint: `POST /v1/images/generations` (JSON, forwarded as it is with the model renamed to the served one) and
+  `POST /v1/audio/transcriptions` (`multipart/form-data`; the `model` field is renamed and every other part is copied
+  unchanged, so the audio is read once under the body limit, 64 MiB by default, not streamed). A model that declares
+  another Capability is refused with a 400 naming the right route, before any Deployment starts. Request ids, telemetry
+  (API `images` or `transcriptions`; token columns stay empty) and forwarding to a peer work as for chat; the multipart
+  Content-Type and boundary reach the peer and the engine as sent.
+- Pools: members of one Pool share one Capability, so `vesta cookbook check` refuses a Pool that mixes chat, image,
+  transcription and other models.
+- Not changed: the CLI, the web UI and the Harness sections (an image or transcription model is not a chat model, so no
+  Harness lists it).
 
-## Work breakdown (one PR each)
+## Work breakdown
 
-1. Capability on recipes/launches and per-Capability routing in `fleet.Route` and the endpoint (no engines yet; tested
-   with a fake engine).
-2. `whisper-cpp` profile, proof gates, recipe.
-3. `sd-cpp` profile, proof gates, recipe.
-4. Idle park (option B).
-5. Docs, README roadmap line and "Not built yet" note removed.
-
-## Open decision for Genar: do image and speech Deployments wait for idle parking?
-
-Each GPU card has a fixed amount of memory, and a running Deployment keeps its share until it is stopped. An image or
-speech model is used a few times an hour but, once started, would hold its memory the whole time, even when idle.
-That memory is then not available to a chat model.
-
-- **Start them as plain Deployments (option A), add idle parking later.** Works at once and needs no new mechanism. The
-  cost: while an image or speech model is up, the card has less room for chat models, and Fit refuses a start that
-  does not fit. You stop one by hand to get the room back.
-- **Build idle parking first (option B).** An idle image or speech model is moved out of the card by itself and brought
-  back on its next request, which then waits a few seconds. Cards stay free, but the feature arrives later and needs more
-  work first.
-
-Recommendation: option A first, so the feature exists, then option B. On a card with enough spare memory next to its
-chat model (check with `vesta fit` on alpaca and vicuna) A is fine as is; only if you expect to run image or speech
-models next to a chat model that already fills the card is parking a prerequisite.
+1. Capability on launches and profiles, per-Capability routes and refusals in the endpoint, the Pool check: built.
+2. Docs (reference, FAQ, glossary, README): built.
+3. Follow-ups: proof gates for the two Capabilities, idle parking, a Capability column in `vesta ps` and the web UI,
+   shipped engine profiles once an engine build is pinned and proven on our cards.
