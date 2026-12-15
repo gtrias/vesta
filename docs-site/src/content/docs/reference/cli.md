@@ -533,7 +533,7 @@ vesta serve
 Runs the daemon: the endpoint on port 7700 (and every `listen` address), the control socket
 `~/.local/state/vesta/control.sock`, the web UI at `/ui/`. It takes no flags, refuses `--json`, and holds a lock so only
 one runs per user. It runs as the systemd user unit `vesta.service`, or on a Mac as the LaunchAgent `app.getvesta.vesta`; see
-[Set up a Host](/docs/start/set-up-a-host/).
+[Set up a Host](/docs/start/set-up-a-host-by-hand/).
 A Cookbook or Registry commit that fails to load does not stop it; the failure shows in `vesta ps` and `vesta metrics`.
 
 ### `vesta berth`

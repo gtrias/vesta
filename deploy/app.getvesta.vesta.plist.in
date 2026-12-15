@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Vesta control plane (vesta serve) as a LaunchAgent of the logged-in user: the macOS counterpart of vesta.service.
      launchd does not expand ~ or %h, so install it with: sed "s|@HOME@|$HOME|g" app.getvesta.vesta.plist.in
-     > ~/Library/LaunchAgents/app.getvesta.vesta.plist (README, "Set up a Host"). -->
+     > ~/Library/LaunchAgents/app.getvesta.vesta.plist (README, "Set up a Host by hand"). -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>
