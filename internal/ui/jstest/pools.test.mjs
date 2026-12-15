@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clientShares, memberUse, nextAnswer, nowLabel, poolHTML, keptText, poolSummary, reasonCounts, recentMember, signalsText, totalRequests } from "../assets/pools.js";
+import { examTags, clientShares, memberUse, nextAnswer, nowLabel, poolHTML, keptText, poolSummary, reasonCounts, recentMember, signalsText, totalRequests } from "../assets/pools.js";
 
 const local = (alias, host, now, extra = {}) => ({ alias, plan: "", host, recipe: `r/${alias}`, now, requests: {}, checks: [], ...extra });
 const provider = (alias, plan, now, extra = {}) => ({ alias, plan, host: "", recipe: "", now, requests: {}, calls: 0, tokens: 0, checks: [], ...extra });
@@ -112,4 +112,16 @@ test("a Pool's section shows each member's signals and each Role's kept share", 
   assert.equal(html.match(/class="msig/g).length, 1, "a member with no steps has no line");
   assert.match(html, /<b class="num">75%<\/b> kept/);
   assert.match(html, /no steps/);
+});
+
+test("a member's Exam status shows per Role, escaped, with the why in the title", () => {
+  assert.equal(examTags([]), "");
+  assert.equal(examTags(undefined), "");
+  const html = examTags([{ harness: "omp", role: "default", exam: "main", status: "failed", why: "under <the> bar" },
+    { harness: "omp", role: "task", exam: "main", status: "reference", why: "the model the Role uses now" }]);
+  assert.ok(html.includes("default: exam failed") && html.includes("task: exam reference") && html.includes("under &lt;the&gt; bar"));
+  assert.ok(html.includes(`class="tag need"`) && html.includes(`class="tag "`));
+  const pool = poolHTML({ name: "p", members: [{ alias: "inkling", recipe: "r", host: "dev", now: "ready", requests: {}, checks: [],
+    exams: [{ role: "default", exam: "main", status: "passed", why: "ok" }] }], roles: [], clients: [], recent: [], advice: [] });
+  assert.ok(pool.includes("default: exam passed") && pool.includes("mexam"));
 });

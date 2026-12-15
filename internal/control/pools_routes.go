@@ -116,6 +116,18 @@ type PoolMember struct {
 	Checks []roles.Check `json:"checks"`
 	// Holders are the Harnesses that hold a Provider member's Plan, so may call it.
 	Holders []string `json:"holders"`
+	// Exams are what the Exam covering each Role of this Pool says of the member: passed, failed, missing or stale
+	// against the Role's bar (the reference, the model the Role uses now, is marked so). Empty for a Role no Exam covers.
+	Exams []MemberExam `json:"exams"`
+}
+
+// MemberExam is one Role's Exam status of a Pool member.
+type MemberExam struct {
+	Harness string `json:"harness"`
+	Role    string `json:"role"`
+	Exam    string `json:"exam"`
+	Status  string `json:"status"`
+	Why     string `json:"why"`
 }
 
 // poolsRoutes registers GET /pools, the report behind vesta pools: this Host's, or with ?fleet=1 the Fleet's, which
@@ -177,6 +189,7 @@ func localPools(ctx context.Context, d Deps, since time.Time, fleetWide bool) ([
 		current, _ = d.HarnessRoles()
 	}
 	choices := roles.Recommend(cat, states, current)
+	roles.Attach(choices, cat, d.Host.Cookbook)
 	running := map[string]string{} // recipe -> "ready" or "loading", for this Host's Deployments
 	for _, st := range d.Manager.List() {
 		switch st.State {
@@ -295,10 +308,11 @@ func mergePools(hosts [][]PoolReport) []PoolReport {
 		for j := range rep.Members {
 			rep.Members[j].Signals = signals[j]
 		}
+		rep.fillExams()
 		for j, k := range rep.Kept {
 			rep.Kept[j] = roleShare(k.Harness, k.Role, k.Steps, k.Kept)
 		}
-		rep.Advice = poolAdvice(rep.Members)
+		rep.Advice = rep.advice()
 		rep.Clients = slices.SortedFunc(maps.Values(clients), func(a, b telemetry.PoolClient) int {
 			return cmp.Or(cmp.Compare(b.Requests, a.Requests), cmp.Compare(a.Client, b.Client))
 		})
@@ -364,7 +378,8 @@ func poolReport(d Deps, cat *cookbook.Catalog, name string, speeds map[string]te
 		rep.Members = append(rep.Members, m)
 	}
 	rep.Avoidable = avoidable(rep.Members, switches)
-	rep.Advice = poolAdvice(rep.Members)
+	rep.fillExams()
+	rep.Advice = rep.advice()
 	if rep.Clients, err = d.Store.PoolClients(d.Host.Name, name, since); err != nil {
 		return PoolReport{}, err
 	}
@@ -430,6 +445,39 @@ func avoidable(members []PoolMember, switches []telemetry.Switch) map[string]int
 			continue
 		}
 		out[sw.Client]++
+	}
+	return out
+}
+
+// fillExams sets each member's Exams from the Exam status the Pool's Roles carry (this Host's Cookbook's).
+func (rep *PoolReport) fillExams() {
+	for i := range rep.Members {
+		rep.Members[i].Exams = []MemberExam{}
+		for _, c := range rep.Roles {
+			if c.Exam == nil {
+				continue
+			}
+			for _, e := range c.Exam.Members {
+				if e.InPool && e.Member == rep.Members[i].Alias {
+					rep.Members[i].Exams = append(rep.Members[i].Exams,
+						MemberExam{Harness: c.Harness, Role: c.Role, Exam: c.Exam.Exam, Status: e.Status, Why: e.Why})
+				}
+			}
+		}
+	}
+}
+
+// advice is poolAdvice followed by what the Exams covering the Pool's Roles advise: which candidate to add, which
+// member fails its bar, and the order the reports favour.
+func (rep PoolReport) advice() []string {
+	out := poolAdvice(rep.Members)
+	for _, c := range rep.Roles {
+		if c.Exam == nil {
+			continue
+		}
+		for _, a := range c.Exam.Advice {
+			out = append(out, fmt.Sprintf("%s Role %s, Exam %s: %s", c.Harness, c.Role, c.Exam.Exam, a))
+		}
 	}
 	return out
 }

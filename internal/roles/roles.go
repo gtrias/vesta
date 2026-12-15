@@ -22,6 +22,9 @@ type Choice struct {
 	Why     string `json:"why"`
 	Change  bool   `json:"change"`  // Model is not Current
 	Skipped []Skip `json:"skipped"` // the members ahead of Member that the Strategies dropped
+	// Exam is what the Exam covering this Role says of its Pool's members; nil when no Exam covers it, and until Attach
+	// fills it.
+	Exam *RoleExam `json:"exam,omitempty"`
 }
 
 // Skip is a member the Strategies dropped, and why.

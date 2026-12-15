@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  auditionHTML, auditionsByRole, choiceRowHTML, groupRows, harnessesOf, judgePath, judgeTitle, pairHTML, pairText,
+  auditionHTML, auditionsByRole, choiceRowHTML, examHTML, groupRows, harnessesOf, judgePath, judgeTitle, pairHTML, pairText,
   isUndoKey, pctText, pickOfKey, saveConfirmText, saveNoteHTML, saveReasons, undoLabel, tallyText, tieOrWin, unpricedNote, unreachableText, usdText, verdictBody,
 } from "../assets/roles.js";
 import { seconds } from "../assets/format.js";
@@ -192,4 +192,24 @@ test("each Audition card's buttons say whose they are, starting with their visib
   assert.ok(html.includes(`aria-label="Judge ${audition.candidate} for ${audition.role}"`));
   assert.ok(html.includes(`aria-label="Save to Cookbook: ${audition.candidate} for ${audition.role}"`));
   assert.ok(html.includes(`role="group" aria-label="Actions for ${audition.candidate} for ${audition.role}"`));
+});
+
+test("a Role an Exam covers shows each Pool member's status and the advice, escaped; one it does not shows nothing", () => {
+  assert.equal(examHTML(undefined), "");
+  const html = examHTML({
+    exam: "main", reference: "anthropic/opus", advice: ["glimmer solves 74 %: add as last member <now>"],
+    members: [
+      { member: "inkling", candidate: "inkling", in_pool: true, status: "passed", why: "clears the bar" },
+      { member: "atlas", candidate: "atlas", in_pool: true, status: "missing", why: "no saved report" },
+      { member: "max:sonnet", candidate: "anthropic/sonnet", in_pool: true, status: "failed", why: "completes 20 % <low>" },
+      { member: "", candidate: "glimmer", in_pool: false, status: "passed", why: "clears the bar" },
+    ],
+  });
+  assert.ok(html.includes("inkling: exam passed") && html.includes("atlas: exam missing") && html.includes("max:sonnet: exam failed"));
+  assert.ok(html.includes(`class="tag need" data-exam-status="failed"`) && html.includes(`class="tag q" data-exam-status="missing"`));
+  assert.ok(html.includes("completes 20 % &lt;low&gt;") && html.includes("add as last member &lt;now&gt;"));
+  assert.ok(!html.includes("glimmer: exam"), "a candidate outside the Pool has advice, no tag");
+  const row = choiceRowHTML({ harness: "omp", role: "default", current: "", model: "", change: false, why: "w", skipped: [],
+    exam: { exam: "main", reference: "r", members: [], advice: [] } });
+  assert.ok(row.includes(`data-exam="main"`));
 });

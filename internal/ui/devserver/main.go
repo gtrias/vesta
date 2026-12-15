@@ -505,6 +505,15 @@ func run() error {
 		if _, err := seedExams(dir, cookbookDir); err != nil {
 			return err
 		}
+		if fleeted(*fixture) {
+			seeded, err := cookbook.Load(cookbookDir, "cookbook")
+			if err != nil {
+				return err
+			}
+			if err := seedExamReports(cookbookDir, seeded); err != nil {
+				return err
+			}
+		}
 	}
 	if err := gitInit(cookbookDir, filepath.Join(dir, "cookbook-origin.git")); err != nil {
 		return err
@@ -542,7 +551,7 @@ func run() error {
 		}
 	}
 
-	h := config.Host{Name: host, Cards: []string{cardID}, Store: filepath.Join(dir, "store"), Yield: []string{"idol-demo.service"}}
+	h := config.Host{Name: host, Cookbook: cookbookDir, Cards: []string{cardID}, Store: filepath.Join(dir, "store"), Yield: []string{"idol-demo.service"}}
 	if err := writeStore(h.Store); err != nil {
 		return err
 	}
@@ -596,7 +605,7 @@ func run() error {
 		return err
 	}
 	mux := w.Mux
-	auditionRoutes(mux, keys, *fixture, liveCat)
+	auditionRoutes(mux, keys, *fixture, liveCat, cookbookDir)
 
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	code, _ := codes.Create("dev-browser")
