@@ -100,6 +100,10 @@ type Step struct {
 	Override   string    `json:"override"` // "", OverridePicked or OverrideOff
 	Outcome    string    `json:"outcome"`  // "ok", "error", "cancelled"
 	DurationMS int64     `json:"duration_ms"`
+	// Session and Cwd name the Harness session the call belonged to and the directory it ran in, "" when the Harness
+	// did not say. Neither is content: they let a failed Step point at the work it was part of.
+	Session string `json:"session,omitempty"`
+	Cwd     string `json:"cwd,omitempty"`
 }
 
 // Sample is one reading of a Host's hardware, taken while a Deployment is active or, with Deployment "", while none is.

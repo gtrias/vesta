@@ -136,3 +136,55 @@ func TestRolesKeptIsTheShareOfStepsVestaChoseAndTheOwnerKept(t *testing.T) {
 		t.Errorf("share of nothing = %v", s)
 	}
 }
+
+func TestMemberKeptCountsOverriddenAndRetriedStepsAsNotKept(t *testing.T) {
+	st := openTestStore(t)
+	t0 := time.Now().Add(-time.Hour)
+	addSteps(t, st,
+		stepAt(t0, 0, func(x *Step) { x.Outcome = "error" }), // retried 5 s later: not kept
+		stepAt(t0, 6, nil), // kept
+		stepAt(t0, 300, func(x *Step) { x.Override, x.Model = OverridePicked, "anthropic/claude-opus-5-5" }),
+		stepAt(t0, 900, func(x *Step) { x.Outcome = "cancelled" }),
+		stepAt(t0, 1200, nil),
+		stepAt(t0, 1300, func(x *Step) { x.Role = "task" }),
+		stepAt(t0, 1300, func(x *Step) { x.Pool, x.Member = "", "" }),
+	)
+	got, err := st.MemberKept("h", t0.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g, want := got[RoleMember{"default", "auto", "inkling"}], (Kept{Steps: 5, Kept: 2}); g != want {
+		t.Errorf("default/auto/inkling = %+v, want %+v", g, want)
+	}
+	if g, want := got[RoleMember{"task", "auto", "inkling"}], (Kept{Steps: 1, Kept: 1}); g != want {
+		t.Errorf("task/auto/inkling = %+v, want %+v", g, want)
+	}
+	if len(got) != 2 {
+		t.Errorf("a Step with no Pool counts for no member: %v", got)
+	}
+}
+
+func TestStrugglesListSessionStepsWithASignal(t *testing.T) {
+	st := openTestStore(t)
+	t0 := time.Now().Add(-time.Hour)
+	in := func(x *Step) { x.Session, x.Cwd = "s1", "/src/vesta" }
+	addSteps(t, st,
+		stepAt(t0, 0, func(x *Step) { in(x); x.Outcome = "error" }), // failed, then retried
+		stepAt(t0, 6, in), // fine
+		stepAt(t0, 300, func(x *Step) { in(x); x.Override, x.Model = OverridePicked, "anthropic/claude-opus-5-5" }),
+		stepAt(t0, 900, func(x *Step) { x.Outcome = "cancelled" }), // no session reported: no use for an Exercise
+	)
+	got, err := st.Struggles("h", t0.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %+v, want the failed and the overridden Step", got)
+	}
+	if !reflect.DeepEqual(got[0].Signals, []string{SignalError, SignalRetried}) || got[0].Session != "s1" || got[0].Cwd != "/src/vesta" {
+		t.Errorf("first = %+v", got[0])
+	}
+	if !reflect.DeepEqual(got[1].Signals, []string{SignalOverride}) {
+		t.Errorf("second = %+v", got[1])
+	}
+}

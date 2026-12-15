@@ -5,7 +5,7 @@
 // keeps being managed: Vesta records its choice in the session, and /new keeps the model Vesta left. `/vesta off`
 // stops all of it for the process (the model stays as it is), `/vesta on` resumes and applies the Choice at once, and
 // `/vesta` alone toggles. It reports every call omp makes, never its content: a call to a cloud Provider, and for each
-// call the Role it was made for and whether the user put another model in place of Vesta's Choice (`override`), so
+// call the Role it was made for, the session and directory it belongs to, and whether the user put another model in place of Vesta's Choice (`override`), so
 // Vesta can measure how often its choice was kept. When Vesta does not answer within 300 ms, omp keeps the model its config gives
 // the Role and Vesta is not asked again for 30 s. The model is set for the session only: omp's config is never
 // changed.
@@ -207,6 +207,8 @@ export default function vesta(pi: ExtensionAPI) {
 				ttft_ms: Math.round(m.ttft ?? 0),
 				duration_ms: Math.round(m.duration ?? 0),
 				effort: pi.getThinkingLevel() ?? "",
+				session: ctx.sessionManager.getSessionId(),
+				cwd: ctx.sessionManager.getCwd(),
 			},
 			REPORT_MS,
 			false,

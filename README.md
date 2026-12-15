@@ -733,7 +733,8 @@ omp applies its claimed Roles by itself. `vesta clients sync` writes `extensions
 
 The extension uses two endpoint routes with omp's Client key: `POST /v1/vesta/choose` (`{"role": "default"}`, answers
 the Role's Choice as `vesta roles` shows it, 404 for a Role the Cookbook does not claim for that Harness) and `POST
-/v1/vesta/report`.
+/v1/vesta/report`. A report also names the omp session and directory the call belongs to (an id and a path, never
+content), which `vesta exam propose` reads.
 
 The web UI's Roles view starts with the Plans card (what `vesta plans` shows: per Plan its quota used against Pace, what
 that does to its models in words, when the window resets and its ceiling, a stale reading marked), then shows, per
@@ -900,6 +901,26 @@ served the Attempts (they run one at a time) per solved task. `--save` commits i
 `vesta/exams/<exam>/reports/<role>/<model>.json`, with the Exam's hash and a digest of the candidate's recipe and launch
 pin. `vesta exam reports [EXAM]` lists the saved ones; a report is `stale` when the Exam's Exercises changed or the
 candidate's launch did (a new quant or engine bump).
+
+### Online signals close the loop
+
+An Exam predicts; the Steps Harnesses report say whether the prediction held. `vesta exam calibrate [--exam main]
+[--since 7d] [--pass 0.5] [--min-steps 20] [--kept 0.6]` sets each saved report beside what the owner did with its
+candidate as that report's Role: of the Steps the candidate was chosen for, the share the owner kept (not overridden, not
+cancelled, not retried; [Was Vesta's choice right?](#was-vestas-choice-right)). A report passes the Role's bar in
+`bars.json` when the report of the model it was measured against is saved too; else it passes when its Probe passed and
+its better Harness mode completed at least `--pass` of the Attempts. A passed report whose member got at least
+`--min-steps` Steps and had fewer than `--kept` of them kept is `contested`: `exam passed, online poor`, with the
+Exercises it did not solve every time to look at first and the commands that re-run the Exam. It is never an automatic
+Pool edit, and a failed Exam still only warns. Other statuses: `confirmed`, `unconfirmed` (too few Steps), `failed`,
+`stale`.
+
+`vesta exam propose [--exam main] [--since 7d]` lists the omp sessions that struggled (an override, a cancel, a retry or an
+error) in a repo of the Exam, so the Exam follows what went wrong: the extension reports each call's session id and
+directory with its Step. A session is `ready` when its file is on this Host, a commit from before it started exists and
+the owner made a fix commit while it ran, and then prints the `vesta exam add --session` command that makes its
+Exercise from the session's task, that start commit and that fix; otherwise it says what is missing. Nothing is added
+until you run it.
 
 `vesta exam add EXAM` takes exactly one entry
 point (`--repo PATH` is the repository, the current directory by default):
@@ -1225,6 +1246,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
 - `exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600] [--judge-timeout 600] [--seed N]`: grade the Attempts by each Exercise's check or a judge of another family, and list the ones a human should check ([Exams](#exams)).
 - `exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE] [--reference MODEL] [--harness VERSION] [--remote] [--save]`, `exam reports [EXAM]`: make the Exam report (metrics, cost per solved task with GPU time), save it to the Cookbook, list saved reports with their stale state ([Exams](#exams)).
+- `exam calibrate [--exam main] [--since 7d] [--pass 0.5] [--min-steps 20] [--kept 0.6]`, `exam propose [--exam main] [--since 7d]`: set each saved report beside the share of Steps the owner kept (`contested` when it passed but does poorly online), and list the failed sessions of the Exam's repos that could become Exercises ([Online signals close the loop](#online-signals-close-the-loop)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls [EXAM]`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams or the Exercises of one ([Exams](#exams)).
 - `exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--check CMD] [--build CMD] [--kind KIND]`, `exam rm EXAM ID...`: add your own Exercise to an Exam, verified like a built one, as its next version, or take Exercises out ([Write your own Exercises](#write-your-own-exercises)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends, and for a Role an Exam covers each Pool member's Exam status and advice.
