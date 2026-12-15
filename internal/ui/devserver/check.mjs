@@ -690,7 +690,8 @@ try {
   await page.locator("#req-rows .poolref").first().waitFor({ timeout: 10000 });
   const chipPool = (await page.locator("#req-rows .poolref").first().textContent()) ?? "";
   await page.locator("#req-rows .poolref").first().click();
-  await page.locator(`#pool-h-${chipPool}`).waitFor({ timeout: 15000 });
+  // The heading is drawn from the last data before the refresh lands and takes focus only after it: wait for the focus.
+  await page.waitForFunction((id) => document.activeElement?.id === id, `pool-h-${chipPool}`, { timeout: 15000 }).catch(() => {});
   check((await page.title()) === "Pools · dev · vesta" && (await page.evaluate(() => document.activeElement?.id)) === `pool-h-${chipPool}`,
     "the Pool chip of a request opens that Pool's section");
   await page.click('[data-view="telemetry"]');
