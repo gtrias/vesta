@@ -119,7 +119,7 @@ func (j fakeJudge) Ask(_ context.Context, prompt string) (string, float64, error
 	return `{"verdict":"fail","reason":"The candidate changed nothing the task asked for."}`, 0, nil
 }
 
-// seedRunReports writes three saved reports of Exam main for the Role "task": a fresh one, one whose launch has changed
+// seedRunReports writes three saved reports of Exam main for a Role no Harness claims ("review", so no Pool shows an Exam status for it): a fresh one, one whose launch has changed
 // since and one that failed the Probe.
 func seedRunReports(cookbookDir string) error {
 	e, err := exam.Load(exam.Path(cookbookDir, "main"))
@@ -132,7 +132,7 @@ func seedRunReports(cookbookDir string) error {
 			MedianWallMS: 64000, MedianWallSolvedMS: 58000, MedianTurns: 9, MedianOutputTokens: 2400, GPUSeconds: 900, GPUPerSolved: &g,
 			Exercises: []exam.ExerciseResult{{Exercise: "a", Kind: "fix", Attempts: 6, SolvedIn: 4, Solved: 4}, {Exercise: "b", Kind: "docs", Attempts: 6, SolvedIn: 5, Solved: 5}}}
 	}
-	base := exam.Report{Exam: e.Name, Version: e.Version, Hash: e.Hash, Role: "task", Local: true, Harness: "omp dev", At: time.Now().Add(-48 * time.Hour).UTC()}
+	base := exam.Report{Exam: e.Name, Version: e.Version, Hash: e.Hash, Role: "review", Local: true, Harness: "omp dev", At: time.Now().Add(-48 * time.Hour).UTC()}
 	fresh := base
 	fresh.Candidate, fresh.LaunchDigest, fresh.Reference = "qwen4", "model:qwen4", "anthropic/claude-haiku-4-5"
 	fresh.Probe = &exam.ProbeSummary{Ran: 20, Passed: 19, Accuracy: 0.95, Pass: true}

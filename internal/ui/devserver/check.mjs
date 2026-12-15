@@ -1131,7 +1131,7 @@ try {
     p.on("pageerror", (e) => pageErrors.push(String(e)));
     await p.goto(`${base}#view=roles`);
     await p.locator("#evidence .ev-table").first().waitFor({ timeout: 15000 });
-    const rows = await p.locator('.ev-role[aria-label="task Exam results"] .ev-table tbody tr').allTextContents();
+    const rows = await p.locator('.ev-role[aria-label="review Exam results"] .ev-table tbody tr').allTextContents();
     check(rows.length === 3 && rows.some((r) => r.includes("qwen4") && r.includes("fresh") && r.includes("GPU-s")) &&
       rows.some((r) => r.includes("gemma2") && r.includes("stale")) && rows.some((r) => r.includes("broken-template") && r.includes("probe failed")),
       `the evidence card has a row per candidate with its status (got ${JSON.stringify(rows.map((r) => r.slice(0, 40)))})`);
