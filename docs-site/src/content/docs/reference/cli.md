@@ -18,7 +18,7 @@ This page is checked against the commands the binary registers: a command or fla
 ### `--json`
 
 `--json` can stand anywhere on the command line and prints one JSON document instead of text. Times are cut to the
-whole second. A command that does not honor it exits 2: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `migrate`, `peer` and `audition run`.
+whole second. A command that does not honor it exits 2: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `peer` and `audition run`.
 
 ### `--host NAME`
 
@@ -147,7 +147,7 @@ Keeping takes exactly one UNIT. `--json` prints `{units: [{unit, active, kept: {
 vesta fit MODEL
 ```
 
-Whether MODEL fits this Host, from measured data: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
+Whether MODEL fits this Host: one line with `fits:` (`yes`, `no` or `unknown`), VRAM, RAM and disk
 needs and the card, then the source (`measured`, `registry` or `estimate`, in that order of trust) with its detail; a
 `registry` source says which of `host.json`'s Registries proved it. `--json` prints `{recipe, card, fits, vram, ram,
 disk, source, registry, detail}` with sizes in bytes (0 is unknown; `registry` only with that source). It applies the
@@ -263,7 +263,7 @@ vesta host check [--deep]
 
 | Subcommand | What it does |
 | --- | --- |
-| `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and a tailnet address in `listen`. Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
+| `add SSH-TARGET` | registers the Host at SSH-TARGET with both sides over SSH (key login, no prompt). Both Hosts need `vesta serve` running and an address the other can reach in `listen` (a LAN or Tailscale address). Nothing is kept unless the whole exchange finishes; the error says what state each side is in. Run again to repair keys |
 | `rm NAME` | removes NAME from the Fleet on both sides; warns when the other side may still list this Host |
 | `ls` | lists the other Hosts, probed at once (a peer that does not answer within 1 s is down): cards, URL, version (marked when it differs from this Host's), whether it answers and why not (`timeout`, `refused`, a refused key, an older vesta); a peer that answers but whose cards cannot take an engine shows `gpu-lost` or `gpu-unusable` there, and the line under the table says why |
 | `check [--deep]` | the older name of [`vesta doctor`](#vesta-doctor): the same checks, output and `--deep` flag |
@@ -280,16 +280,14 @@ vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other
 vesta clients rm NAME
 vesta clients sync
 vesta clients check
-vesta clients rename-roles
 ```
 
 | Subcommand | What it does |
 | --- | --- |
 | `add NAME --harness H` | registers a Client and its key, written to `~/.config/vesta/keys/NAME.key`; prints the token once (and `--json` has it as `token`). `other` gets a key only. `web` Clients are made by `ui pair`, `peer` ones by `host add`; `add` refuses both |
 | `rm NAME` | removes the Client; its key stops working at once. Harness files that still name its key are listed (`named_in`); they are not rewritten |
-| `sync` | writes each Harness's config (omp, Claude Code, OpenCode, Pi, Codex, Hermes); removes what was written under the old name, llamOS |
+| `sync` | writes each Harness's config (omp, Claude Code, OpenCode, Pi, Codex, Hermes) |
 | `check` | reports where the configs differ and whether the default alias and each Harness's Vesta model is served; findings are grouped by Client |
-| `rename-roles` | rewrites the model references in this user's omp `config.yml` that name the old `llamos` provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy; runs without the daemon; `--json` prints `{renamed}` |
 
 `add` flags: `--harness HARNESS` (required). See [Connect a Harness](/docs/start/connect-a-harness/).
 
@@ -631,8 +629,8 @@ Does what [Set up a Host by hand](/docs/start/set-up-a-host-by-hand/) does, for 
 7. runs [`vesta service install`](#vesta-service) and waits until the daemon answers;
 8. runs `vesta doctor`, prints the pairing URL and QR code for the web UI, and ends with `next: vesta try`.
 
-It asks at most three questions, each with a default (Enter takes it): the card it found, where the Cookbook lives, and,
-only when Tailscale is here, whether to listen on the tailnet address as well. `--yes` asks none. A card the Registry has
+It asks about the card it found, where the Cookbook lives and, only when Tailscale is here, whether to listen on the
+tailnet address as well; each question has a default (Enter takes it). `--yes` asks nothing. A card the Registry has
 no entry for is offered its nearest smaller one, and Vesta then estimates. It never listens on `0.0.0.0`.
 
 Running it again repairs what is missing and changes nothing else: an existing `host.json` keeps everything it says (a
@@ -734,22 +732,6 @@ Refuses `--json`.
 | `--parent-file PATH` | on `SIGUSR1`, watch the pid in this file instead and cancel a stop under way: how a restarted serve adopts the engine |
 | `--started-fd N` | the descriptor that receives the `started <pid>` line |
 
-### `vesta migrate`
-
-```
-vesta migrate [--dry-run] [--reverse]
-```
-
-Moves a Host that still has the names of llamOS, Vesta's earlier name, to Vesta's once, with the daemon stopped: moves `~/.config/llamos`, `~/.local/share/llamos` and
-`~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites old paths in their top-level JSON
-files and symlinks, renames the install and weights markers, and renames the provider in saved Audition answers. Each step
-goes to `~/.local/state/vesta/migrated.json` as it is done. Refuses `--json`. A new Host never needs it.
-
-| Flag | What it does |
-| --- | --- |
-| `--dry-run` | print the steps and change nothing |
-| `--reverse` | undo a migration from its journal, putting the llamOS directories back |
-
 ### `vesta version`
 
 ```
@@ -766,4 +748,4 @@ prints just that commit (12 hex digits, `+dirty` with uncommitted changes), and 
 ## Which commands need the daemon
 
 Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `cookbook`, `alias`, `doctor`, `host check`,
-`migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.
+`publish`, `suggest`, `version` and `audition sample`.

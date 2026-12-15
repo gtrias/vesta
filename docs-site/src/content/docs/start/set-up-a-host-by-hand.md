@@ -5,8 +5,8 @@ sidebar:
   order: 4
 editUrl: false
 ---
-The [Quick start](/docs/start/quick-start/) is the short path: `vesta init` does steps 2 to 7 in one run. This is what it does, step by step, and what it leaves out: the Fleet
-and a Host that is not your own laptop. On the new Host, in order:
+The [Quick start](/docs/start/quick-start/) is the short path: `vesta init` does steps 2 to 7 in one run. This page is what `vesta init` does, step by step, and what it leaves out:
+the Fleet and a Host that is not your own laptop. On the new Host, in order:
 
 1. Put `vesta` in `~/.local/bin` (the unit and `vesta host add` look there):
    `curl -fsSL https://getvesta.app/install.sh | sh` installs the latest [release](/docs/guides/operate/#releases) (Linux amd64 and arm64,
@@ -23,9 +23,11 @@ and a Host that is not your own laptop. On the new Host, in order:
    `vesta/aliases.json`) and a README that says what goes where, and makes the first commit. It refuses a directory that
    is not empty and needs no network. It sets `cookbook` in `host.json` when that file exists without one; otherwise it
    prints the line for step 5.
-4. Clone the Registry, `https://github.com/sybil-solutions/local-ai-registry`. `registry` in `host.json` must be its
-   `registry/` subdirectory (the one holding `cards/`, `engines/`, `launches/`, `recipes/` and `models.json`), not the
-   clone's root. Left out, it defaults to `~/.local/share/vesta/registry`, so a clone elsewhere can be linked there.
+4. Clone the Registry, `https://github.com/sybil-solutions/local-ai-registry`, where `vesta init` puts it:
+   `git clone --depth 1 https://github.com/sybil-solutions/local-ai-registry ~/.local/share/vesta/registry-repo`.
+   `registry` in `host.json` must be its `registry/` subdirectory (the one holding `cards/`, `engines/`, `launches/`,
+   `recipes/` and `models.json`), not the clone's root: `~/.local/share/vesta/registry-repo/registry`. Left out, it
+   defaults to `~/.local/share/vesta/registry`, so a clone elsewhere can be linked there.
    A missing directory counts as empty: no Registry recipes load. To read more than one Registry (your own fork next
    to the default one), make `registry` a list instead (see [Several Registries](/docs/reference/settings/#several-registries)).
 
@@ -57,8 +59,8 @@ Then [connect a Harness](/docs/start/connect-a-harness/) and, for a second Host,
 ## Run `vesta serve` on a Mac
 
 On macOS (Apple Silicon, [ADR 0018](/docs/adr/0018-hosts-without-berth-run-a-local-executor/)) there is no Berth and
-no systemd, so steps 2 and 7 differ: steps 1 and 3 to 6 are the same, with `go build` run on the Mac or the
-`vesta-darwin-arm64` build of CI put at `~/.local/bin/vesta`. `vesta serve` runs as a LaunchAgent of your own user,
+no systemd, so steps 2 and 7 differ: steps 1 and 3 to 6 are the same, and `install.sh` installs the Apple-silicon
+release. `vesta serve` runs as a LaunchAgent of your own user,
 `app.getvesta.vesta`, loaded in your GUI session: it runs while you are logged in, and no `sudo` is involved:
 
 ```sh

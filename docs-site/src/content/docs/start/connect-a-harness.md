@@ -40,8 +40,8 @@ files: `vesta clients rm` lists those that still name its key and `vesta clients
 files and no Client.
 
 **Default alias.** The Cookbook's `vesta/default.json` (`{"alias": "inkling"}`) names the model Claude Code asks for
-(`ANTHROPIC_MODEL`), Codex's `vesta` profile runs and Hermes's `vesta` provider defaults to; without it, or when the
-Fleet does not serve that alias, they take the first alias. omp, OpenCode, Pi and Hermes keep their own default models;
+(`ANTHROPIC_MODEL`) and Codex's `vesta` profile runs; without it, or when the Fleet does not serve that alias, they take
+the first alias. omp, OpenCode, Pi and Hermes keep their own default models;
 Vesta only lists models for them.
 
 **Claude Code.** Its settings file (`claude-code.settings.json`, for `claude --settings`) also:

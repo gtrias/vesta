@@ -15,8 +15,8 @@ import (
 )
 
 func init() {
-	commands["migrate"] = command{usage: "migrate [--dry-run] [--reverse]", run: runMigrate,
-		about: "Moves this Host's directories and service from the names of llamOS, Vesta's earlier name, to Vesta's. Stop the old service first; --reverse undoes it from the journal.",
+	commands["migrate"] = command{usage: "migrate [--dry-run] [--reverse]", run: runMigrate, hidden: true,
+		about: "Moves this Host's directories and service from the names of an earlier release to Vesta's. Stop the old service first; --reverse undoes it from the journal.",
 		flags: func(string) *flag.FlagSet { fs, _, _ := migrateFlags(); return fs }}
 }
 
@@ -24,11 +24,11 @@ func migrateFlags() (fs *flag.FlagSet, dryRun, reverse *bool) {
 	fs = flag.NewFlagSet("vesta migrate", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dryRun = fs.Bool("dry-run", false, "print the steps and change nothing")
-	reverse = fs.Bool("reverse", false, "undo a migration from its journal, putting the llamOS directories back")
+	reverse = fs.Bool("reverse", false, "undo a migration from its journal, putting the earlier directories back")
 	return fs, dryRun, reverse
 }
 
-// runMigrate moves this Host's files from llamOS's names to Vesta's: `vesta migrate`. The daemon must be stopped.
+// runMigrate moves this Host's files from an earlier release's names to Vesta's: `vesta migrate`. The daemon must be stopped.
 func runMigrate(args []string, out io.Writer) error {
 	fs, dryRun, reverse := migrateFlags()
 	if err := fs.Parse(args); err != nil {
@@ -45,7 +45,7 @@ func runMigrate(args []string, out io.Writer) error {
 		if err := migrate.Reverse(d); err != nil {
 			return err
 		}
-		fmt.Fprintln(out, "the llamOS directories are back; start the llamOS service (llos.service)")
+		fmt.Fprintln(out, "the earlier directories are back; start the earlier service")
 		return nil
 	}
 	store, err := oldStore(filepath.Join(filepath.Dir(d.Config), migrate.OldName, "host.json"))

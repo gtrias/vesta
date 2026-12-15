@@ -35,7 +35,10 @@ type command struct {
 	json bool
 	// host says the command honors --host NAME; run refuses the flag for the others.
 	host bool
-	run  func(args []string, out io.Writer) error
+	// hidden keeps the command out of `vesta help`'s listing and out of the docs site's reference: it is for a Host that
+	// still needs it, and `vesta help COMMAND` still prints it.
+	hidden bool
+	run    func(args []string, out io.Writer) error
 	// flags returns a FlagSet that describes the flags of the subcommand sub ("" for a command without subcommands),
 	// or nil when it has none. -h and every usage error print its flags with their units; run does not parse with it.
 	flags func(sub string) *flag.FlagSet
@@ -386,12 +389,12 @@ func printHelp(w io.Writer, name string, args []string) error {
 	return nil
 }
 
-// commandGroups orders the commands of `vesta help` by what they are for; every command is in exactly one.
+// commandGroups orders the commands of `vesta help` by what they are for; every command that is not hidden is in exactly one.
 var commandGroups = []struct {
 	title string
 	names []string
 }{
-	{"Set up a Host", []string{"init", "doctor", "service", "registry", "berth", "cookbook", "serve", "clients", "connect", "ui", "migrate"}},
+	{"Set up a Host", []string{"init", "doctor", "service", "registry", "berth", "cookbook", "serve", "clients", "connect", "ui"}},
 	{"Run models", []string{"suggest", "try", "models", "install", "up", "down", "ps", "fit", "free", "keep", "alias"}},
 	{"Watch and plan", []string{"metrics", "pools", "plans", "roles"}},
 	{"Prove and share", []string{"prove", "publish", "audition", "exam"}},
@@ -419,12 +422,11 @@ func printStart(w io.Writer) {
 	fmt.Fprint(w, `vesta puts the models on your GPUs behind one OpenAI- and Anthropic-compatible endpoint.
 
 Getting started, in this order:
-  vesta init                set up this Host and start vesta serve (asks at most three questions)
-  vesta doctor              check this Host and say what to fix; run it again until it reports 0 blocking
-  vesta models              list the recipes this Host's card can run (vesta try runs a small one at once)
-  vesta install MODEL       download one
-  vesta up MODEL            load it on the card
+  vesta init                set up this Host and start vesta serve (--yes asks nothing)
+  vesta try                 install a model that fits this card, start it and ask it one question
   vesta connect HARNESS     point a coding tool at the endpoint (HARNESS: omp, claude-code, opencode, pi, codex, hermes)
+
+Then vesta doctor checks the Host and says what to fix; vesta models lists what the card can run.
 
 vesta help lists every command and vesta help COMMAND describes one. Documentation: https://getvesta.app/docs
 `)
