@@ -1,5 +1,7 @@
 # Endpoints forward requests to the Host that runs the model
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 Every Host's endpoint serves the models of every Host in its Fleet. When a request names a model whose recipe targets
 another Host's card, the local `llos` forwards it unchanged to that Host's endpoint, with a key that Host gave it. The
 Host that runs the Deployment applies the Dialect and records the telemetry. A request that arrives with such a peer key

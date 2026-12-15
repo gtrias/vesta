@@ -1,20 +1,21 @@
 # Vesta
 
-A personal control plane (formerly llamOS) for running local AI models on one's own machines: it knows the machines, the inference engines and
-the recipes that work on them, and owns the record of what ran and how it behaved. Recipe vocabulary follows
-[local-ai-registry](https://github.com/sybil-solutions/local-ai-registry) so recipes move between the two without translation.
+A personal control plane for running local AI models on one's own machines: it knows the machines, the inference
+engines and the recipes that work on them, and owns the record of what ran and how it behaved. Recipe vocabulary
+follows [local-ai-registry](https://github.com/sybil-solutions/local-ai-registry) so recipes move between the two
+without translation.
 
 ## Language
 
-### Catalogue
+### Catalog
 
 **Registry**:
-A public catalogue of cards, engine profiles, launches and proven recipes in local-ai-registry's format. Vesta only reads
+A public catalog of cards, engine profiles, launches and proven recipes in local-ai-registry's format. Vesta only reads
 it and writes to it only when a person publishes a proven recipe. The default one is
 [local-ai-registry](https://github.com/sybil-solutions/local-ai-registry); a Host may name several, each with a name
 (the Source of its recipes) and a role: `upstream`, someone else's, whose launches are untrusted until the image
 allowlist passes, or `own`, the owner's, which is trusted like the Cookbook. The first to hold an id keeps it.
-_Avoid_: hub, upstream catalogue
+_Avoid_: hub, upstream catalog
 
 **Cookbook**:
 The git repo of one owner (a person or a team), in the Registry's layout, holding what that owner's Hosts share: cards,
@@ -23,7 +24,7 @@ It is private by default; `vesta cookbook init` creates one. It wins over every 
 _Avoid_: recipes repo, config repo
 
 **Card**:
-A GPU model with its memory and how a program recognises it (an RTX 5090 32 GB), not one physical board in one machine.
+A GPU model with its memory and how a program recognizes it (an RTX 5090 32 GB), not one physical board in one machine.
 _Avoid_: GPU model, SKU
 
 **GPU memory**:
@@ -41,8 +42,8 @@ _Avoid_: backend, server preset, engine config
 
 **Native engine profile**:
 An engine profile that runs directly on a Host rather than in a container, pinned by the digest of its launch, which
-includes the engine binary's hash (Basalt, a self-built llama.cpp). Its command may hold `${setting}` placeholders
-like a container template's arguments; that form is Vesta's, not yet the Registry's.
+includes the engine binary's hash. Basalt, the author's self-built llama.cpp, is one. Its command may hold `${setting}`
+placeholders like a container template's arguments; that form is Vesta's, not yet the Registry's.
 _Avoid_: host profile (the registry's word, which clashes with Host)
 
 **Recipe**:
@@ -82,23 +83,36 @@ B: the candidate wins, the reference wins or they tie. The last one on a pair co
 _Avoid_: Verdict on its own, rating, score, vote
 
 **Exam**:
-Partly built (the Probe, the builder of Exercises, adding your own, grading, the saved, staleness-checked report and its status in `vesta roles` and `vesta pools` against the Role's Bar exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
-commits or added by hand, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
-family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
-for a local model); online, `vesta exam calibrate` marks a passed report `contested` when its member's Steps are mostly overridden, cancelled or retried, and `vesta exam propose` lists failed sessions that could become Exercises. Unlike an Audition it judges whole tasks, not single steps. An Exam is frozen by a content hash; adding or
-removing an Exercise makes its next version, and reports compare only within one. Go package `internal/exam`.
+The main evidence for a model joining a Role's Pool: a Probe, then Exercises built from the owner's merged commits or
+added by hand, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or by a judge of
+another family. Its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task
+(GPU-seconds for a local model). Online, `vesta exam calibrate` marks a passed report `contested` when its member's Steps
+are mostly overridden, cancelled or retried, and `vesta exam propose` lists failed sessions that could become Exercises.
+Unlike an Audition it judges whole tasks, not single steps. An Exam is frozen by a content hash; adding or removing an
+Exercise makes its next version, and reports compare only within one. Go package `internal/exam`.
+Status: the Probe, the builder of Exercises, adding your own, the Attempt runner, grading, the saved and staleness-checked
+report with its status in `vesta roles` and `vesta pools` against the Role's Bar, calibrate, propose and the web UI's run
+all exist. An Exam advises and warns; it never edits a Pool.
 _Avoid_: eval, benchmark, trial, tasting
 
 **Exercise**:
-One task of an Exam: a repo at a parent commit, the instructions (a merged PR's title and body, or what the owner wrote) and a check, the tests
-the merge added, or the command the owner gave, or a judge against the reference diff. Found in the history by `vesta exam build`, or added by the owner
-from a commit, a pull request, an omp session or a task written by hand (`vesta exam add`). _Avoid_: case, test item
+One task of an Exam: a repo at a parent commit, the instructions (a merged PR's title and body, or what the owner wrote)
+and a check, which is the tests the merge added, or the command the owner gave, or else a judge against the reference
+diff. Found in the history by `vesta exam build`, or added by the owner from a commit, a pull request, an omp session or
+a task written by hand (`vesta exam add`).
+_Avoid_: case, test item
 
 **Attempt**:
-One run of one model on one Exercise in a clean checkout. _Avoid_: try, run
+One run of one model on one Exercise in a clean checkout.
+_Avoid_: try, run
 
 **Grade**:
-The verdict on one Attempt: solved (1), partial (0.5, a judge's word) or failed. By the Exercise's check run on the Attempt's diff with the merge's test files, or, where there is none, by a judge of another family than the candidate (`accept`, `partial`, `fail`, one sentence). `vesta exam grade` also lists the Attempts a human should check: a failed check the judge would accept, an ungraded Attempt (the judge's answer was invalid twice) and 3 random judge-graded ones. _Avoid_: score
+The verdict on one Attempt: solved (1), partial (0.5, a judge's word) or failed. It comes from the Exercise's check run
+on the Attempt's diff with the merge's test files, or, where there is none, from a judge of another family than the
+candidate (`accept`, `partial`, `fail`, one sentence). `vesta exam grade` also lists the Attempts a human should check: a
+failed check the judge would accept, an ungraded Attempt (the judge's answer was invalid twice) and 3 random
+judge-graded ones.
+_Avoid_: score
 
 **Bar**:
 What a candidate's Exam report must show to be evidence for a Role's Pool: its Probe passed, its silent-stop rate at
@@ -117,8 +131,9 @@ _Avoid_: command, run script
 ### Running
 
 **Host**:
-One machine Vesta manages (alpaca, vicuna, guanaco), with its cards, RAM, disks and installed engines.
-_Avoid_: node, server, box, machine
+One machine Vesta manages (alpaca, vicuna, guanaco in the examples), with its cards, RAM, disks and installed engines.
+Every machine that runs `vesta serve` is a Host. "This machine" is fine where the sentence is about the hardware itself.
+_Avoid_: node, server, box, machine (for the Host as Vesta sees it)
 
 **Evaluation Host**:
 A Linux Host whose only card is its CPU (`vesta init --cpu`): it runs small models slowly, to try Vesta or to test it in
@@ -255,8 +270,9 @@ _Avoid_: preempt, kill, evict
 **Keep**:
 The card reserved for a Yield unit that is in use: while it lasts Vesta neither stops the unit nor starts a Deployment (a
 start gets a 409 that names the unit), and a Pool moves on to its next member. It ends when released or at the time given
-with it, and survives a restart; `vesta keep` and the pin under "Outside vesta" in the web UI make and end it.
-_Avoid_: pin (the button's word), lock, reservation, hold (that is `vesta free`)
+with it, and survives a restart; `vesta keep` and the button under "Outside vesta" in the web UI make and end it. The
+button is labelled "Pin", the one place that word is right; everywhere else it is a Keep.
+_Avoid_: pin (except as the button's label), lock, reservation, hold (that is `vesta free`)
 
 **Fit**:
 Whether a recipe can run on a Host and with what: installed there (its weights in the Store or adopted, its native
@@ -288,8 +304,8 @@ RAM used and total) taken while a Deployment is active. Not an Audition Sample; 
 _Avoid_: Sample on its own, metric, datapoint
 
 **Transcript**:
-Not built: Vesta keeps no request or response bodies. The full content of a request and its response, kept only for a
-Deployment that has it switched on.
+The full content of a request and its response, kept only for a Deployment that has it switched on.
+Status: not built. Vesta keeps no request or response bodies.
 _Avoid_: conversation log, request body log
 
 ### Storage
@@ -301,3 +317,8 @@ _Avoid_: model dir, cache, library
 **Adopted weights**:
 Weights Vesta knows and uses where they already were, outside the Store, until they are moved into it.
 _Avoid_: external models, legacy models
+
+**Hugging Face (`hf`)**:
+The default source of weights: Vesta fetches each file of a pinned commit from it and checks the file against the hashes it
+lists. `sources` in `host.json` adds others (`http`, `peers`, `torrent`), and the weights lock covers them.
+_Avoid_: hub (the Registry's old nickname), the hub

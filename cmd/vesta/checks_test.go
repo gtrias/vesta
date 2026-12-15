@@ -18,8 +18,12 @@ func TestTallySummaryAndFailure(t *testing.T) {
 	if got := tl.summary(); got != "2 ok, 1 warn, 2 error" {
 		t.Errorf("summary = %q", got)
 	}
-	if err := tl.failure("host check"); err == nil || err.Error() != "host check: 2 errors" {
+	if err := tl.failure("clients check"); err == nil || err.Error() != "clients check: 2 errors" {
 		t.Errorf("failure = %v", err)
+	}
+	// doctor and host check call an error a blocking finding, as their summary does.
+	if err := tl.failure("host check"); err == nil || err.Error() != "host check: 2 blocking" {
+		t.Errorf("host check failure = %v", err)
 	}
 	if err := (tally{ok: 3, warn: 1}).failure("x"); err != nil {
 		t.Errorf("failure without errors = %v", err)

@@ -16,6 +16,7 @@ import (
 
 func init() {
 	commands["migrate"] = command{usage: "migrate [--dry-run] [--reverse]", run: runMigrate,
+		about: "Moves this Host's directories and service from the names of llamOS, Vesta's earlier name, to Vesta's. Stop the old service first; --reverse undoes it from the journal.",
 		flags: func(string) *flag.FlagSet { fs, _, _ := migrateFlags(); return fs }}
 }
 
@@ -23,7 +24,7 @@ func migrateFlags() (fs *flag.FlagSet, dryRun, reverse *bool) {
 	fs = flag.NewFlagSet("vesta migrate", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dryRun = fs.Bool("dry-run", false, "print the steps and change nothing")
-	reverse = fs.Bool("reverse", false, "undo a migration from its journal, putting the llamos directories back")
+	reverse = fs.Bool("reverse", false, "undo a migration from its journal, putting the llamOS directories back")
 	return fs, dryRun, reverse
 }
 
@@ -44,7 +45,7 @@ func runMigrate(args []string, out io.Writer) error {
 		if err := migrate.Reverse(d); err != nil {
 			return err
 		}
-		fmt.Fprintln(out, "the llamos directories are back; start llos.service")
+		fmt.Fprintln(out, "the llamOS directories are back; start the llamOS service (llos.service)")
 		return nil
 	}
 	store, err := oldStore(filepath.Join(filepath.Dir(d.Config), migrate.OldName, "host.json"))

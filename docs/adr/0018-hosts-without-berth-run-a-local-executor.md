@@ -52,4 +52,4 @@ exists, which the interface already says and the Mac makes testable: `executorte
 non-NVIDIA Cards enter the Cookbook (`vendor: apple`, `backend: metal`, `unifiedMemory`) and have no Registry recipes, so
 every Mac recipe is the Cookbook's and is proven on a Mac. Mac support is experimental and has no permanent Host: it is
 built and unit-tested in CI on every change, with fakes for what a virtual runner cannot expose, and run on real hardware
-by hand before a release that touches it. The README says so.
+by hand before a release that touches it. The documentation says so (Set up a Host by hand).

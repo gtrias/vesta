@@ -13,7 +13,8 @@ import (
 )
 
 func init() {
-	commands["fit"] = command{usage: "fit MODEL", json: true, host: true, run: runFit}
+	commands["fit"] = command{usage: "fit MODEL", json: true, host: true, run: runFit,
+		about: "Says whether MODEL fits this Host's card, and the card memory, RAM and disk it needs, without starting anything."}
 }
 
 // runFit asks the running vesta daemon whether MODEL fits its card. --json prints the reply as is.

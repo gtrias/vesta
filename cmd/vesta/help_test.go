@@ -145,3 +145,31 @@ func TestHostProbeTimeoutIsShort(t *testing.T) {
 		t.Errorf("hostProbeTimeout = %v, want about a second", hostProbeTimeout)
 	}
 }
+
+// Go's flag package takes the first back-quoted word of a flag's usage as the name of its value. A flag that takes no
+// value shows none, and one that takes a value names it by what it is, never by the type's name.
+func TestHelpValueNames(t *testing.T) {
+	for name := range commands {
+		for _, g := range flagGroups(name, "", true) {
+			g.fs.VisitAll(func(f *flag.Flag) {
+				word, _ := flag.UnquoteUsage(f)
+				if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() && word != "" {
+					t.Errorf("%s --%s takes no value but its help shows %q", name, f.Name, word)
+				}
+				if word == "string" || word == "int" || word == "duration" || word == "value" {
+					t.Errorf("%s --%s: its help names the value by its type %q; back-quote what it is in the usage", name, f.Name, word)
+				}
+			})
+		}
+	}
+}
+
+// try and fit say what they do: their usage line alone does not.
+func TestHelpOfTryAndFitSaysWhatTheyDo(t *testing.T) {
+	if got := strings.Join(strings.Fields(helpOf(t, "try", "-h")), " "); !strings.Contains(got, "sends one request through the endpoint") || !strings.Contains(got, "usage: vesta try [RECIPE]") {
+		t.Errorf("try -h = %q", got)
+	}
+	if got := helpOf(t, "fit", "-h"); !strings.Contains(got, "whether MODEL fits this Host's card") {
+		t.Errorf("fit -h = %q", got)
+	}
+}

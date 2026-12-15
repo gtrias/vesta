@@ -55,10 +55,10 @@ func initFlags() (*flag.FlagSet, *initOpts) {
 	fs := newFlagSet("init")
 	fs.BoolVar(&o.yes, "yes", false, "ask nothing: take every default")
 	fs.BoolVar(&o.dryRun, "dry-run", false, "print every file it would write and command it would run, and change nothing")
-	fs.StringVar(&o.card, "card", "", "the card `ID` of this machine, instead of detecting it")
+	fs.StringVar(&o.card, "card", "", "the `ID` of this Host's card, instead of detecting it")
 	fs.StringVar(&o.name, "name", "", "the Host's `NAME` (default: the machine's hostname)")
-	fs.StringVar(&o.cookbook, "cookbook", "", "where the Cookbook lives, `DIR` (default ~/vesta-cookbook)")
-	fs.StringVar(&o.exec, "executor", "", "what starts the engines: `berth` (Linux default) or local (macOS default)")
+	fs.StringVar(&o.cookbook, "cookbook", "", "the `DIR` the Cookbook lives in (default ~/vesta-cookbook)")
+	fs.StringVar(&o.exec, "executor", "", "what starts the engines, `KIND`: berth (Linux default) or local (macOS default)")
 	fs.BoolVar(&o.cpu, "cpu", false, "a CPU evaluation Host: executor local and the x86-64-avx2-cpu card, for a machine without a supported GPU")
 	fs.BoolVar(&o.noService, "no-service", false, "do not install or start the user service")
 	return fs, o

@@ -1,5 +1,7 @@
 # Hosts are peers reached over SSH, like herdr
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 Every Host runs its own `llos` server, owns its cards, Executor and telemetry, and keeps working when the others are
 unreachable. Hosts reach each other the way herdr does: `llos host add <ssh-target>` registers a Host, and the local `llos`
 talks to the remote one through `ssh … llos connect` over that session's stdio; `llos host update` copies the binary and

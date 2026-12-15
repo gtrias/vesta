@@ -6,14 +6,14 @@ sidebar:
 ---
 
 `vesta` is one Go binary. `vesta serve` is the daemon; every other command is a client of it, except where a command
-says it runs without the daemon. `vesta` with no arguments prints a short getting-started page (five commands, in the
-order of a first run); `vesta help` lists the commands by group, `vesta help COMMAND` (or `COMMAND --help`) prints a
+says it runs without the daemon. `vesta` with no arguments prints a short getting-started page (six commands, in the
+order of a first run, from `vesta init` to `vesta connect`); `vesta help` lists the commands by group, `vesta help COMMAND` (or `COMMAND --help`) prints a
 command's usage and each flag with its unit and default.
 
 This page is checked against the commands the binary registers: a command or flag missing here fails
 `go test ./cmd/vesta`.
 
-## Global behaviour
+## Global behavior
 
 ### `--json`
 
@@ -39,7 +39,7 @@ With `--host`, the commands an error tells you to run carry it too (`vesta insta
 | `2` | a mistake on the command line: the reason, then the usage and flags of that command only, on stderr |
 
 Errors go to stderr: the reason first, then the next step as a command to run. A command that needs the daemon and
-finds none says `vesta serve is not running (no …/control.sock)`. A daemon older than the CLI says which route it lacks:
+finds none says `no vesta serve answers on …/control.sock` and names the next step: `vesta service install` the first time, else `vesta service status` and `vesta doctor`. A daemon older than the CLI says which route it lacks:
 restart it.
 
 ### Names a command takes
@@ -219,7 +219,7 @@ vesta plans
 Each Plan's quota window (used, share of the window passed, Pace in points, the reset, which Host read it and when), its
 ceiling, and what that does to its models; then the Hosts whose readings could not be read and the peers that did not
 answer. Read-only. `--json` prints the reply of `GET /plans?fleet=1`. See
-[Plans](/docs/guides/plans-roles-auditions/#plans).
+[Plans](/docs/guides/plans-and-roles/#plans).
 
 ### `vesta pools`
 
@@ -551,7 +551,7 @@ vesta audition import DIR
 The pipeline that decides whether a model is good enough for a Role, by blind comparison on that Role's own past
 requests. Samples and answers are files under `~/.local/share/vesta/auditions/`; the judge's verdicts are in the
 telemetry database. `sample`, `run` and `ls` end with a `next:` line naming the command to run next. `audition run`
-refuses `--json`. See [Auditions](/docs/guides/plans-roles-auditions/#auditions).
+refuses `--json`. See [Auditions](/docs/guides/auditions/).
 
 | Subcommand | What it does |
 | --- | --- |
@@ -599,7 +599,7 @@ fix is a command or a link to copy.
 | `berth binary`, `berth socket`, `berth gpu` | Berth runs and answers; when it does not and `journalctl --user -u berthd` shows its GPU inventory refused the machine, the finding says the card is not supported by Berth |
 | `docker`, `nix` | the tools the recipes of the Host's cards need, docker reached by this user (a permission error says to join the `docker` group) |
 | `docker gpu` | docker's GPU runtime for an NVIDIA card: the NVIDIA container toolkit's runtime or a CDI device (the finding is `docker`, blocking when recipes run in a container); `--deep` runs `ubuntu:24.04` with `--gpus all` and `nvidia-smi -L` to prove docker, the toolkit and the driver work together, and pulls the image the first time |
-| `nvidia driver`, `gpu` | `nvidia-smi` starts NVML; a machine with no NVIDIA card it reads and no AMD card is "not supported by Berth: Vesta runs on NVIDIA and AMD RDNA3/RDNA4 on Linux, and Apple Silicon on macOS" |
+| `nvidia driver`, `gpu` | `nvidia-smi` starts NVML; a machine with no NVIDIA card it reads and no AMD card is "not supported by Berth: Vesta supports NVIDIA on Linux, and Apple Silicon on macOS" |
 | `card` | the card `cards` names against the card in the machine: `nvidia-smi`'s name and memory against the Catalog's card names and `match.names`; a wrong card is an error that names the right card id, a card the Catalog lacks a warning |
 | `PATH` | the directory of `vesta`, and of an absolute `berth.bin`, is on `PATH` (a warning) |
 | `user session`, `linger` | a systemd user session (`systemctl --user` answers, `XDG_RUNTIME_DIR` set; an error on a Host that runs Berth) and `loginctl enable-linger` (a warning) |
@@ -643,7 +643,7 @@ file that does not parse is replaced only when you say so.
 | --- | --- |
 | `--yes` | ask nothing: take every default |
 | `--dry-run` | print every file it would write and command it would run, and change nothing |
-| `--card ID` | the card of this machine, instead of detecting it; replaces `cards` of an existing `host.json` |
+| `--card ID` | the ID of this Host's card, instead of detecting it; replaces `cards` of an existing `host.json` |
 | `--name NAME` | the Host's name (default: the hostname's first label) |
 | `--cookbook DIR` | where the Cookbook lives (default `~/vesta-cookbook`) |
 | `--executor berth\|local` | what starts the engines: Berth on Linux by default, `local` on a Mac |
@@ -740,16 +740,15 @@ Refuses `--json`.
 vesta migrate [--dry-run] [--reverse]
 ```
 
-Moves this Host from llamOS's names once, with the daemon stopped: moves `~/.config/llamos`, `~/.local/share/llamos` and
+Moves a Host that still has the names of llamOS, Vesta's earlier name, to Vesta's once, with the daemon stopped: moves `~/.config/llamos`, `~/.local/share/llamos` and
 `~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites old paths in their top-level JSON
 files and symlinks, renames the install and weights markers, and renames the provider in saved Audition answers. Each step
-goes to `~/.local/state/vesta/migrated.json` as it is done. Refuses `--json`. See
-[Move a Host from llamOS](/docs/guides/operate/#move-a-host-from-llamos).
+goes to `~/.local/state/vesta/migrated.json` as it is done. Refuses `--json`. A new Host never needs it.
 
 | Flag | What it does |
 | --- | --- |
 | `--dry-run` | print the steps and change nothing |
-| `--reverse` | undo a migration from its journal, putting the llamos directories back |
+| `--reverse` | undo a migration from its journal, putting the llamOS directories back |
 
 ### `vesta version`
 

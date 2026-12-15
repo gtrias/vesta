@@ -1,5 +1,7 @@
 # llos fetches pinned weights into its store
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 `llos install MODEL` fetches the weights a recipe's launch pins (`repo` at a 40-hex `revision`, `files` as fnmatch
 patterns) from Hugging Face into llos's store, `<store>/<org>/<repo>@<revision>/`, for every launch, container or
 native. Each file is verified as it arrives against the hashes the hub lists for that commit (LFS sha256, git blob

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Landing page pipeline. Run from the repo root:
 //   node scripts/landing/landing.mjs refresh            rewrite data blocks from real vesta output (guarded)
-//   node scripts/landing/landing.mjs check              privacy, data consistency, links, layout
+//   node scripts/landing/landing.mjs check              privacy, house words, data consistency, links, layout
 //   node scripts/landing/landing.mjs od --brief FILE    run an OpenDesign iteration on cfg.od.host over the page
 //   node scripts/landing/landing.mjs deploy             check, then publish the committed site/ and the docs under /docs to Cloudflare Pages
 import { spawn, spawnSync } from "node:child_process";
@@ -10,6 +10,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSyn
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { lint } from "../../docs-site/scripts/textlint.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // config.json is public; config.local.json (gitignored) holds the real Host names, their addresses and aliases
@@ -243,11 +244,13 @@ async function check() {
   const html = readFileSync(page, "utf8");
   const failures = [];
 
-  const forbidden = [...cfg.private, ...Object.keys(cfg.aliases), ...Object.keys(cfg.addresses)];
+  const forbidden = [...cfg.private, ...Object.keys(cfg.aliases), ...Object.keys(cfg.addresses), "gtrias", "genartr"];
   for (const f of siteFiles(site)) {
     const text = readFileSync(f, "utf8").toLowerCase();
     for (const s of forbidden) if (text.includes(s.toLowerCase())) failures.push(`private: "${s}" appears in ${f}`);
   }
+
+  failures.push(...lint("site/index.html", html).map((p) => `words: ${p}`));
 
   try {
     if (sync(html) !== html) failures.push("data: [data-vesta] fields or #vesta-vars disagree with the pre blocks; run refresh");
@@ -264,7 +267,7 @@ async function check() {
   const urls = new Set([...html.matchAll(/(?:href|src)="(https?:\/\/[^"]+)"|url\("(https?:\/\/[^"]+)"\)/g)].map((m) => m[1] ?? m[2]).filter((u) => !preconnect.has(u)));
   await Promise.all([...urls].map(async (u) => {
     try {
-      const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(20_000), headers: { "user-agent": "Mozilla/5.0 llamos-landing-check" } });
+      const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(20_000), headers: { "user-agent": "Mozilla/5.0 vesta-landing-check" } });
       if (r.status >= 400) failures.push(`link: ${r.status} ${u}`);
     } catch (e) { failures.push(`link: ${e.cause?.code ?? e.message} ${u}`); }
   }));
@@ -329,7 +332,7 @@ async function od(briefPath) {
 }
 
 // ── deploy ──────────────────────────────────────────────────
-// getvesta.app serves the landing page (site/) and, under /docs, the documentation (docs-site/, built from the README,
+// getvesta.app serves the landing page (site/) and, under /docs, the documentation (docs-site/, with pages built from
 // CONTEXT.md, the ADRs and the agent skill). A Pages deployment replaces everything, so both are always published
 // together from one assembled directory.
 const docsSources = [site, "docs-site", "README.md", "CONTEXT.md", "docs/adr", "skills", "scripts/landing/config.json"];

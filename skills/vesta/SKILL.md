@@ -1,6 +1,6 @@
 ---
 name: vesta
-description: Drive the vesta CLI, the control plane for local AI models on the user's own GPU Hosts. Use it when a task is about what model is running or holding the GPU, starting, stopping or installing a model, whether a model fits a Host, why a start failed, the Fleet of Hosts, Pools, Plans and Roles, or whether a Harness (omp, Claude Code, OpenCode, Pi, Codex, Hermes) is configured to call the local endpoint.
+description: Drive the vesta CLI, the control plane for local AI models on the user's own GPU Hosts. Use it when a task is about what model is running or holding the GPU, starting, stopping or installing a model, whether a model fits a Host, why a start failed, a Fleet of Hosts, or whether a coding agent is configured to call the local endpoint.
 ---
 
 # Driving vesta

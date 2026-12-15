@@ -1,5 +1,7 @@
 # One Go binary, web UI embedded
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 `llos` is a single Go binary: CLI, per-Host server, `llos connect` for SSH peers, inference proxy and the web UI embedded
 with `go:embed`, all on one API that the CLI and the UI share. Its work is proxying streamed inference, supervising
 processes, calling the Executor and engines over HTTP and writing SQLite, which is what Berth and llama-swap already do

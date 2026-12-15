@@ -21,7 +21,7 @@ ports 7700 and 18200.
 
 ## Run the checks
 
-`scripts/check.sh` is the gate; a change merges only when it is green (about 30 s; the first run fetches staticcheck
+`scripts/check.sh` is the gate; a change merges only when it is green (under a minute on the maintainer's laptop; the first run fetches staticcheck
 into the module cache, so it needs network). It runs, in order, and stops at the first red step: no large files and no
 conflict markers in tracked files, `gofmt`, `go vet`, staticcheck, `go test ./...`, the same three for the `uidev` build,
 the race detector on the packages where goroutines meet, and the node test suites.
@@ -29,14 +29,15 @@ the race detector on the packages where goroutines meet, and the node test suite
     scripts/check.sh
 
 A change under `internal/ui/assets` or `internal/ui/devserver` also needs the browser gate, which runs the web UI over
-fake engines in Chromium (about 40 s; it installs `playwright-core` into `~/.cache/vesta-uicheck` and wants a Chromium
+fake engines in Chromium (under a minute on the same laptop; it installs `playwright-core` into `~/.cache/vesta-uicheck` and wants a Chromium
 under `~/.cache/ms-playwright`, or `CHROME=/path/to/chromium`; the script's header lists the environment it reads):
 
     scripts/uicheck.sh
 
-A change to the README, `CONTEXT.md`, `docs/adr`, `skills/` or a command in `cmd/vesta` also needs
-`scripts/docscheck.sh`: the public documentation (`docs-site/`) is generated from them, and every command and flag
-needs its place in `docs-site/src/content/docs/reference/cli.md`.
+A change to the README, `CONTEXT.md`, `docs/adr`, `skills/`, `docs-site/` or a command in `cmd/vesta` also needs
+`scripts/docscheck.sh`: the public documentation is `docs-site/` (its glossary, decisions and agent skill pages are
+generated from `CONTEXT.md`, `docs/adr` and `skills/`, the rest is written by hand; `docs/maintaining.md` says which),
+and every command and flag needs its place in `docs-site/src/content/docs/reference/cli.md`.
 
 CI runs the same scripts on every pull request.
 
@@ -67,8 +68,8 @@ Security problems do not go in a public issue: see [SECURITY.md](SECURITY.md).
   to the code in `*_test.go` and must be deterministic and isolated: no network, no real cards, no real home directory.
 - Match the existing code: one file per command group in `cmd/vesta`, the package boundaries in `internal/`, `strictjson`
   for config files, `atomicfile` for files a reader may see half-written. `gofmt` is enforced.
-- A user-visible change updates the README (its Commands list names every command) and, for a CLI change, the CLI
-  reference. A new decision with lasting consequences is an ADR in `docs/adr`.
+- A user-visible change updates the documentation (`docs-site/src/content/docs/`, and the README when the Quick start
+  changes) and, for a CLI change, the CLI reference. A new decision with lasting consequences is an ADR in `docs/adr`.
 - Never commit built binaries, databases, real Host names, tailnet addresses, API keys or tokens. Examples use the demo
   Hosts alpaca, vicuna and guanaco and addresses like `100.64.0.1`.
 - Commit messages say what changed and why, in the imperative; no merge commits in a pull request.

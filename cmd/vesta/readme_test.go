@@ -3,57 +3,75 @@ package main
 import (
 	"os"
 	"regexp"
-	"sort"
 	"strings"
 	"testing"
 )
 
-// readmeCommands returns the bullet lines of README's "### Commands" section: the ones that start with a backticked
-// usage.
-func readmeCommands(t *testing.T) []string {
+// tableAfter returns the lines of the first markdown table of md whose header line starts with header.
+func tableAfter(t *testing.T, md, header string) []string {
 	t.Helper()
-	b, err := os.ReadFile("../../README.md")
+	var rows []string
+	in := false
+	for _, line := range strings.Split(md, "\n") {
+		switch {
+		case strings.HasPrefix(line, header):
+			in = true
+			rows = append(rows, line)
+		case in && strings.HasPrefix(line, "|"):
+			rows = append(rows, line)
+		case in:
+			return rows
+		}
+	}
+	if len(rows) == 0 {
+		t.Fatalf("no table starting with %q", header)
+	}
+	return rows
+}
+
+func readRepoFile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile("../../" + path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var bullets []string
-	in := false
-	for _, line := range strings.Split(string(b), "\n") {
-		switch {
-		case line == "### Commands":
-			in = true
-		case in && strings.HasPrefix(line, "#"):
-			in = false
-		case in && strings.HasPrefix(line, "- `"):
-			bullets = append(bullets, line)
-		}
-	}
-	if len(bullets) == 0 {
-		t.Fatal("README.md has no \"### Commands\" section with bullets that start with a backticked command")
-	}
-	return bullets
+	return string(b)
 }
 
-// Every command vesta knows is documented in README's Commands section: a bullet that has a backticked usage starting
-// with its name. A command added without its README line fails here.
-func TestEveryCommandIsInReadmeCommands(t *testing.T) {
-	bullets := readmeCommands(t)
-	names := make([]string, 0, len(commands))
-	for name := range commands {
-		names = append(names, name)
+// The README says it holds the one statement of what Vesta runs on, and the Quick start page of the docs shows the same
+// table: the two must not drift.
+func TestReadmeSupportTableIsTheQuickStartTable(t *testing.T) {
+	readme := tableAfter(t, readRepoFile(t, "README.md"), "| Host | Status | Needs |")
+	quick := tableAfter(t, readRepoFile(t, "docs-site/src/content/docs/start/quick-start.md"), "| Host | Status | Needs |")
+	if strings.Join(readme, "\n") != strings.Join(quick, "\n") {
+		t.Errorf("README.md's requirements table differs from docs-site/src/content/docs/start/quick-start.md's:\n%s\n---\n%s",
+			strings.Join(readme, "\n"), strings.Join(quick, "\n"))
 	}
-	sort.Strings(names)
-	for _, name := range names {
-		re := regexp.MustCompile("`" + regexp.QuoteMeta(name) + "[ `]")
-		found := false
-		for _, line := range bullets {
-			if re.MatchString(line) {
-				found = true
-				break
+}
+
+// Every `vesta COMMAND` of the README's and the Quick start's shell blocks is a command vesta has, so a renamed command
+// breaks the front page here and not for a newcomer.
+func TestReadmeCommandsExist(t *testing.T) {
+	fence := regexp.MustCompile("(?s)```sh\n(.*?)```")
+	word := regexp.MustCompile(`(?:^|&& )vesta (\S+)`)
+	for _, file := range []string{"README.md", "docs-site/src/content/docs/start/quick-start.md"} {
+		blocks := fence.FindAllStringSubmatch(readRepoFile(t, file), -1)
+		if len(blocks) == 0 {
+			t.Fatalf("%s has no sh block", file)
+		}
+		seen := 0
+		for _, b := range blocks {
+			for _, line := range strings.Split(b[1], "\n") {
+				for _, m := range word.FindAllStringSubmatch(line, -1) {
+					seen++
+					if _, ok := commands[m[1]]; !ok {
+						t.Errorf("%s: `vesta %s` is not a command", file, m[1])
+					}
+				}
 			}
 		}
-		if !found {
-			t.Errorf("command %q is missing from README.md's Commands section: add a bullet starting with `%s ...`", name, name)
+		if seen == 0 {
+			t.Errorf("%s: no vesta command found in its sh blocks", file)
 		}
 	}
 }

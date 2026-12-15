@@ -143,7 +143,7 @@ set -eu
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 bin=$HOME/.local/bin
 systemctl --user cat vesta.service >/dev/null 2>&1 ||
-	{ echo "no vesta.service here: this Host has not moved from llamOS yet (README, Move a Host from llamOS)" >&2; exit 1; }
+	{ echo "no vesta.service here: this Host has not moved from llamOS yet (see docs/migrating-from-llamos.md)" >&2; exit 1; }
 EOF
 IFS= read -r -d '' SCRIPT_DEPLOY <<'EOF' || true
 chmod 755 "$bin/vesta.new"

@@ -35,7 +35,7 @@ type connectOptions struct{ all, test, force bool }
 func connectFlags() (*flag.FlagSet, *connectOptions) {
 	o := &connectOptions{}
 	fs := newFlagSet("connect")
-	fs.BoolVar(&o.all, "all", false, "connect every Harness: "+clients.HarnessList()+" (default: the ones found on `PATH`)")
+	fs.BoolVar(&o.all, "all", false, "connect every Harness: "+clients.HarnessList()+" (default: the ones found on PATH)")
 	fs.BoolVar(&o.test, "test", false, "send one request with each Harness's own key and print the answer")
 	fs.BoolVar(&o.force, "force", false, "write the config of a Harness that is not on PATH too")
 	return fs, o

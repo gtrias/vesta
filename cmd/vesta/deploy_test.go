@@ -261,3 +261,21 @@ func TestPsShowsDashesForAStoppedDeployment(t *testing.T) {
 		t.Fatalf("ps row = %q", lines[1])
 	}
 }
+
+// A command that needs the daemon when none runs says where it looked and the next command to run, not only that
+// something is missing.
+func TestNoSocketNamesTheNextStep(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "absent.sock")
+	prev := ctlSocket
+	ctlSocket = func() string { return sock }
+	t.Cleanup(func() { ctlSocket = prev })
+	err := runPs(nil, &bytes.Buffer{})
+	if err == nil {
+		t.Fatal("runPs without a daemon succeeded")
+	}
+	for _, want := range []string{"no vesta serve answers on " + sock, "vesta service install", "vesta service status", "vesta doctor"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want it to say %q", err, want)
+		}
+	}
+}

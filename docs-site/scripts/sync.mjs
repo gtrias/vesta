@@ -1,16 +1,17 @@
-// Builds the pages of the docs site that come from files the repo already keeps: README.md (start, guides, settings,
-// Cookbook files), CONTEXT.md (glossary), docs/adr (decisions) and skills/vesta/SKILL.md (the agent skill), and the
-// design tokens the site shares with the landing page (site/index.html). One source of truth: nothing generated is
-// committed (src/content/docs/.gitignore, docs-site/.gitignore), and `npm run build` runs this first.
+// Builds the pages of the docs site that come from files the repo already keeps: CONTEXT.md (glossary), docs/adr
+// (decisions) and skills/vesta/SKILL.md (the agent skill, with docs-site/skill-intro.md), and the design tokens the
+// site shares with the landing page (site/index.html). The other pages (start, guides, reference) are written by hand
+// in src/content/docs. Nothing generated is committed (src/content/docs/.gitignore, docs-site/.gitignore), and
+// `npm run build` runs this first.
 //
-// The site is public and the landing page never names the real Hosts (scripts/landing/config.json), so the text is
-// scrubbed with that same file: Host names and tailnet addresses become the landing's aliases, and the owner's private
-// repositories (the Cookbook, llamOS's old one) are never linked; this repo is public and may be. A README link that does not resolve to a page of the site, or an image that is not there, fails the
-// build rather than dying quietly.
+// The site is public and the landing page never names the real Hosts (scripts/landing/config.json), so the generated
+// text is scrubbed with that same file: Host names and tailnet addresses become the landing's aliases. Every page,
+// generated or written by hand, is then checked against the list of what must not appear (`forbidden`), and a link
+// that does not resolve to a page of the site fails the build rather than dying quietly.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import GithubSlugger from "github-slugger";
+import { lint } from "./textlint.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const repo = resolve(here, "../..");
@@ -66,16 +67,9 @@ export function loadPrivacy(file = join(repo, "scripts/landing/config.json")) {
   return { aliases: cfg.aliases, addresses: cfg.addresses, private: cfg.private };
 }
 
-// Text that only makes sense inside the repo or the owner's task tracker.
+// Text that only makes sense inside the repo: a link to a spec, which the site does not publish.
 const dropped = [
   [/,\s+\[design\]\(docs\/superpowers\/[^)]*\)/g, ""],
-  [/ \(spec `docs\/superpowers\/[^`]*`, kata [a-z0-9]{4}\)/g, ""],
-  [/ and fiction \(kata [a-z0-9]{4}\)/g, " and fiction"],
-  [/ \(kata [a-z0-9]{4}\)/g, ""],
-  [/the kata project/g, "the issue-tracker project"],
-  [/\(README, "Move a Host from llamOS"\)/g, '([Move a Host from llamOS](/docs/guides/operate/#move-a-host-from-llamos))'],
-  [/, `https:\/\/github\.com\/gtrias\/vesta-cookbook`,/g, " (your own git repo),"],
-  [/https:\/\/github\.com\/gtrias\/vesta-cookbook/g, "your Cookbook repo"],
 ];
 
 /** Rewrites Host names and addresses to the landing's aliases and drops repo-internal references. */
@@ -87,22 +81,19 @@ export function scrub(text, privacy) {
   return out;
 }
 
-/** What must not be in any generated page or built file; the same list the landing page is checked against. */
+/**
+ * What must not be in any page of the site or built file: the landing page's list (scripts/landing/config.json, with
+ * the maintainer's private additions in config.local.json), and the owner's handles and internal references, which
+ * never belong in public text.
+ */
 export function forbidden(privacy) {
-  return [...privacy.private, ...Object.keys(privacy.aliases), ...Object.keys(privacy.addresses), "docs/superpowers", "kata "];
+  return [...privacy.private, ...Object.keys(privacy.aliases), ...Object.keys(privacy.addresses),
+    "gtrias", "genartr", "docs/superpowers", "kata "];
 }
 
 // ── markdown ────────────────────────────────────────────────
 
 const headingRe = /^(#{1,6}) +(.+?) *#*$/;
-
-/** The text of a heading as a reader sees it (and as the slugger should): no code ticks, emphasis or link targets. */
-export function plain(heading) {
-  return heading
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[`*]/g, "")
-    .replace(/(^|\s)_([^_]+)_(?=\s|$)/g, "$1$2");
-}
 
 /** Splits markdown into lines: headings outside code fences carry level and title, the others a `code` flag. */
 export function scan(md) {
@@ -120,20 +111,7 @@ export function scan(md) {
   });
 }
 
-/** The lines under the heading `title` at `level`, up to the next heading of the same or a higher level. */
-export function section(md, level, title) {
-  const lines = scan(md);
-  const start = lines.findIndex((l) => l.level === level && l.title === title);
-  if (start < 0) throw new Error(`README.md has no ${"#".repeat(level)} ${title}`);
-  let end = lines.length;
-  for (let j = start + 1; j < lines.length; j++) {
-    if (lines[j].level && lines[j].level <= level) {
-      end = j;
-      break;
-    }
-  }
-  return lines.slice(start + 1, end);
-}
+
 
 /** `<word>` outside code is text in the README ("Show on <host>") but a tag to markdown: escape it. */
 export function escapeAngles(md) {
@@ -148,125 +126,27 @@ export function escapeAngles(md) {
     .join("\n");
 }
 
-const trim = (lines) => {
-  let a = 0;
-  let b = lines.length;
-  while (a < b && lines[a].text.trim() === "") a++;
-  while (b > a && lines[b - 1].text.trim() === "") b--;
-  return lines.slice(a, b);
-};
 
-// ── the README's pages ──────────────────────────────────────
-
-/** Which README sections make which page. `from` is [heading level, heading]; `order` is the sidebar's. */
-export const readmePages = [
-  { dir: "start", slug: "quick-start", title: "Quick start", order: 1, from: [[2, "Quick start"]],
-    description: "What Vesta runs on, and the commands from nothing to a model answering your coding tool." },
-  { dir: "start", slug: "overview", title: "Overview", order: 2, from: [[2, "How it fits together"]],
-    description: "What vesta serve does on a Host, and how Hosts, the Cookbook, the Registry and Berth fit together." },
-  { dir: "start", slug: "set-up-a-host-by-hand", title: "Set up a Host by hand", order: 3, from: [[2, "Set up a Host by hand"]],
-    description: "Install vesta and Berth, write host.json, check the Host and start the service, one step at a time." },
-  { dir: "start", slug: "connect-a-harness", title: "Connect a Harness", order: 4, from: [[2, "Connect a Harness"]],
-    description: "Register omp, Claude Code, OpenCode, Pi, Codex or Hermes as Clients and let Vesta write their config." },
-  { dir: "guides", slug: "web-ui", title: "Web UI", order: 1, from: [[2, "Web UI"]],
-    description: "Pair a device, read the Host's VRAM and Deployments, free the GPU." },
-  { dir: "guides", slug: "run-models", title: "Run models", order: 2, from: [[2, "Run models"]],
-    description: "Install a recipe, start and stop it, choose a model, edit Drafts." },
-  { dir: "guides", slug: "join-a-fleet", title: "Join a Fleet", order: 3, from: [[2, "Join a Fleet"]],
-    description: "Register Hosts with each other so every endpoint serves every Host's models." },
-  { dir: "guides", slug: "pools", title: "Pools", order: 4, from: [[2, "Pools"]],
-    description: "A model name that stands for an ordered list of members, resolved at each request." },
-  { dir: "guides", slug: "plans-roles-auditions", title: "Plans, Roles and Auditions", order: 5,
-    from: [[2, "Plans, Roles and Auditions"]],
-    description: "Cloud Plans and their Pace, the Roles Harnesses ask for, and blind Auditions of candidate models." },
-  { dir: "guides", slug: "operate", title: "Operate", order: 6, from: [[2, "Operate"]],
-    description: "Metrics, measuring speed, a failing Cookbook commit, updating and moving a Host, retention." },
-  { dir: "guides", slug: "troubleshooting", title: "Troubleshooting", order: 7, from: [[2, "Troubleshooting"]],
-    description: "What each vesta doctor finding means and the command that fixes it." },
-  { dir: "reference", slug: "settings", title: "Settings", order: 3, from: [[3, "Settings"]],
-    description: "Every key of host.json and pace.json: default, range and what it sets." },
-  { dir: "reference", slug: "cookbook-files", title: "Cookbook files and engine profiles", label: "Cookbook files", order: 4,
-    from: [[3, "Cookbook files"], [3, "Engine profiles"]],
-    description: "The files a Cookbook holds, their shapes, and how engine profiles and API keys work." },
-];
-
-/** README anchors that are not a heading of a page: the command list is the CLI reference; the landing page is internal. */
-const linkTargets = { commands: "reference/cli", "landing-page": null };
-
-/** The URL of every heading of every README page, by the anchor the README links to it with. */
-export function anchorMap(md, pages = readmePages) {
-  const map = new Map();
-  for (const p of pages) {
-    const single = p.from.length === 1;
-    const slugger = new GithubSlugger(); // numbers repeated headings the way Starlight does: in page order
-    for (const [level, title] of p.from) {
-      const top = new GithubSlugger().slug(plain(title));
-      if (single) map.set(top, `${BASE}/${p.dir}/${p.slug}/`);
-      else map.set(slugger.slug(plain(title)), `${BASE}/${p.dir}/${p.slug}/#${top}`);
-      for (const l of section(md, level, title)) {
-        if (!l.level) continue;
-        const s = slugger.slug(plain(l.title));
-        if (!map.has(s)) map.set(s, `${BASE}/${p.dir}/${p.slug}/#${s}`);
-      }
-    }
-  }
-  return map;
-}
 
 /**
- * Rewrites the links of one README (or ADR) fragment so they point at pages of the site. An in-page anchor becomes the
- * page that holds it, a link to an ADR or CONTEXT.md the site's page for it, an http(s) link stays. A link to anything
- * else in the repo (code, specs) becomes plain text: the repository is private, so the page links nowhere. An anchor
- * that no page holds throws.
- *
- * An image is a web UI screenshot under docs-site/public/shots (scripts/shots.mjs captures them), named from the repo
- * root as the README shows it. It becomes an <img> of its URL on the site with its size, half its pixels since shots
- * are captured at twice the density; one that stands as a paragraph of its own becomes a figure with the note the
- * landing page puts under its screenshots. An image that is missing, or that lives anywhere else, throws: a page never
- * ships a broken picture.
+ * Rewrites the links of one CONTEXT.md or ADR fragment so they point at pages of the site. A link to an ADR or to
+ * CONTEXT.md becomes the site's page for it, an http(s) link stays. A link to anything else in the repo (code, specs)
+ * becomes plain text, and an in-page anchor is an error: these files link to the repo, not to pages.
  */
-export function rewriteLinks(text, anchors, where) {
-  const linked = text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (all, bang, label, href) => {
-    if (bang) return image(label, href, where);
+export function rewriteLinks(text, where) {
+  return text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (all, bang, label, href) => {
+    if (bang) throw new Error(`${where}: an image (${href}) is not supported in a generated page`);
     if (/^(https?:|mailto:)/.test(href)) return all;
-    if (href.startsWith("#")) {
-      const key = href.slice(1);
-      if (key in linkTargets) return linkTargets[key] === null ? label : `[${label}](${BASE}/${linkTargets[key]}/)`;
-      const to = anchors.get(key);
-      if (!to) throw new Error(`${where}: link ${href} points at no heading of the site`);
-      return `[${label}](${to})`;
-    }
+    if (href.startsWith("#")) throw new Error(`${where}: link ${href} points at no page of the site`);
     const adr = /^(?:(?:\.\.\/|\.\/)*(?:docs\/)?adr\/|\.\/)?(\d{4}-[a-z0-9-]+)\.md(#.*)?$/.exec(href);
     if (adr) return `[${label}](${BASE}/adr/${adr[1]}/${adr[2] ?? ""})`;
     if (/(?:^|\/)CONTEXT\.md(#.*)?$/.test(href)) return `[${label}](${BASE}/concepts/glossary/)`;
     return label;
   });
-  return linked.replace(
-    /^(<img class="shot" src="([^"]+)"[^>]*>)$/gm,
-    '<figure class="vesta-shot"><a href="$2">$1</a></figure>',
-  );
 }
 
 /** Where the screenshots live. */
 export const shotsDir = resolve(here, "../public/shots");
-
-const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-
-/** The <img> of the screenshot `href` names, which must be a PNG under docs-site/public/shots. */
-function image(alt, href, where) {
-  const file = join(repo, href.replace(/^(\.\.?\/)+/, ""));
-  if (!file.startsWith(shotsDir + "/") || !file.endsWith(".png")) {
-    throw new Error(`${where}: image ${href} is not a screenshot under docs-site/public/shots`);
-  }
-  if (!existsSync(file)) {
-    throw new Error(`${where}: image ${href} is missing; node docs-site/scripts/shots.mjs captures the web UI screenshots`);
-  }
-  if (!alt.trim()) throw new Error(`${where}: image ${href} has no alt text`);
-  const png = readFileSync(file);
-  const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)].map((n) => Math.round(n / 2));
-  const src = `${BASE}/${relative(publicDir, file)}`;
-  return `<img class="shot" src="${src}" width="${w}" height="${h}" alt="${attr(alt)}" loading="lazy" decoding="async">`;
-}
 
 const front = (fm) => {
   const lines = ["---"];
@@ -280,25 +160,10 @@ const front = (fm) => {
   return lines.join("\n");
 };
 
-const prose = (md, anchors, privacy, where) => rewriteLinks(scrub(escapeAngles(md), privacy), anchors, where);
+const prose = (md, privacy, where) => rewriteLinks(scrub(escapeAngles(md), privacy), where);
 
-/** The markdown of one README page. */
-export function readmePage(md, page, anchors, privacy) {
-  const multi = page.from.length > 1;
-  const out = [];
-  for (const [level, title] of page.from) {
-    // One section is the page: its heading is the title and its sub-headings start at ##. Several sections are
-    // combined: each keeps its heading at ## and its sub-headings follow it.
-    if (multi) out.push(`## ${title}`, "");
-    for (const l of trim(section(md, level, title))) {
-      out.push(l.level ? `${"#".repeat(l.level - level + (multi ? 2 : 1))} ${l.title}` : l.text);
-    }
-    out.push("");
-  }
-  const body = prose(out.join("\n"), anchors, privacy, page.slug);
-  const sidebar = page.label ? { order: page.order, label: page.label } : { order: page.order };
-  return front({ title: page.title, description: page.description, sidebar, editUrl: false }) + body.trimEnd() + "\n";
-}
+// (the pages of start, guides and reference are written by hand in src/content/docs; they are not generated)
+
 
 // ── the glossary ────────────────────────────────────────────
 
@@ -344,12 +209,12 @@ export function glossary(md, privacy) {
 // ── ADRs ────────────────────────────────────────────────────
 
 /** One ADR as a page. The file's `# title` becomes the page title; its number orders the sidebar. */
-export function adrPage(file, md, anchors, privacy) {
+export function adrPage(file, md, privacy) {
   const num = /^(\d{4})-/.exec(file)[1];
   const [first, ...rest] = md.split("\n");
   if (!first.startsWith("# ")) throw new Error(`${file}: the first line must be a # title`);
   const title = first.slice(2).trim();
-  const body = prose(rest.join("\n"), anchors, privacy, file);
+  const body = prose(rest.join("\n"), privacy, file);
   const fm = { title: `ADR ${num}: ${title}`, description: title, sidebar: { order: Number(num), label: `${num} ${title}` }, editUrl: false };
   return { num, title, text: front(fm) + body.trim() + "\n" };
 }
@@ -373,19 +238,18 @@ function adrIndex(adrs) {
 
 // ── the skill ───────────────────────────────────────────────
 
-/** SKILL.md shown as a page: a code block, so it can be copied whole. */
-export function skillPage(skill) {
+/**
+ * The skill's page: the hand-written introduction (docs-site/skill-intro.md, frontmatter included), then the text of
+ * SKILL.md in a code block, so it can be read before it is installed and copied whole.
+ */
+export function skillPage(skill, intro) {
   const longest = Math.max(3, ...[...skill.matchAll(/`+/g)].map((m) => m[0].length));
   const fence = "`".repeat(longest + 1);
   return (
-    front({
-      title: "SKILL.md",
-      description: "The text of the vesta agent skill, as served at /docs/skills/vesta/SKILL.md.",
-      sidebar: { order: 2 },
-      editUrl: false,
-    }) +
-    `The raw file is served at [\`${BASE}/skills/vesta/SKILL.md\`](${BASE}/skills/vesta/SKILL.md); this page is generated from ` +
-    "the repository's `skills/vesta/SKILL.md`.\n\n" +
+    intro.trimEnd() +
+    "\n\n## The text of SKILL.md\n\n" +
+    `The raw file is served at [\`${BASE}/skills/vesta/SKILL.md\`](${BASE}/skills/vesta/SKILL.md); this block is generated ` +
+    "from the repository's `skills/vesta/SKILL.md`.\n\n" +
     `${fence}markdown title="SKILL.md" wrap\n${skill.trimEnd()}\n${fence}\n`
   );
 }
@@ -398,9 +262,24 @@ const write = (file, text) => {
 };
 
 /** What this script owns under src/content/docs (and lists in its .gitignore): rebuilt on every run. */
-export const generatedPaths = ["start", "guides", "concepts", "adr", "agents/skill-source.md", "reference/settings.md", "reference/cookbook-files.md"];
+export const generatedPaths = ["concepts", "adr", "agents/skill.md"];
 
-function checkTree(path, bad) {
+/** The text-lint problems of every page under `dir` (paths relative to it) and of the README. */
+export function lintPages(dir = docsDir) {
+  const problems = [];
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.mdx?$/.test(e.name)) problems.push(...lint(p.slice(dir.length + 1), readFileSync(p, "utf8")));
+    }
+  };
+  walk(dir);
+  return problems;
+}
+
+/** Throws when a file under `path` names something in `bad`. */
+export function checkTree(path, bad) {
   let entries;
   try {
     entries = readdirSync(path, { withFileTypes: true });
@@ -414,31 +293,29 @@ function checkTree(path, bad) {
 
 export function sync() {
   const privacy = loadPrivacy();
-  const readme = readFileSync(join(repo, "README.md"), "utf8");
-  const anchors = anchorMap(readme);
   for (const p of generatedPaths) rmSync(join(docsDir, p), { recursive: true, force: true });
 
-  for (const page of readmePages) write(join(docsDir, page.dir, `${page.slug}.md`), readmePage(readme, page, anchors, privacy));
   write(join(docsDir, "concepts/glossary.md"), glossary(readFileSync(join(repo, "CONTEXT.md"), "utf8"), privacy));
 
   const adrDir = join(repo, "docs/adr");
   const files = readdirSync(adrDir).filter((f) => /^\d{4}-.*\.md$/.test(f)).sort();
-  const adrs = files.map((file) => ({ file, ...adrPage(file, readFileSync(join(adrDir, file), "utf8"), anchors, privacy) }));
+  const adrs = files.map((file) => ({ file, ...adrPage(file, readFileSync(join(adrDir, file), "utf8"), privacy) }));
   for (const a of adrs) write(join(docsDir, "adr", a.file), a.text);
   write(join(docsDir, "adr/index.md"), adrIndex(adrs));
 
   const skill = readFileSync(join(repo, "skills/vesta/SKILL.md"), "utf8");
-  write(join(docsDir, "agents/skill-source.md"), skillPage(skill));
+  write(join(docsDir, "agents/skill.md"), skillPage(skill, readFileSync(join(here, "../skill-intro.md"), "utf8")));
   write(join(publicDir, "skills/vesta/SKILL.md"), skill);
   write(stylesFile, tokensCss(landingTokens()));
 
-  // Nothing generated may carry what the landing page is checked against.
-  const bad = forbidden(privacy);
-  for (const p of generatedPaths) checkTree(join(docsDir, p), bad);
-  return { pages: readmePages.length, adrs: adrs.length };
+  // No page of the site, written by hand or generated, may carry what the landing page is checked against.
+  checkTree(docsDir, forbidden(privacy));
+  const problems = [...lintPages(), ...lint("README.md", readFileSync(join(repo, "README.md"), "utf8"))];
+  if (problems.length) throw new Error(`text lint:\n  ${problems.join("\n  ")}`);
+  return { adrs: adrs.length };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const r = sync();
-  console.log(`sync: ${r.pages} pages from README.md, the glossary, ${r.adrs} ADRs, the skill`);
+  console.log(`sync: the glossary, ${r.adrs} ADRs and the skill, generated; the other pages are written by hand`);
 }

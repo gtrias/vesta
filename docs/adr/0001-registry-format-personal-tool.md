@@ -1,5 +1,7 @@
 # Recipes in local-ai-registry's format; llamOS stays a personal tool
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 llamOS reads and writes recipes in [local-ai-registry](https://github.com/sybil-solutions/local-ai-registry)'s format
 (cards, engine profiles, recipes, proofs, launches) instead of defining its own, so its catalogue can be imported and
 recipes proven on our own Hosts can be published back. llamOS itself is not built on Local Studio's controller: it is our

@@ -104,7 +104,7 @@ type PoolMember struct {
 	Requests    map[string]int `json:"requests"`   // the Pool's requests it answered, per reason
 	Loads       int            `json:"loads"`      // times it became Ready on Host, whoever asked for it
 	// Signals are what the Steps Harnesses made on it over the window say of the choice: overrides, cancels, retries
-	// and errors (ADR 0018).
+	// and errors (ADR 0020).
 	Signals    telemetry.Signals `json:"signals"`
 	Calls      int               `json:"calls"`       // a Provider member's calls
 	Tokens     int               `json:"tokens"`      // their prompt and output tokens

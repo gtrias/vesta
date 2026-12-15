@@ -10,14 +10,14 @@ the same Harness with three Attempts each, graded by the Exercise's tests or a j
 as completion rate, tool-call accuracy, silent stops, time and cost per solved task (failed Attempts included; a local
 model costs no quota but GPU time)..
 
-This changes the role the README gives the Audition. It stays, as an optional pairwise check for a Role that has no
+This changes the role the Auditions guide gives the Audition. It stays, as an optional pairwise check for a Role that has no
 Exercises or for two close candidates, and a Role keeps the old Audition warning until it has an Exam.
 
 ## Considered options
 
 - Keep the Audition and add more pairs: more labour for the same single-step signal.
 - A public coding benchmark: measures memorisation, not this owner's code or Harness.
-- Online signals only (kata zbmd): the right check afterwards, but it needs a model to be live in a Pool to be measured.
+- Online signals only: the right check afterwards, but it needs a model to be live in a Pool to be measured.
   They calibrate the Exam instead.
 
 ## Consequences
