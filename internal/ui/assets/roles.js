@@ -4,7 +4,7 @@
 import { ApiError, get, post } from "./api.js";
 import { compact, esc, percent, seconds } from "./format.js";
 import { plansTableHTML } from "./plans.js";
-import { effectText, skipText } from "./reasons.js";
+import { effectText, examStatusText, examTone, skipText } from "./reasons.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -147,6 +147,19 @@ export function judgeTitle(filter) {
 }
 
 // choiceRowHTML is one row of a Harness's Roles table.
+// examHTML is what the Exam that covers a Role says of the models in its Pool, as a tag per model with its why in the
+// title, then the advice lines; "" for a Role no Exam covers (its Pool's members then need an Audition).
+export function examHTML(x) {
+  if (!x) return "";
+  const tags = (x.members || [])
+    .filter((m) => m.in_pool)
+    .map((m) => `<span class="tag ${examTone(m.status)}" data-exam-status="${esc(m.status)}" title="${esc(m.why)}">${esc(m.member)}: ${esc(examStatusText(m.status))}</span>`)
+    .join("");
+  const advice = (x.advice || []).map((a) => `<li>${esc(a)}</li>`).join("");
+  return `<div class="exam" data-exam="${esc(x.exam)}"><div class="fsub">Exam ${esc(x.exam)}, compared with ${esc(x.reference)}</div>` +
+    `<div class="tags">${tags}</div>${advice ? `<ul class="plain advice fsub">${advice}</ul>` : ""}</div>`;
+}
+
 export function choiceRowHTML(c) {
   // A model id stays on one line: it is cut with an ellipsis, its full text in the title, not broken at a hyphen.
   const id = (text) => `<span class="mono id" title="${esc(text)}">${esc(text)}</span>`;
@@ -157,7 +170,7 @@ export function choiceRowHTML(c) {
     .map((s) => `<span class="tag q" title="${esc(s.member)}: ${esc(effectText(s.why))}">${esc(skipText(s))}</span>`)
     .join("");
   return `<tr><td class="strong">${esc(c.role)}</td><td class="wrap" data-label="Now">${now}</td><td class="wrap" data-label="Recommended"><div class="idrow">${next}${mark}</div></td>` +
-    `<td class="wrap" data-label="Why"><div>${esc(c.why)}</div>${skipped ? `<div class="tags">${skipped}</div>` : ""}</td></tr>`;
+    `<td class="wrap" data-label="Why"><div>${esc(c.why)}</div>${skipped ? `<div class="tags">${skipped}</div>` : ""}${examHTML(c.exam)}</td></tr>`;
 }
 
 // harnessHTML is one Harness's Roles table.

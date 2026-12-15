@@ -70,10 +70,12 @@ func fixtureReadings(now time.Time) []quota.Reading {
 
 // fakeRoles is GET /roles: what roles.Recommend says of the fixture Cookbook at now, the real rule over the fixture's
 // Plans and readings, with the peers the Fleet fixtures cannot reach.
-func fakeRoles(cat *cookbook.Catalog, now time.Time) map[string]any {
+func fakeRoles(cat *cookbook.Catalog, cookbookDir string, now time.Time) map[string]any {
 	states := quota.States(quota.Default(), cat.Plans, fixtureReadings(now), now)
+	choices := roles.Recommend(cat, states, fixtureCurrent)
+	roles.Attach(choices, cat, cookbookDir)
 	return map[string]any{
-		"roles":       roles.Recommend(cat, states, fixtureCurrent),
+		"roles":       choices,
 		"errors":      []string{},
 		"unreachable": []map[string]string{{"name": downHost, "reason": "timeout"}, {"name": oldHost, "reason": "older vesta"}},
 	}

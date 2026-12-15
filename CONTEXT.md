@@ -82,7 +82,7 @@ B: the candidate wins, the reference wins or they tie. The last one on a pair co
 _Avoid_: Verdict on its own, rating, score, vote
 
 **Exam**:
-Partly built (the Probe, the builder of Exercises, adding your own, grading and the saved, staleness-checked report exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
+Partly built (the Probe, the builder of Exercises, adding your own, grading, the saved, staleness-checked report and its status in `vesta roles` and `vesta pools` against the Role's Bar exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
 commits or added by hand, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
 family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
 for a local model); online, `vesta exam calibrate` marks a passed report `contested` when its member's Steps are mostly overridden, cancelled or retried, and `vesta exam propose` lists failed sessions that could become Exercises. Unlike an Audition it judges whole tasks, not single steps. An Exam is frozen by a content hash; adding or
@@ -99,6 +99,12 @@ One run of one model on one Exercise in a clean checkout. _Avoid_: try, run
 
 **Grade**:
 The verdict on one Attempt: solved (1), partial (0.5, a judge's word) or failed. By the Exercise's check run on the Attempt's diff with the merge's test files, or, where there is none, by a judge of another family than the candidate (`accept`, `partial`, `fail`, one sentence). `vesta exam grade` also lists the Attempts a human should check: a failed check the judge would accept, an ungraded Attempt (the judge's answer was invalid twice) and 3 random judge-graded ones. _Avoid_: score
+
+**Bar**:
+What a candidate's Exam report must show to be evidence for a Role's Pool: its Probe passed, its silent-stop rate at
+most one limit and its completion rate at least a share of the reference's (the model the Role uses now), kept in the
+Exam's `bars.json`. Cost per solved task orders the members that pass; it never excludes one. A failed Bar only warns.
+_Avoid_: threshold, gate
 
 **Probe**:
 The one-minute tool-call check that gates an Exam: 20 scripted single turns with tools, strict pass or fail on tool-call accuracy (at least 90 %) and silent stops (none: a turn that ends with neither text nor a call); `vesta exam probe`. Not a Proof.

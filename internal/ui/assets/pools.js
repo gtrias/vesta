@@ -5,7 +5,7 @@
 import { ApiError, get } from "./api.js";
 import { colorVar } from "./colors.js";
 import { compact, esc, num, stamp, unixSec } from "./format.js";
-import { poolReasonText, skipText } from "./reasons.js";
+import { examStatusText, examTone, poolReasonText, skipText } from "./reasons.js";
 import { clientLabel, providerName } from "./requests.js";
 
 const $ = (id) => document.getElementById(id);
@@ -116,6 +116,13 @@ function checkHTML(c) {
     `<span class="sr">${c.keep ? "Keeps it:" : "Drops it:"}</span><b class="cstrat">${esc(c.strategy)}</b><span class="cwhy">${esc(c.why)}</span></li>`;
 }
 
+// examTags is a tag for each Role's Exam status of a member: "default: exam passed", the why in its title.
+export function examTags(exams) {
+  return (exams || [])
+    .map((e) => `<span class="tag ${examTone(e.status)}" data-exam-status="${esc(e.status)}" title="${esc(`Exam ${e.exam}, Role ${e.role}: ${e.why}`)}">${esc(e.role)}: ${esc(examStatusText(e.status))}</span>`)
+    .join("");
+}
+
 function memberHTML(m, i, next) {
   const p = m.plan ? providerName(m.alias) : null;
   const name = p ? esc(p.model) : esc(m.alias);
@@ -128,10 +135,12 @@ function memberHTML(m, i, next) {
   const use = memberUse(m);
   const signals = signalsText(m.signals);
   const checks = (m.checks || []).map(checkHTML).join("");
+  const exams = examTags(m.exams);
   return `<li class="member" data-now="${esc(m.now || "")}"><span class="rank num">${i + 1}</span>` +
     `<div class="mmain"><div class="mhead">${sw}<b class="mname">${name}</b>${where}${stateChip(m.now)}${here}</div>` +
     `${use || speed ? `<div class="muse fsub">${esc(use)}${speed}</div>` : ""}` +
     `${signals ? `<div class="msig fsub" title="Steps Harnesses made on this member: what they say of the choice">${esc(signals)}</div>` : ""}` +
+    `${exams ? `<div class="tags mexam">${exams}</div>` : ""}` +
     `<ul class="checks" aria-label="What each Strategy says of ${esc(m.alias)}">${checks}</ul></div></li>`;
 }
 
