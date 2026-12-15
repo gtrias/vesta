@@ -1,14 +1,17 @@
 package deploy
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/telemetry"
 )
 
@@ -239,7 +242,7 @@ func (m *Manager) probe(r *run) {
 		if !loading {
 			return
 		}
-		if served, ok := modelServed(client, r.url, key); ok {
+		if served, ok := engineServes(client, r.url, key, r.probeAs, deadline); ok {
 			m.markReady(r, served)
 			return
 		}
@@ -287,6 +290,61 @@ func modelServed(c *http.Client, base, key string) (string, bool) {
 		return "", false
 	}
 	return first.ID, true
+}
+
+// engineServes is modelServed for an engine with no ready probe, else readyServed.
+func engineServes(c *http.Client, base, key string, ready *executor.Ready, deadline time.Time) (string, bool) {
+	if ready == nil {
+		return modelServed(c, base, key)
+	}
+	return readyServed(c, base, key, *ready, deadline)
+}
+
+// readyServed is the probe of an engine whose GET /v1/models says too little (executor.Ready): its health path must
+// answer 200 and, when it asks for it, one one-token completion must be answered, which an engine that is still
+// loading its model queues until the model is there. The completion is sent once per call, and waits until deadline.
+func readyServed(c *http.Client, base, key string, ready executor.Ready, deadline time.Time) (string, bool) {
+	req, err := http.NewRequest(http.MethodGet, base+ready.Health, nil)
+	if err != nil {
+		return "", false
+	}
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return "", false
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", false
+	}
+	if !ready.Warm {
+		return ready.Model, true
+	}
+	body, err := json.Marshal(map[string]any{"model": ready.Model, "prompt": ".", "max_tokens": 1})
+	if err != nil {
+		return "", false
+	}
+	req, err = http.NewRequest(http.MethodPost, base+"/v1/completions", bytes.NewReader(body))
+	if err != nil {
+		return "", false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	warm := &http.Client{Timeout: max(time.Until(deadline), time.Second)}
+	resp, err = warm.Do(req)
+	if err != nil {
+		return "", false
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return "", false
+	}
+	return ready.Model, true
 }
 
 // markReady moves r from Starting to Ready and records a ready event with VRAM and load time from the grant.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/vestahq/vesta/internal/config"
 	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/fit/fittest"
 	"github.com/vestahq/vesta/internal/install/mark"
 )
@@ -144,6 +145,42 @@ func TestRenderHostArchiveLaunch(t *testing.T) {
 	}
 	if !strings.HasPrefix(dir, config.DataDir()+"/engines/llama-cpp-metal/") {
 		t.Fatalf("engine dir %s", dir)
+	}
+}
+
+// A Python launch's ${engine} is the environment vesta install built from its lock, in command and in env; its ready
+// probe goes with the Spec.
+func TestRenderHostPythonLaunch(t *testing.T) {
+	h := setup(t)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	py := &cookbook.PythonInstall{Version: "3.12", Lock: []string{"annotated-doc==0.0.7 --hash=sha256:" + strings.Repeat("ab", 32)}}
+	l := cookbook.Launch{ID: "mlx-lm-metal", Kind: "host", Port: 8080, Python: py,
+		Ready:   &cookbook.ReadyProbe{Health: "/health", Model: "default_model", Warm: true},
+		Command: []string{"${engine}/bin/python", "-m", "mlx_lm", "server"},
+		Env:     map[string]string{"HF_HUB_CACHE": "${engine}/hf-hub", "PYTHONNOUSERSITE": "1"}}
+	c := &cookbook.Catalog{Launches: map[string]cookbook.Launch{"mlx-lm-metal": l}}
+	r := cookbook.Recipe{ID: "apple-m2-16gb/m.mlx-lm-metal.8k", Engine: "mlx-lm-metal@0"}
+
+	spec, _, err := Render(h, c, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sha, _ := l.PythonLock()
+	env := mark.EngineDir("mlx-lm-metal", sha)
+	if want := []string{env + "/bin/python", "-m", "mlx_lm", "server"}; !slices.Equal(spec.Argv, want) {
+		t.Fatalf("Argv = %v, want %v", spec.Argv, want)
+	}
+	if want := []string{"HF_HUB_CACHE=" + env + "/hf-hub", "PYTHONNOUSERSITE=1"}; !slices.Equal(spec.Env, want) {
+		t.Fatalf("Env = %v, want %v", spec.Env, want)
+	}
+	if want := (executor.Ready{Health: "/health", Model: "default_model", Warm: true}); spec.Ready == nil || *spec.Ready != want {
+		t.Fatalf("Ready = %+v, want %+v", spec.Ready, want)
+	}
+
+	l.Python = &cookbook.PythonInstall{Version: "3.12", Lock: []string{"annotated-doc>=0.0.7"}}
+	c.Launches["mlx-lm-metal"] = l
+	if _, _, err := Render(h, c, r); err == nil || !strings.Contains(err.Error(), "lock") {
+		t.Fatalf("a lock that pins nothing rendered: %v", err)
 	}
 }
 

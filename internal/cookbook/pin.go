@@ -14,7 +14,7 @@ var hostPinKeys = []string{"command", "install", "pip", "env", "port", "weights"
 // Pin returns the full hex pin for l, matching the Registry's lab.py pin().
 // A container launch pins to its image digest, or without an image to its build.commit. A host launch pins to the sha256 of the pyEncode of
 // its pin fields plus config text (inline "text" only); "cards" and "machines" count only when present
-// and not 1, and Vesta's "nix" and "archive" only when present, so launches without it keep lab.py's pin. Missing fields encode
+// and not 1, and Vesta's "nix", "archive" and "python" only when present, so launches without it keep lab.py's pin. Missing fields encode
 // as null.
 func Pin(l Launch) (string, error) { return pinRaw(l.ID, l.Raw) }
 
@@ -60,6 +60,9 @@ func hostPin(id string, raw map[string]any) (string, error) {
 	}
 	if v, ok := raw["archive"]; ok {
 		obj["archive"] = v
+	}
+	if v, ok := raw["python"]; ok {
+		obj["python"] = v
 	}
 	cfg, err := configText(id, raw)
 	if err != nil {

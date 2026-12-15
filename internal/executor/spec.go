@@ -9,6 +9,15 @@ type Spec struct {
 	Container string   // docker container name of a container launch, so a stop can reach it; "" for a host launch
 	APIKey    string   // the key the engine was told to require, sent to it as a Bearer token; "" when it runs open. The executor ignores it
 	Log       string   // file receiving the engine's stdout and stderr, appended to (the caller keeps its size down); "" discards them
+	Ready     *Ready   // how Vesta tells the engine serves its model; nil is GET /v1/models listing a loaded model. The executor ignores it
+}
+
+// Ready is the probe of an engine whose GET /v1/models says too little (cookbook.ReadyProbe): wait for GET Health to
+// answer 200 and, when Warm, for one one-token completion to be answered, then serve the model named Model.
+type Ready struct {
+	Health string
+	Model  string
+	Warm   bool
 }
 
 // ContainerLabel is the docker label a container launch carries, set to its Deployment name. An executor finds a

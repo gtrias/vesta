@@ -89,8 +89,8 @@ func PutWeights(t testing.TB, h config.Host, w cookbook.Weights, files map[strin
 	}
 }
 
-// Installed writes the mark vesta install leaves for l, a Nix or archive launch: its pinned store path (or archive
-// sha256, with its unpacked directory made) and its preparation. For a Nix launch the Machine must also have that
+// Installed writes the mark vesta install leaves for l, a Nix, archive or Python launch: its pinned store path (or
+// archive sha256 or lock sha256, with its directory made) and its preparation. For a Nix launch the Machine must also have that
 // store path for l to be installed. Run directories are under XDG_STATE_HOME, which the
 // test should point at a temp dir.
 func Installed(t testing.TB, l cookbook.Launch) {
@@ -104,6 +104,19 @@ func Installed(t testing.TB, l cookbook.Launch) {
 			t.Fatal(err)
 		}
 		if err := mark.Write(l.ID, mark.Mark{Archive: sha, Prepare: l.Archive.Prepare, At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if l.Python != nil {
+		sha, ok := l.PythonLock()
+		if !ok {
+			t.Fatalf("launch %s has no valid python lock", l.ID)
+		}
+		if err := os.MkdirAll(mark.EngineDir(l.ID, sha), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := mark.Write(l.ID, mark.Mark{Python: sha, Prepare: l.Python.Prepare, At: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 		return

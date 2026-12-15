@@ -1,0 +1,8 @@
+{
+  "model": "qwen3-0.6b",
+  "weights": "mlx-community/Qwen3-0.6B-4bit@73e3e38d981303bc594367cd910ea6eb48349da8",
+  "engine": "mlx-lm-metal@46a88b69e0f6",
+  "set": {},
+  "card": "apple-m2-16gb",
+  "proof": []
+}
