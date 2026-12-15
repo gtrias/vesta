@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -156,20 +157,31 @@ func RunAttempt(ctx context.Context, x Exercise, number int, h Harness) (Attempt
 	kill := func() { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	defer kill() // a child the Harness left behind dies with its group
 	capped := make(chan struct{})
+	overTurns := false
+	var over atomic.Bool
 	go func() {
-		select {
-		case <-rctx.Done():
-			kill()
-		case <-capped:
+		// A group kill misses a child forked at the very moment of the signal (seen on macOS), and that child holds the
+		// pipe open until it exits; so keep signalling the group until the Harness's output has ended.
+		tick := time.NewTicker(50 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-capped:
+				return
+			case <-tick.C:
+				if over.Load() || rctx.Err() != nil {
+					kill()
+				}
+			}
 		}
 	}()
-	overTurns := false
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 0, 1<<20), 64<<20)
 	for sc.Scan() {
 		a.event(sc.Bytes())
 		if a.Turns > turns && !overTurns {
 			overTurns = true
+			over.Store(true)
 			kill()
 		}
 	}
