@@ -907,7 +907,8 @@ candidate's launch did (a new quant or engine bump).
 An Exam predicts; the Steps Harnesses report say whether the prediction held. `vesta exam calibrate [--exam main]
 [--since 7d] [--pass 0.5] [--min-steps 20] [--kept 0.6]` sets each saved report beside what the owner did with its
 candidate as that report's Role: of the Steps the candidate was chosen for, the share the owner kept (not overridden, not
-cancelled, not retried; [Was Vesta's choice right?](#was-vestas-choice-right)). A report passes when its Probe passed and
+cancelled, not retried; [Was Vesta's choice right?](#was-vestas-choice-right)). A report passes the Role's bar in
+`bars.json` when the report of the model it was measured against is saved too; else it passes when its Probe passed and
 its better Harness mode completed at least `--pass` of the Attempts. A passed report whose member got at least
 `--min-steps` Steps and had fewer than `--kept` of them kept is `contested`: `exam passed, online poor`, with the
 Exercises it did not solve every time to look at first and the commands that re-run the Exam. It is never an automatic

@@ -29,16 +29,27 @@ func LaunchDigest(cat *cookbook.Catalog, candidate string) (digest string, local
 	return hex.EncodeToString(sum[:]), true, nil
 }
 
-// Subjects reads the saved reports of Exam e from the Cookbook at cookbookDir with their staleness. digest gives a
+// Subjects reads the saved reports of Exam e from the Cookbook at cookbookDir with their staleness and, for a Role with a Bar and a saved report of its reference, the Bar. digest gives a
 // candidate's current launch digest, or "" when its launch is gone from this Host: only the Exam's hash can say then.
 func Subjects(cookbookDir string, e Exam, digest func(candidate string) string) ([]Subject, error) {
 	reps, err := LoadReports(cookbookDir, e.Name)
 	if err != nil {
 		return nil, err
 	}
+	bars, err := LoadBars(Path(cookbookDir, e.Name))
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Subject, 0, len(reps))
 	for _, r := range reps {
-		out = append(out, Subject{Report: r, Stale: r.Stale(e.Hash, digest(r.Candidate))})
+		s := Subject{Report: r, Stale: r.Stale(e.Hash, digest(r.Candidate))}
+		if bar, ok := bars.Roles[r.Role]; ok && r.Reference != "" {
+			s.Bar = &bar
+			if i := slices.IndexFunc(reps, func(o Report) bool { return o.Role == r.Role && o.Candidate == r.Reference }); i >= 0 {
+				s.Reference = &reps[i]
+			}
+		}
+		out = append(out, s)
 	}
 	return out, nil
 }

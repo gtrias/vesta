@@ -30,10 +30,14 @@ type Usage struct {
 	Steps, Kept  int
 }
 
-// Subject is a saved Exam report with its staleness, the empty string when it is fresh.
+// Subject is a saved Exam report with its staleness, the empty string when it is fresh. When the Exam's bars.json holds
+// a Bar for the report's Role and the report of the model it was measured against (Report.Reference) is saved too, the
+// report passes by that Bar; else by the Rule.
 type Subject struct {
-	Report Report
-	Stale  string
+	Report    Report
+	Stale     string
+	Bar       *Bar
+	Reference *Report
 }
 
 // Calibration statuses.
@@ -97,7 +101,13 @@ func Calibrate(rule Rule, subjects []Subject, usage []Usage) []Calibration {
 	for _, s := range subjects {
 		r := s.Report
 		c := Calibration{Exam: r.Exam, Role: r.Role, Candidate: r.Candidate, Stale: s.Stale, Passed: rule.Passed(r)}
-		if m, ok := bestMode(r); ok {
+		m, ok := bestMode(r)
+		if s.Bar != nil && s.Reference != nil {
+			v := Evaluate(r, *s.Reference, *s.Bar)
+			c.Passed = v.Pass
+			m, ok = r.Mode(v.Mode)
+		}
+		if ok {
 			c.Completion = m.CompletionRate
 			for _, e := range slices.SortedStableFunc(slices.Values(m.Exercises), func(a, b ExerciseResult) int {
 				return cmp.Compare(a.Solved/float64(max(a.Attempts, 1)), b.Solved/float64(max(b.Attempts, 1)))

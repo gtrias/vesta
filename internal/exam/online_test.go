@@ -89,3 +89,19 @@ func TestProposeMatchesASessionDirectoryThroughASymlink(t *testing.T) {
 		t.Fatalf("got %+v, want the session found through the link", got)
 	}
 }
+
+func TestCalibrateJudgesByTheRolesBarWhenItsReferenceIsSaved(t *testing.T) {
+	strict := func(c float64) Report {
+		return Report{Exam: "main", Role: "task", Probe: &ProbeSummary{Pass: true}, Modes: []ModeReport{{Mode: ModeStrict, CompletionRate: c}}}
+	}
+	cand, ref := strict(0.5), strict(0.8)
+	cand.Candidate, ref.Candidate = "inkling", "claude"
+	share := 0.9 // the bar: 90 % of the reference's completion
+	usage := []Usage{{"task", "inkling", 30, 30}}
+	if got := Calibrate(DefaultRule, []Subject{{Report: cand, Bar: &Bar{Completion: &share}, Reference: &ref}}, usage); got[0].Status != StatusFailed {
+		t.Errorf("50 %% against a reference at 80 %% misses a bar of 90 %%: %+v", got[0])
+	}
+	if got := Calibrate(DefaultRule, []Subject{{Report: cand, Bar: &Bar{Completion: &share}}}, usage); got[0].Status != StatusConfirmed {
+		t.Errorf("with no reference saved the Rule decides, and 50 %% passes it: %+v", got[0])
+	}
+}
