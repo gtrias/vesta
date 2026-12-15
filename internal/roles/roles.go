@@ -22,6 +22,10 @@ type Choice struct {
 	Why     string `json:"why"`
 	Change  bool   `json:"change"`  // Model is not Current
 	Skipped []Skip `json:"skipped"` // the members ahead of Member that the Strategies dropped
+	// Class and StepDropped are what the step Strategy did when the Harness sent the step's shape: the Class it took the
+	// step to ask, and the members it dropped (or, in shadow, would drop). Both empty without it.
+	Class       string   `json:"class,omitempty"`
+	StepDropped []string `json:"step_dropped,omitempty"`
 	// Exam is what the Exam covering this Role says of its Pool's members; nil when no Exam covers it, and until Attach
 	// fills it.
 	Exam *RoleExam `json:"exam,omitempty"`
@@ -51,6 +55,13 @@ func Recommend(cat *cookbook.Catalog, states []quota.PlanState, current map[stri
 // Decide computes the Choice of Harness h's Role role from its Pool, the Pool's members and the Plans' states,
 // leaving Current and Change unset; ok is false when roles.json does not claim that Role.
 func Decide(cat *cookbook.Catalog, states []quota.PlanState, h, role string) (c Choice, ok bool) {
+	return DecideStep(cat, states, h, role, nil)
+}
+
+// DecideStep is Decide with the step Strategy applied for a step of the given shape (nil: none). The Strategy's own
+// drops come after the others: a member the Plan's state drops is skipped for that reason. A Pool in shadow drops
+// nothing, and the Choice's Class and Dropped say what it would.
+func DecideStep(cat *cookbook.Catalog, states []quota.PlanState, h, role string, st *StepRequest) (c Choice, ok bool) {
 	name, ok := cat.Roles[h][role]
 	if !ok {
 		return Choice{}, false
@@ -61,8 +72,21 @@ func Decide(cat *cookbook.Catalog, states []quota.PlanState, h, role string) (c 
 	}
 	c = Choice{Harness: h, Role: role, Pool: name, Skipped: []Skip{}}
 	pool := cat.Pools[name]
+	var stepWhy map[string]string // member -> why the step Strategy drops it
+	if on, shadow := pool.Step(); on && st != nil {
+		var d StepDecision
+		stepWhy, d = st.apply(cat, name, pool)
+		c.Class, c.StepDropped = string(d.Class), d.Dropped
+		if shadow {
+			stepWhy = nil
+		}
+	}
 	for _, m := range pool.Members {
 		if why := drop(m, pool, h, cat.Plans, byPlan); why != "" {
+			c.Skipped = append(c.Skipped, Skip{Member: m.String(), Why: why})
+			continue
+		}
+		if why := stepWhy[m.String()]; why != "" {
 			c.Skipped = append(c.Skipped, Skip{Member: m.String(), Why: why})
 			continue
 		}

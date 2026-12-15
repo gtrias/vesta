@@ -139,6 +139,7 @@ func printPool(out io.Writer, rep control.PoolReport) {
 		}
 	}
 	printSignals(out, rep)
+	printStep(out, rep)
 	total, byClient := 0, make([]string, 0, len(rep.Avoidable))
 	for _, c := range slices.SortedFunc(maps.Keys(rep.Avoidable), func(a, b string) int {
 		return cmp.Or(cmp.Compare(rep.Avoidable[b], rep.Avoidable[a]), cmp.Compare(a, b))
@@ -190,4 +191,41 @@ func keptLine(k control.RoleShare) string {
 		return fmt.Sprintf("kept, %s %s: no steps in 7 days", k.Harness, k.Role)
 	}
 	return fmt.Sprintf("kept, %s %s: %.0f%% of %d steps in 7 days", k.Harness, k.Role, k.Share*100, k.Steps)
+}
+
+// stepClasses are the step Strategy's classes in the order printStep shows them.
+var stepClasses = []string{"tool-short", "tool-long", "reply-short", "reply-long"}
+
+// printStep writes what the Pool's step Strategy did: its setting, the evidence it holds per member and class (fit,
+// unfit, unknown), and per class the requests it saw, those it dropped a member from (or would have, in shadow) and
+// how the two groups ended. Nothing for a Pool without it.
+func printStep(out io.Writer, rep control.PoolReport) {
+	st := rep.Step
+	if st == nil {
+		return
+	}
+	printWrapped(out, "  ", "    ", fmt.Sprintf("step Strategy: %s; a group counts with %d judged pairs; a member with no evidence is %s",
+		map[string]string{"on": "on", "shadow": "shadow (records what it would drop, drops nothing)"}[st.Mode], st.MinVerdicts, st.Unknown))
+	var table bytes.Buffer
+	tw := tabwriter.NewWriter(&table, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "  #\tMEMBER\t"+strings.ToUpper(strings.Join(stepClasses, "\t")))
+	for i, m := range rep.Members {
+		cells := []string{fmt.Sprintf("  %d", i+1), m.Alias}
+		for _, c := range stepClasses {
+			cells = append(cells, st.Evidence[m.Alias][c])
+		}
+		fmt.Fprintln(tw, strings.Join(cells, "\t"))
+	}
+	_ = tw.Flush()
+	for _, line := range strings.Split(strings.TrimRight(table.String(), "\n"), "\n") {
+		fmt.Fprintln(out, strings.TrimRight(line, " "))
+	}
+	if len(st.Classes) == 0 {
+		printWrapped(out, "  ", "    ", "no request carried a class in the window")
+		return
+	}
+	for _, u := range st.Classes {
+		printWrapped(out, "  ", "    ", fmt.Sprintf("%s: %d requests, %d rerouted; ended ok/error/cancelled: all %d/%d/%d, rerouted %d/%d/%d",
+			u.Class, u.Requests, u.Rerouted, u.OK, u.Errors, u.Cancelled, u.ReOK, u.ReErrors, u.ReCancels))
+	}
 }

@@ -203,3 +203,31 @@ func TestProviderUseAddsUpAPoolsProviderCalls(t *testing.T) {
 		t.Fatalf("ProviderUse = %v, want %v", got, want)
 	}
 }
+
+func TestPoolStepUseCountsReroutedRequestsAndTheirOutcomes(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Now()
+	for _, q := range []Request{
+		{At: now, Host: "h", Pool: "auto", PoolClass: "tool-short", PoolDropped: "a", Outcome: "ok"},
+		{At: now, Host: "h", Pool: "auto", PoolClass: "tool-short", PoolDropped: "?a", Outcome: "error"},
+		{At: now, Host: "h", Pool: "auto", PoolClass: "tool-short", PoolDropped: "none-fit", Outcome: "ok"},
+		{At: now, Host: "h", Pool: "auto", PoolClass: "tool-short", Outcome: "cancelled"},
+		{At: now, Host: "h", Pool: "auto", PoolClass: "reply-long", Outcome: "ok"},
+		{At: now, Host: "h", Pool: "auto", Outcome: "ok"}, // no class: the Pool has no step Strategy
+	} {
+		if err := st.AddRequest(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.PoolStepUse("h", "auto", now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []StepUse{
+		{Class: "reply-long", Requests: 1, OK: 1},
+		{Class: "tool-short", Requests: 4, Rerouted: 2, OK: 2, Errors: 1, Cancelled: 1, ReOK: 1, ReErrors: 1},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("PoolStepUse = %+v, want %+v", got, want)
+	}
+}

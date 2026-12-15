@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { examTags, clientShares, memberUse, nextAnswer, nowLabel, poolHTML, keptText, poolSummary, reasonCounts, recentMember, signalsText, totalRequests } from "../assets/pools.js";
+import { examTags, clientShares, memberUse, nextAnswer, nowLabel, poolHTML, orderHTML, stepHTML, keptText, poolSummary, reasonCounts, recentMember, signalsText, totalRequests } from "../assets/pools.js";
 
 const local = (alias, host, now, extra = {}) => ({ alias, plan: "", host, recipe: `r/${alias}`, now, requests: {}, checks: [], ...extra });
 const provider = (alias, plan, now, extra = {}) => ({ alias, plan, host: "", recipe: "", now, requests: {}, calls: 0, tokens: 0, checks: [], ...extra });
@@ -124,4 +124,28 @@ test("a member's Exam status shows per Role, escaped, with the why in the title"
   const pool = poolHTML({ name: "p", members: [{ alias: "inkling", recipe: "r", host: "dev", now: "ready", requests: {}, checks: [],
     exams: [{ role: "default", exam: "main", status: "passed", why: "ok" }] }], roles: [], clients: [], recent: [], advice: [] });
   assert.ok(pool.includes("default: exam passed") && pool.includes("mexam"));
+});
+
+test("a Pool with a proposal offers to write it, and asks with the change in view before it does", () => {
+  const pool = { name: "auto", members: [{ alias: "a" }, { alias: "b" }], proposal: ["b", "a"] };
+  assert.match(orderHTML(pool), /data-order-ask data-pool="auto"/);
+  const ask = orderHTML(pool, true);
+  assert.match(ask, /Now: <b class="mono">a, b<\/b>/);
+  assert.match(ask, /Proposed: <b class="mono">b, a<\/b>/);
+  assert.match(ask, /data-order-write data-pool="auto"/);
+  assert.equal(orderHTML({ name: "auto", members: [] }), "", "no proposal, no button");
+});
+
+test("the step Strategy shows its evidence per member and class and what it rerouted", () => {
+  const pool = {
+    name: "auto", members: [{ alias: "a" }],
+    step: { mode: "shadow", min_verdicts: 5, unknown: "keep", evidence: { a: { "tool-short": "unfit" } },
+      classes: [{ class: "tool-short", requests: 9, rerouted: 4, ok: 7, errors: 1, cancelled: 1, rerouted_ok: 3, rerouted_errors: 1, rerouted_cancelled: 0 }] },
+  };
+  const html = stepHTML(pool);
+  assert.match(html, /Shadow: it records what it would drop and drops nothing/);
+  assert.match(html, /<span class="tag need">unfit<\/span>/);
+  assert.match(html, /<span class="tag q">unknown<\/span>/, "a class with no evidence reads unknown");
+  assert.match(html, /9 requests, 4 rerouted/);
+  assert.equal(stepHTML({ name: "plain", members: [] }), "");
 });

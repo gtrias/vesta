@@ -127,15 +127,16 @@ func Build(a Adapters) (Handlers, error) {
 		Version:  a.Version,
 	}))
 	mux.Handle("/", endpoint.New(endpoint.Deps{
-		Host:    a.Host,
-		Catalog: a.Catalog,
-		Manager: a.Manager,
-		Keys:    a.Keys,
-		Store:   a.Store,
-		Fleet:   a.Fleet,
-		Peers:   peers,
-		Speeds:  a.Store,
-		Room:    room,
+		Host:        a.Host,
+		Catalog:     a.Catalog,
+		CookbookDir: a.Host.Cookbook,
+		Manager:     a.Manager,
+		Keys:        a.Keys,
+		Store:       a.Store,
+		Fleet:       a.Fleet,
+		Peers:       peers,
+		Speeds:      a.Store,
+		Room:        room,
 		// localFits reports whether a recipe on this Host's card can start now: Fit's card check, so a Pool never
 		// loads a recipe whose card is contested. Fit errors (not installed, no launch) leave the member in — the
 		// start path refuses with its own named cause.

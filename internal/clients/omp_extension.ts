@@ -54,8 +54,10 @@ async function post(path: string, body: unknown, timeout: number, quiet: boolean
 
 // choose returns Vesta's Choice for role, undefined to keep what omp's config gives it: Vesta did not answer, the
 // answer was no JSON Choice, the Cookbook claims no such Role, or the Strategies dropped every member.
-async function choose(role: string): Promise<Choice | undefined> {
-	const res = await post("/vesta/choose", { role }, CHOOSE_MS, true);
+// tokens is the context the step starts with, which a Pool's step Strategy classifies with the step's tools (an omp
+// agent always has them); a step with no context yet counts as 0.
+async function choose(role: string, tokens = 0): Promise<Choice | undefined> {
+	const res = await post("/vesta/choose", { role, shape: { tools: true, tokens } }, CHOOSE_MS, true);
 	if (!res?.ok) return undefined;
 	try {
 		const c = (await res.json()) as Choice;
@@ -128,7 +130,7 @@ export default function vesta(pi: ExtensionAPI) {
 		const now = nameOf(ctx.models.current());
 		// The model is not the one Vesta left: the user switched it.
 		if (!force && held !== undefined && now !== held) return unpick();
-		const c = await choose("default");
+		const c = await choose("default", ctx.getContextUsage?.()?.tokens ?? 0);
 		const model = c && ctx.models.resolve(c.model);
 		if (!c || !model) return ctx.ui.setStatus("vesta", undefined);
 		// A new session on a model that is neither omp's config's nor Vesta's: `--model`, so it stays.

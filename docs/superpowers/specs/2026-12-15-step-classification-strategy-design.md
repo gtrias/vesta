@@ -1,6 +1,6 @@
 # Strategy: choose within a Pool by what the step asks
 
-Status: design, not built. Kata issue xm46. Genar approved the direction on 2026-12-15 (see [Decisions](#decisions)); the
+Status: built (v1). Kata issue xm46. Genar approved the direction on 2026-12-15 (see [Decisions](#decisions)); the
 open questions below are for review of this spec. Spec only: no code accompanies it.
 
 ## Problem

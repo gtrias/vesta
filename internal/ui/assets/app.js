@@ -8,7 +8,7 @@ import { initSidebar, renderState, renderSample, setHostLabel, clearRail, showFl
 import { initCharts, fetchWindow, applyWindow, failWindow, setModels, addSample, addEvent, addRequest, restyleCharts } from "./charts.js";
 import { REQUEST_CAP, initRequests, renderRequests, renderRequestsFailure, prependRequest, setRequestAliases } from "./requests.js";
 import { initModels, showModels, hideModels, modelsNav, modelsStateChanged, setModelsHost, setModelsNav, setModelsKept } from "./models.js";
-import { hidePools, poolsNav, setPoolsHost, setPoolsNav, showPools } from "./pools.js";
+import { hidePools, initPools, poolsNav, setPoolsHost, setPoolsNav, showPools } from "./pools.js";
 import { initRoles, showRoles, hideRoles, setRolesHost } from "./roles.js";
 import { initExams, showExams, hideExams, setExamsHost } from "./exams.js";
 import { FLEET, buildHash, hostNote, messageHTML, openList, pageHead, parseHash, renderHostNote, renderSwitcher, titleOf, unknownHostNote } from "./hosts.js";
@@ -815,6 +815,7 @@ async function start() {
   initRequests();
   initModels({ notify, fail, showHost: switchHost, navigated: setHash });
   initFleet({ showHost: switchHost });
+  initPools({ notify, fail });
   initRoles({ notify, fail });
   initExams({ notify, fail });
   setUnauthorizedHandler(onUnauthorized);
