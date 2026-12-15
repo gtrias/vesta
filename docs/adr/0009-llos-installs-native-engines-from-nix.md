@@ -37,3 +37,7 @@ without Nix, starting with macOS. A host launch may pin `install: "archive:<url>
 (in place of `nix`): `vesta install` downloads the archive, checks the hash, unpacks it under
 `$XDG_DATA_HOME/vesta/engines/<launch>/<sha prefix>/`, runs `archive.prepare` with `${engine}` for that directory and
 writes the mark last. Fit reads that mark as it reads the Nix one. Nix stays the choice where it is available.
+
+The same note covers the Python kind: a host launch may carry a `python` object (a version and a hash-locked
+requirements list) in place of `nix` or `archive`, and `vesta install` builds that environment under the same engines
+directory (README, "Install a recipe").

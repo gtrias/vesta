@@ -443,9 +443,9 @@ type noLaunch struct{ err error }
 func (e noLaunch) Error() string   { return e.err.Error() }
 func (e noLaunch) Unwrap() []error { return []error{e.err, ErrNoLaunch} }
 
-// installDisksOf reads the disks l's install writes to, when l is a Nix launch.
+// installDisksOf reads the disks l's install writes to, when l is a Nix, archive or Python launch.
 func installDisksOf(h config.Host, m Machine, room Room, l cookbook.Launch) installDisks {
-	if l.Nix == nil && l.Archive == nil {
+	if l.Nix == nil && l.Archive == nil && l.Python == nil {
 		return installDisks{store: Disk{Free: room.DiskFree}}
 	}
 	d := installDisks{store: m.Disk(h.Store), runDir: mark.RunDir(l.ID)}
@@ -466,6 +466,9 @@ func installDisksOf(h config.Host, m Machine, room Room, l cookbook.Launch) inst
 func engine(m Machine, l cookbook.Launch) (why, err error) {
 	if l.Archive != nil {
 		return archive(l)
+	}
+	if l.Python != nil {
+		return python(l)
 	}
 	if l.Nix == nil {
 		return image(m, l)
@@ -510,6 +513,30 @@ func archive(l cookbook.Launch) (why, err error) {
 	}
 	if fi, err := os.Stat(mark.EngineDir(l.ID, sha)); err != nil || !fi.IsDir() {
 		return fmt.Errorf("the engine %s is gone: %w", mark.EngineDir(l.ID, sha), ErrNotInstalled), nil
+	}
+	return nil, nil
+}
+
+// python is nil for a Python launch installed as it pins: a mark naming the sha256 of its lock and the preparation,
+// and the environment's directory still there.
+func python(l cookbook.Launch) (why, err error) {
+	sha, ok := l.PythonLock()
+	if !ok {
+		return fmt.Errorf("launch %s has no valid python lock: %w", l.ID, ErrNotInstalled), nil
+	}
+	mk, ok, err := mark.Read(l.ID)
+	switch {
+	case err != nil:
+		return nil, err
+	case !ok:
+		return ErrNotInstalled, nil
+	case mk.Python != sha:
+		return fmt.Errorf("installed environment of lock %.12s, the launch pins %.12s: %w", mk.Python, sha, ErrNotInstalled), nil
+	case !slices.Equal(mk.Prepare, l.Python.Prepare):
+		return fmt.Errorf("installed with another preparation: %w", ErrNotInstalled), nil
+	}
+	if fi, err := os.Stat(mark.EngineDir(l.ID, sha)); err != nil || !fi.IsDir() {
+		return fmt.Errorf("the environment %s is gone: %w", mark.EngineDir(l.ID, sha), ErrNotInstalled), nil
 	}
 	return nil, nil
 }

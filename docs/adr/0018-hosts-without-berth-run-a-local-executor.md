@@ -24,6 +24,10 @@ leaves to a trial on real hardware, such as the GPU memory limit rule, is checke
   left this open ("an `archive` install kind ... for Hosts without Nix (Windows and macOS releases)"); it is now the first
   non-Nix kind: a release tarball pinned by sha256, unpacked into the engines directory of the data directory, marked
   last, with the launch's digest changing when the archive does. Nix stays the choice on a Host that has it.
+  An engine that is a Python program (mlx-lm) is the second: a hash-locked environment, the whole of it pinned in the
+  profile as a requirements list in which every file carries its sha256, built by `uv` (or `pip`) under the engines
+  directory with nothing resolved or built at install time, marked last, with the launch's digest changing when the lock
+  does. Homebrew and an unpinned `pip install` are not used, since a digest cannot pin them.
 - **`vesta serve` on a Mac runs as a LaunchAgent**, in the user's session, and Yield names launchd labels where it names
   systemd user units on Linux.
 

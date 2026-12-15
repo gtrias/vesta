@@ -24,7 +24,7 @@ What Vesta runs on. This table is the one statement of support; the landing page
 | Machine | Status | Needs |
 |---|---|---|
 | Linux, NVIDIA | works, daily-driven | Docker with the [NVIDIA container toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html); Nix only for recipes built from Nix |
-| macOS, Apple Silicon | experimental | nothing else: engines are archives, there is no Berth or Docker |
+| macOS, Apple Silicon | experimental | nothing else for llama.cpp (an archive); [`uv`](https://docs.astral.sh/uv/) or `python3.12` and macOS 14 or later for MLX; there is no Berth or Docker |
 | Linux, AMD RDNA3 or RDNA4 | Berth supports the card; not yet walked through with Vesta | Docker with ROCm devices |
 | Linux with Intel, older AMD or no GPU | not yet: `vesta doctor` stops with a reason | |
 | Windows | not supported | |
@@ -367,9 +367,45 @@ links the weights into the run directory, runs `archive.prepare` there once (`${
 `command` too) and writes the mark last. A changed archive is a changed pin, so a recipe's proofs of the old build stop
 counting, and `--force` does not download an archive again whose directory is already there. The Cookbook example in
 `internal/cookbook/testdata/apple` has the Apple cards (`cards/apple/`, `unifiedMemory`, backend `metal`), the llama.cpp
-Metal engine profile and a small recipe to copy. `vesta cookbook init` on a Mac writes the Apple cards and the Metal engine profile into the new Cookbook. A Registry
+Metal engine profile, the MLX one and a recipe for each to copy. `vesta cookbook init` on a Mac writes the Apple cards and the two engine profiles into the new Cookbook. A Registry
 Metal launch whose `install` is a plain `https://...tar.gz#sha256=<hex>` is read as the archive kind. A host launch
 whose `install` is a pip or shell hint is not installable by Vesta: `vesta install` refuses it and prints the hint.
+
+An engine that is a Python program (mlx-lm, `mlx_lm server` on MLX weights) installs from a hash-locked environment, the
+third kind. The profile or launch carries the whole environment as `python`, and Homebrew and an unpinned `pip install`
+are not used, since neither can be part of a pin:
+
+```json
+"python": {
+  "version": "3.12",
+  "lock": ["annotated-doc==0.0.7 ; sys_platform == 'darwin' --hash=sha256:0a30…  --hash=sha256:6bc3…", "…"],
+  "prepare": ["mkdir", "-p", "${engine}/hf-hub"]
+},
+"command": ["${engine}/bin/python", "-m", "mlx_lm", "server", "--model", "model", "--port", "18111"],
+"env": {"HF_HUB_OFFLINE": "1", "HF_HUB_CACHE": "${engine}/hf-hub"}
+```
+
+`lock` is a requirements file, one requirement per line, each pinned with `==` and carrying the `--hash=sha256:` of every
+file it may be installed from (an environment marker may follow the version; an extra, a URL or any option but `--hash`
+may not); `uv lock` then `uv export --format requirements-txt --hashes --no-annotate`, joined one requirement to a line, makes one.
+`vesta install` writes it to a file and has `uv` (else `python3.<minor>` with its `pip`) build a virtual environment of
+`version` under `$XDG_DATA_HOME/vesta/engines/<launch id>/<first 12 hex of the lock's sha256>/` and install exactly the
+lock into it with `--require-hashes --no-deps`, building nothing (`--no-build`, `--only-binary :all:`): a file whose hash
+differs, or one with no wheel for the Mac, fails the install and leaves no environment. `uv` also fetches the
+interpreter when the Mac has none; with `pip` the interpreter must be on `PATH`. The preparation runs as for an
+archive, the weights are linked, the mark is written last, and the lock is in the launch's pin: a changed lock is a new
+pin, so proofs of the old environment stop counting, and `--force` does not build an environment again that is
+already there. The environment is built in a staging directory and renamed into place, so a `command` starts it with
+`${engine}/bin/python -m <module>`, not with a script pip wrote into `bin/`. `${engine}` is the environment's directory
+in `command` and in `env`.
+
+An engine whose `GET /v1/models` does not say when it serves its model names a `ready` probe in its profile or launch:
+`{"health": "/health", "model": "default_model", "warm": true}` waits for that path to answer 200 and, with `warm`, for
+one one-token `POST /v1/completions` to be answered (an engine that is still loading queues it), and then serves the
+model name given (the one Vesta puts in every request it forwards). `mlx_lm server` needs it: it listens before its
+model loads and keeps running when the load fails, `/v1/models` lists the Hugging Face cache (an error where there is
+none, hence `HF_HUB_CACHE`) and a request that names another model than `default_model` makes it fetch that model from
+the hub (hence `HF_HUB_OFFLINE`).
 
 The install checks the disk where each part lands, and adds the parts that share a filesystem: the weights to fetch in
 the store, the preparation in the run directory (`needs.disk_gb` of a launch with `prepare` is what the preparation
@@ -1275,7 +1311,8 @@ its cards:
 ```
 
 `dialects.json` names, for each engine profile or frozen launch (the `engine` of a recipe up to its `@<pin>`), how that
-engine takes reasoning effort and token limits: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi`,
+engine takes reasoning effort and token limits: `basalt`, `llamacpp-inkling`, `llamacpp-qwen4`, `tabbyapi` (an
+`enable_thinking` switch in `chat_template_kwargs`, which `mlx_lm server` reads per request for a Qwen3 template),
 `vllm-qwen3`, `none` (the engine has no chat template, a classifier) or `passthrough` (the request goes to the engine as
 the client sent it); a name Vesta does not have fails `vesta cookbook check`. A launch with no entry needs none to run:
 it gets the built-in default of its engine (`tabbyapi` and `basalt` launches; engines that serve models with different

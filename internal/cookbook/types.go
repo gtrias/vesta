@@ -78,6 +78,8 @@ type Launch struct {
 	Config     *LaunchConfig     `json:"config"`    // a file a container launch has mounted at config.at; a host launch with one is refused
 	Nix        *NixInstall       `json:"nix"`       // Vesta's own: the engine is a package of the Cookbook's flake
 	Archive    *ArchiveInstall   `json:"archive"`   // Vesta's own: the engine is a release archive pinned by sha256 in Install
+	Python     *PythonInstall    `json:"python"`    // Vesta's own: the engine is a Python environment built from a hash-locked requirements list
+	Ready      *ReadyProbe       `json:"ready"`     // Vesta's own: how Vesta tells the engine serves its model, when GET /v1/models does not say
 	APIKey     *APIKey           `json:"api_key"`   // Vesta's own: how the engine is told to require a key; nil starts it open
 	Resources  map[string]any    `json:"resources"` // the Registry's container limits (memory, memlock); Vesta applies none, so Catalog.Launch refuses one
 	Companion  map[string]any    `json:"companion"` // the Registry's second container; Vesta starts none, so Catalog.Launch refuses one
@@ -158,14 +160,16 @@ func (l Launch) ManualInstall() (string, bool) {
 
 var sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// PrepareArgs is the preparation vesta install runs after the engine is in place: the Nix launch's or the archive
-// launch's, nil for neither.
+// PrepareArgs is the preparation vesta install runs after the engine is in place: the Nix, archive or Python launch's,
+// nil for none.
 func (l Launch) PrepareArgs() []string {
 	switch {
 	case l.Nix != nil:
 		return l.Nix.Prepare
 	case l.Archive != nil:
 		return l.Archive.Prepare
+	case l.Python != nil:
+		return l.Python.Prepare
 	}
 	return nil
 }

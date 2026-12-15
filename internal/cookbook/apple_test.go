@@ -21,7 +21,7 @@ func TestAppleCookbook(t *testing.T) {
 	if errs := c.Check(); len(errs) != 0 {
 		t.Fatalf("Check: %v", errs)
 	}
-	if len(c.Recipes) != 1 {
+	if len(c.Recipes) != 2 {
 		t.Fatalf("recipes: %v", c.Recipes)
 	}
 	l, err := c.Launch(c.Recipes[0])

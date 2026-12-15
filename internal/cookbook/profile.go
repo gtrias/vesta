@@ -27,6 +27,8 @@ type Profile struct {
 	Command    []string          `json:"command"` // host
 	Install    string            `json:"install"` // host
 	Archive    *ArchiveInstall   `json:"archive"` // host: Vesta's own, see Launch.Archive
+	Python     *PythonInstall    `json:"python"`  // host: Vesta's own, see Launch.Python
+	Ready      *ReadyProbe       `json:"ready"`   // host: Vesta's own, see Launch.Ready
 	Env        map[string]string `json:"env"`
 	Port       int               `json:"port"`
 	Shm        string            `json:"shm"`
@@ -88,6 +90,9 @@ func (p Profile) Render(r Recipe, card Card) (Launch, error) {
 	if err != nil {
 		return fail(err)
 	}
+	if p.Kind == "host" && (p.Archive != nil || p.Python != nil) {
+		values["engine"] = "${engine}" // vesta fills it in at start, with the directory the archive or environment is in
+	}
 	if err := p.APIKey.Check(p.Kind); err != nil {
 		return fail(err)
 	}
@@ -113,13 +118,13 @@ func (p Profile) Render(r Recipe, card Card) (Launch, error) {
 		if len(p.Config) > 0 {
 			return fail(errors.New("config is for container profiles; a native engine profile takes none"))
 		}
-		if p.Archive != nil {
-			values["engine"] = "${engine}" // vesta fills it in at start, with the directory the archive is unpacked in
+		if p.Archive != nil && p.Python != nil {
+			return fail(errors.New("a native engine profile is an archive or a Python environment, not both"))
 		}
 		if l.Command, err = expandArgs(p.Command, values); err != nil {
 			return fail(fmt.Errorf("command: %w", err))
 		}
-		l.Install, l.Archive, l.Weights = p.Install, p.Archive, p.Weights
+		l.Install, l.Archive, l.Python, l.Ready, l.Weights = p.Install, p.Archive, p.Python, p.Ready, p.Weights
 		return l, nil
 	}
 	if l.Args, err = expandArgs(p.Args, values); err != nil {

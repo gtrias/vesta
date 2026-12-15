@@ -211,6 +211,7 @@ func (m *Manager) drainOthers(ctx, startCtx context.Context, key string) error {
 func (m *Manager) launchEngine(startCtx context.Context, rec cookbook.Recipe, url string, spec executor.Spec, cause Cause) (*run, error) {
 	key := rec.Short()
 	r := newRun(key, rec.ID, m.alias(rec.ID), url, spec.Log, cause)
+	r.probeAs = spec.Ready
 	r.status.Key = spec.APIKey
 	m.mu.Lock()
 	m.wanted = key

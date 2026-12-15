@@ -4,11 +4,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/vestahq/vesta/internal/executor"
 )
 
 // run is one Deployment's life in this process: its lifecycle state and what vesta knows about its engine. The methods
-// below are the only code that changes a run, and every one of them requires Manager.mu. name, recipe, url, logPath and
-// logOff never change.
+// below are the only code that changes a run, and every one of them requires Manager.mu. name, recipe, url, logPath, logOff and
+// probeAs never change.
 //
 // The rules they keep:
 //   - A run starts Starting and ends Failed, Drained or Stopped, possibly through Ready. It is live while Starting or
@@ -22,7 +24,8 @@ type run struct {
 	recipe  string
 	url     string
 	logPath string
-	logOff  int64 // size of logPath before this run started; reap reads from here
+	logOff  int64           // size of logPath before this run started; reap reads from here
+	probeAs *executor.Ready // how the engine is probed (see Manager.probe); nil is GET /v1/models
 
 	status    Status
 	grantedAt time.Time // when Executor.Start returned: the card is held, and the load time runs from here

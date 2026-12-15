@@ -31,7 +31,7 @@ const (
 	PhaseNone      Phase = "none"      // never installed, and no install in this daemon
 	PhaseFetching  Phase = "fetching"  // weights into the store
 	PhasePulling   Phase = "pulling"   // docker pull of the container image
-	PhaseBuilding  Phase = "building"  // nix build, or an archive downloaded and unpacked
+	PhaseBuilding  Phase = "building"  // nix build, an archive downloaded and unpacked, or a Python environment built
 	PhasePreparing Phase = "preparing" // the launch's nix.prepare
 	PhaseDone      Phase = "done"
 	PhaseFailed    Phase = "failed"
@@ -54,8 +54,8 @@ func (s Status) Running() bool {
 }
 
 var (
-	// ErrNothing: the recipe's launch has no Nix package, no container image and no weights of the store, so there is
-	// nothing to install.
+	// ErrNothing: the recipe's launch has no Nix package, archive, Python environment or container image, and no
+	// weights of the store, so there is nothing to install.
 	ErrNothing = errors.New("nothing to install")
 	// ErrNotInstallable: the launch's install is a pip or shell hint, which Vesta does not run.
 	ErrNotInstallable = errors.New("not installable by Vesta")
@@ -63,7 +63,7 @@ var (
 	ErrBusy = errors.New("another install is running")
 	// ErrNoDocker: a container image is to be pulled and docker does not answer.
 	ErrNoDocker = errors.New("docker does not answer on this Host")
-	// ErrNotPinned: the launch's install names no store path.
+	// ErrNotPinned: the launch pins no Nix store path, no archive, or no Python lock.
 	ErrNotPinned = errors.New("the launch pins no Nix store path")
 	// ErrUnknownSource: a weights source that is none of config.Source*.
 	ErrUnknownSource = errors.New("unknown weights source")
@@ -128,8 +128,8 @@ func (i *Installer) launchOf(name string) (cookbook.Recipe, cookbook.Launch, err
 	if err != nil {
 		return cookbook.Recipe{}, cookbook.Launch{}, fmt.Errorf("%s: %w", r.ID, err)
 	}
-	if l.Nix == nil && l.Archive == nil && !pulls(l) && !slices.ContainsFunc(l.Weights, func(w cookbook.Weights) bool { return !weights.IsAdopted(i.host, w) }) {
-		return cookbook.Recipe{}, cookbook.Launch{}, fmt.Errorf("%s: %w: its launch %s has no Nix package, no archive, no container image and no weights of the store",
+	if l.Nix == nil && l.Archive == nil && l.Python == nil && !pulls(l) && !slices.ContainsFunc(l.Weights, func(w cookbook.Weights) bool { return !weights.IsAdopted(i.host, w) }) {
+		return cookbook.Recipe{}, cookbook.Launch{}, fmt.Errorf("%s: %w: its launch %s has no Nix package, no archive, no Python environment, no container image and no weights of the store",
 			r.ID, ErrNothing, l.ID)
 	}
 	return r, l, nil
@@ -187,6 +187,14 @@ func (i *Installer) StartFrom(name string, force bool, source string) (Status, e
 			return Status{}, fmt.Errorf("%s: %w (install %q): want archive:<url>#sha256=<hex>", l.ID, ErrNotPinned, l.Install)
 		}
 	}
+	var env string
+	if l.Python != nil {
+		sha, ok := l.PythonLock()
+		if !ok {
+			return Status{}, fmt.Errorf("%s: %w: python needs a version 3.<minor> and a lock of `name==version --hash=sha256:<hex>` lines", l.ID, ErrNotPinned)
+		}
+		env = mark.EngineDir(l.ID, sha)
+	}
 	i.mu.Lock()
 	if j := i.jobs[l.ID]; j != nil && j.status.Running() {
 		st := j.status
@@ -200,6 +208,13 @@ func (i *Installer) StartFrom(name string, force bool, source string) (Status, e
 	if l.Nix != nil {
 		if err := i.nix.Available(i.ctx); err != nil {
 			return Status{}, err
+		}
+	}
+	if l.Python != nil {
+		if fi, err := os.Stat(env); err != nil || !fi.IsDir() {
+			if _, _, err := pythonTool(*l.Python); err != nil {
+				return Status{}, err
+			}
 		}
 	}
 	pull := ""
@@ -313,6 +328,9 @@ func (i *Installer) install(ctx context.Context, j *job, l cookbook.Launch, out 
 	if l.Archive != nil {
 		return i.installArchive(ctx, j, l, host, dir, log)
 	}
+	if l.Python != nil {
+		return i.installPython(ctx, j, l, host, dir, log)
+	}
 	if l.Nix == nil {
 		if pull == "" {
 			return nil
@@ -369,19 +387,46 @@ func (i *Installer) installArchive(ctx context.Context, j *job, l cookbook.Launc
 	if err := weights.Link(host, l, dir); err != nil {
 		return err
 	}
-	prepare := l.Archive.Prepare
-	if len(prepare) > 0 {
-		i.setPhase(j, PhasePreparing)
-		argv := make([]string, len(prepare))
-		for k, a := range prepare {
-			argv[k] = strings.ReplaceAll(a, "${engine}", engine)
-		}
-		fmt.Fprintf(log, "vesta install: preparing in %s: %s\n", dir, strings.Join(argv, " "))
-		if err := runCmd(ctx, dir, "prepare "+argv[0], argv, log); err != nil {
+	if err := i.prepare(ctx, j, dir, l.Archive.Prepare, engine, log); err != nil {
+		return err
+	}
+	return mark.Write(l.ID, mark.Mark{Archive: sha, Prepare: l.Archive.Prepare, At: time.Now()})
+}
+
+// installPython builds a Python launch's environment from its lock, links its weights and runs its preparation, then
+// writes the mark. An environment already there for this lock is kept, as an unpacked archive is.
+func (i *Installer) installPython(ctx context.Context, j *job, l cookbook.Launch, host config.Host, dir string, log io.Writer) error {
+	sha, _ := l.PythonLock()
+	env := mark.EngineDir(l.ID, sha)
+	if fi, err := os.Stat(env); err == nil && fi.IsDir() {
+		fmt.Fprintf(log, "vesta install: %s is already built\n", env)
+	} else {
+		i.setPhase(j, PhaseBuilding)
+		if err := buildEnv(ctx, *l.Python, env, log); err != nil {
 			return err
 		}
 	}
-	return mark.Write(l.ID, mark.Mark{Archive: sha, Prepare: prepare, At: time.Now()})
+	if err := weights.Link(host, l, dir); err != nil {
+		return err
+	}
+	if err := i.prepare(ctx, j, dir, l.Python.Prepare, env, log); err != nil {
+		return err
+	}
+	return mark.Write(l.ID, mark.Mark{Python: sha, Prepare: l.Python.Prepare, At: time.Now()})
+}
+
+// prepare runs a launch's preparation in dir, with "${engine}" in it replaced by engine.
+func (i *Installer) prepare(ctx context.Context, j *job, dir string, prepare []string, engine string, log io.Writer) error {
+	if len(prepare) == 0 {
+		return nil
+	}
+	i.setPhase(j, PhasePreparing)
+	argv := make([]string, len(prepare))
+	for k, a := range prepare {
+		argv[k] = strings.ReplaceAll(a, "${engine}", engine)
+	}
+	fmt.Fprintf(log, "vesta install: preparing in %s: %s\n", dir, strings.Join(argv, " "))
+	return runCmd(ctx, dir, "prepare "+argv[0], argv, log)
 }
 
 func (i *Installer) setPhase(j *job, p Phase) {
