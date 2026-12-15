@@ -256,8 +256,8 @@ func (r Report) Validate() error {
 		return fmt.Errorf("candidate %q cannot name a file", r.Candidate)
 	case r.Hash == "" || r.LaunchDigest == "":
 		return errors.New("a report needs the Exam's hash and the candidate's launch digest")
-	case len(r.Modes) == 0:
-		return errors.New("a report needs at least one Harness mode")
+	case len(r.Modes) == 0 && (r.Probe == nil || r.Probe.Pass):
+		return errors.New("a report needs at least one Harness mode, unless the Probe failed and no Exercise ran")
 	}
 	return nil
 }

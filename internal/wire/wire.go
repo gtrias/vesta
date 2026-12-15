@@ -17,6 +17,7 @@ import (
 	"github.com/vestahq/vesta/internal/cookbook/draft"
 	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/endpoint"
+	"github.com/vestahq/vesta/internal/exam"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/install"
@@ -56,6 +57,7 @@ type Adapters struct {
 	Warnings  func(ctx context.Context, cat *cookbook.Catalog, current map[string]map[string]string) []string
 	Auditions *audition.Store // the Auditions routes; nil answers 503
 	Prover    *prove.Prover   // POST /prove; nil answers 503
+	ExamRuns  *exam.Runner    // the Exam run routes; nil answers 503
 }
 
 // Handlers is what Build assembles: the control socket's Deps (control.Serve opens it with them), the public mux, and
@@ -111,6 +113,7 @@ func Build(a Adapters) (Handlers, error) {
 		Warnings:     a.Warnings,
 		Auditions:    a.Auditions,
 		Prover:       a.Prover,
+		ExamRuns:     a.ExamRuns,
 	}
 	ctl := control.Handler(cdeps)
 	mux := http.NewServeMux()

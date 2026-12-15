@@ -1,10 +1,14 @@
 // The Roles view: what `vesta roles` shows (each Harness's claimed Roles, the model they use now and the one their Pool
-// recommends), each Role's Auditions with their tallies, and the blind pair page where Genar judges a candidate's
-// answer against the reference's. The exported helpers at the top are pure, for jstest.
+// recommends), then each Role's evidence (evidence.js: Exam results first), with the Auditions' tallies collapsed under
+// them as "pairwise (optional)", and the blind pair page where Genar judges a candidate's answer against the reference's. The exported helpers at the top are pure, for jstest.
 import { ApiError, get, post } from "./api.js";
 import { compact, esc, percent, seconds } from "./format.js";
 import { plansTableHTML } from "./plans.js";
 import { effectText, skipText } from "./reasons.js";
+import {
+  afterRender, evidenceHTML, evidenceReady, initEvidence, loadEvidence, onClick as evidenceClick, resetEvidence, reviewing,
+  setEvidenceRoles, stopEvidence,
+} from "./evidence.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -280,6 +284,7 @@ const view = {
   results: new Map(), // auditionKey -> what saving it answered
   confirm: null, // auditionKey of the Audition whose card asks before saving a partial or stale one
   notice: "", // why the judge closed ("Nothing left to judge for …")
+  pairOpen: false, // the pairwise section is open
 };
 let notify = () => {};
 let fail = () => {};
@@ -295,8 +300,9 @@ async function load(path) {
 
 async function refresh() {
   const seq = ++view.seq;
-  const [roles, auds, plans] = await Promise.all([load("/roles"), load("/auditions"), load("/plans?fleet=1")]);
-  if (seq !== view.seq) return;
+  const [roles, auds, plans, evidence] = await Promise.all([load("/roles"), load("/auditions"), load("/plans?fleet=1"), loadEvidence()]);
+  if (seq !== view.seq || !evidence) return;
+  setEvidenceRoles(roles.data?.roles);
   view.roles = roles;
   view.plans = plans;
   view.auds = auds;
@@ -335,16 +341,19 @@ function rolesPanelHTML() {
   return `<section class="card panel" aria-labelledby="roles-h"><div class="panel-head"><h2 id="roles-h" tabindex="-1">Roles</h2></div>${body}</section>`;
 }
 
-function auditionsPanelHTML() {
+// pairwiseHTML is the Audition's section: collapsed, under the Exam results.
+function pairwiseHTML() {
   const a = view.auds;
   let body;
   let head = "";
+  let count = "";
   if (a.error) {
     body = noticeHTML(`Could not load Auditions: ${a.error}`, true);
   } else {
     const list = a.data.auditions || [];
     const pending = a.data.pending || 0;
     if (pending > 0) {
+      count = ` · ${pending} pair${pending === 1 ? "" : "s"} to judge`;
       head = `<div class="aud-all"><span class="fine num">${pending} pair${pending === 1 ? "" : "s"} to judge</span>` +
         `<button class="btn sm" type="button" data-judge-all>Judge all</button></div>`;
     }
@@ -352,16 +361,18 @@ function auditionsPanelHTML() {
       ? [...auditionsByRole(list)].map(([role, as]) => roleAuditionsHTML(role, as, view.results, view.confirm, a.data.save_min)).join("")
       : `<p class="empty"><span class="empty-h">No Auditions yet</span><span class="empty-p">Sample a Role's steps and run a candidate with vesta audition sample and vesta audition run, or import the prototype's data with vesta audition import.</span></p>`;
   }
-  return `<section class="card panel" aria-labelledby="auds-h"><div class="panel-head"><h2 id="auds-h">Auditions</h2>${head}</div>` +
-    `${view.notice ? noticeHTML(view.notice, false) : ""}${body}</section>`;
+  return `<details class="pairwise"${view.pairOpen ? " open" : ""}><summary id="auds-h">Pairwise (optional)<span class="fine">${esc(count)}</span></summary>` +
+    `<p class="fine">The Audition: blind pairs of a candidate's answer and the reference's, judged by hand. A cheap taste check for a Role with no Exercises yet, ` +
+    `or between two candidates that both passed the Exam.</p>${head}${view.notice ? noticeHTML(view.notice, false) : ""}${body}</details>`;
 }
 
 function render() {
-  if (!view.roles || !view.auds || !view.plans) {
+  if (!view.roles || !view.auds || !view.plans || !evidenceReady()) {
     $("roles-summary").innerHTML = `<p class="empty"><span class="empty-p">Loading…</span></p>`;
     return;
   }
-  $("roles-summary").innerHTML = plansPanelHTML() + rolesPanelHTML() + auditionsPanelHTML();
+  $("roles-summary").innerHTML = plansPanelHTML() + rolesPanelHTML() + evidenceHTML(pairwiseHTML());
+  afterRender();
 }
 
 function judgeBusy(on) {
@@ -380,7 +391,7 @@ function renderJudge() {
   const j = view.judge;
   const el = $("judge");
   el.hidden = !j;
-  $("roles-summary").hidden = Boolean(j);
+  $("roles-summary").hidden = Boolean(j) || reviewing();
   if (!j) return;
   const undo = j.last
     ? `<button class="btn sm" type="button" data-undo>Undo ${esc(undoLabel(j.last.pick))} <kbd>u</kbd></button>`
@@ -524,6 +535,7 @@ function cancelSave() {
 }
 
 function onClick(event) {
+  if (evidenceClick(event)) return;
   const t = event.target;
   const judge = t.closest("button[data-judge]");
   if (judge) openJudge({ role: judge.dataset.role, candidate: judge.dataset.candidate }).catch((e) => fail(e.message));
@@ -566,7 +578,11 @@ function onKey(event) {
 export function initRoles(deps) {
   notify = deps.notify;
   fail = deps.fail;
+  initEvidence({ notify, fail, repaint: render, onReview: () => { $("roles-summary").hidden = Boolean(view.judge) || reviewing(); } });
   $("roles-summary").addEventListener("click", onClick);
+  $("roles-summary").addEventListener("toggle", (e) => {
+    if (e.target.classList?.contains("pairwise")) view.pairOpen = e.target.open;
+  }, true);
   $("judge").addEventListener("click", onJudgeClick);
   document.addEventListener("keydown", onKey);
 }
@@ -581,6 +597,7 @@ export async function showRoles() {
 
 export function hideRoles() {
   view.visible = false;
+  stopEvidence();
 }
 
 // setRolesHost drops everything loaded for the Host before, so a switch never shows one Host's Roles as another's.
@@ -593,6 +610,7 @@ export function setRolesHost() {
   view.notice = "";
   view.confirm = null;
   view.results.clear();
+  resetEvidence();
   render();
   renderJudge();
 }

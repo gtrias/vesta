@@ -226,6 +226,23 @@ export const shots = {
       return around(page, ["#view-roles"], 12);
     },
   },
+  // Exams: the Roles view's Evidence card, a candidate's Exam results per Role and a run that just finished.
+  evidence: {
+    async run(page) {
+      await view(page, "roles");
+      await page.locator("#evidence .ev-table").first().waitFor({ timeout: 15_000 });
+      await page.click("#evidence .ev-form > summary");
+      await page.selectOption("#ev-role", "task");
+      await page.fill("#ev-candidate", "qwen4");
+      await page.fill("#ev-judge", "anthropic/claude-sonnet-5-5");
+      await page.fill("#ev-attempts", "1");
+      await page.check("#ev-confirm");
+      await page.click("#ev-go");
+      await page.locator(".ev-run .tag", { hasText: "done" }).waitFor({ timeout: 60_000 });
+      await settle(page, 600);
+      return around(page, ["#evidence"], 12);
+    },
+  },
   // Plans, Roles and Auditions: the Exams view after adding a commit with a check to the Exam main.
   exams: {
     async run(page) {

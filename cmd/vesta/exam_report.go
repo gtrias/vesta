@@ -50,6 +50,11 @@ var examLaunchDigest = func(candidate string) (digest string, local bool, err er
 	if err != nil {
 		return "", false, err
 	}
+	return launchDigestOf(cat, candidate)
+}
+
+// launchDigestOf is examLaunchDigest over a catalog.
+func launchDigestOf(cat *cookbook.Catalog, candidate string) (digest string, local bool, err error) {
 	r, err := cat.Resolve(candidate, slices.Collect(maps.Keys(cat.Cards)))
 	if err != nil {
 		if errors.Is(err, cookbook.ErrNoRecipe) {

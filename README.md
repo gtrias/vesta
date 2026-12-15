@@ -734,8 +734,9 @@ the Role's Choice as `vesta roles` shows it, 404 for a Role the Cookbook does no
 
 The web UI's Roles view starts with the Plans card (what `vesta plans` shows: per Plan its quota used against Pace, what
 that does to its models in words, when the window resets and its ceiling, a stale reading marked), then shows, per
-Harness, each Role the Cookbook claims with the model it uses now and the one its Pool recommends, and each Audition's
-tally with the blind pair page where the judge picks a side.
+Harness, each Role the Cookbook claims with the model it uses now and the one its Pool recommends. Under them is the
+Evidence card: the Exam results of each Role first (see [Run an Exam from the web UI](#run-an-exam-from-the-web-ui)), then
+each Audition's tally collapsed as "Pairwise (optional)", with the blind pair page where the judge picks a side.
 
 ![The Roles view: the Plans card with each Plan's quota against Pace, what that does to its models, the reset and the ceiling, then each Harness's Roles with the model now and the one recommended](docs-site/public/shots/roles.png)
 
@@ -910,6 +911,28 @@ version. The check and build commands run on the Host as the user running `vesta
 at the CLI, so a browser paired with the Host can run commands there through this form.
 
 ![The Exams view: the Exam main with its Exercises, how each is graded and where it came from, and the Add exercise form after adding a commit with a check: version 3, graded by tests, what was verified](docs-site/public/shots/exams.png)
+
+### Run an Exam from the web UI
+
+The Roles view's **Evidence** card shows, per Role, a row for each candidate with a saved Exam report: the Probe's result,
+the completion rate, silent-stop rate, median time and cost per solved task of each Harness mode (a local model's cost is
+GPU-seconds, a Provider model's API-equivalent $, never added), and a status: `fresh`, `stale` (the Exam's Exercises or the
+candidate's launch changed since) or `probe failed`. A failed or stale Exam only shows; nothing refuses a Pool member.
+The Audition's tallies sit under it, collapsed, as "Pairwise (optional)".
+
+![The Roles view's Evidence card: a finished run with its Attempts, and the candidates of the Role task with their Probe, completion, silent stops, median time and cost per solved task in each Harness mode, and their status](docs-site/public/shots/evidence.png)
+
+**Run an Exam** on the card does what `vesta exam probe`, `attempt`, `grade` and `report` do in a row: pick the Role, the
+Exam, the candidate (an Alias or Pool this Host serves), a judge of another family (needed while any Exercise has no check),
+the Attempts per Exercise and the Harness mode. One run goes at a time, because the Attempts hold the card; it needs the
+Client `exam` (`vesta clients add exam --harness other`). The card shows the Probe's turns, then the Exercise and Attempt
+it is on, with each Attempt's graded result as it ends (solved, partial, failed), and a Cancel that stops the Attempt on
+screen and deletes its checkout. A candidate that fails the Probe ends there, with no Exercise run. A judge or a candidate
+that spends a Plan's quota is refused until the box saying so is ticked, as `--confirm-quota` does on the CLI. A finished
+run is kept in memory (the last eight, until a restart): **Save to Cookbook** commits its report like `vesta exam report
+--save`, and **Human check** opens the list of Attempts a person should look at (the check and the judge disagree, an
+invalid judge answer, and three random judge-graded ones) with the task, how each was graded, the candidate's diff and the
+reference side by side.
 
 ## Operate
 

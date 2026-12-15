@@ -35,6 +35,7 @@ import (
 	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/cookbook/draft"
 	"github.com/vestahq/vesta/internal/deploy"
+	"github.com/vestahq/vesta/internal/exam"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/gpumem"
@@ -505,6 +506,11 @@ func run() error {
 		if _, err := seedExams(dir, cookbookDir); err != nil {
 			return err
 		}
+		if *fixture != fixtureSingle && *fixture != fixtureMac {
+			if err := seedExamReports(cookbookDir); err != nil {
+				return err
+			}
+		}
 	}
 	if err := gitInit(cookbookDir, filepath.Join(dir, "cookbook-origin.git")); err != nil {
 		return err
@@ -591,7 +597,8 @@ func run() error {
 	}
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
-		Usage: usage, Sampler: sampler, Machine: machine})
+		Usage: usage, Sampler: sampler, Machine: machine,
+		ExamRuns: exam.NewRunner(ctx, cookbookDir, fakeExamEnv{delay: 120 * time.Millisecond})})
 	if err != nil {
 		return err
 	}
