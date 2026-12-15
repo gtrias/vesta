@@ -76,7 +76,7 @@ func (e examEnv) Launch(candidate string) (string, bool, error) {
 	if cat == nil {
 		return "", false, errors.New("the catalog is not loaded")
 	}
-	return launchDigestOf(cat, candidate)
+	return exam.LaunchDigest(cat, candidate)
 }
 
 func (e examEnv) OutputPrice(model string) *float64 {

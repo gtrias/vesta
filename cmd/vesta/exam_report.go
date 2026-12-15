@@ -6,18 +6,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
-	"crypto/sha256"
-	"encoding/hex"
-
 	"github.com/vestahq/vesta/internal/audition"
-	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/exam"
 )
 
@@ -50,24 +45,7 @@ var examLaunchDigest = func(candidate string) (digest string, local bool, err er
 	if err != nil {
 		return "", false, err
 	}
-	return launchDigestOf(cat, candidate)
-}
-
-// launchDigestOf is examLaunchDigest over a catalog.
-func launchDigestOf(cat *cookbook.Catalog, candidate string) (digest string, local bool, err error) {
-	r, err := cat.Resolve(candidate, slices.Collect(maps.Keys(cat.Cards)))
-	if err != nil {
-		if errors.Is(err, cookbook.ErrNoRecipe) {
-			return "model:" + candidate, false, nil
-		}
-		return "", false, err
-	}
-	pin, err := cat.PinOf(r.LaunchID())
-	if err != nil {
-		return "", false, err
-	}
-	sum := sha256.Sum256([]byte(r.ID + "\n" + r.Engine + "\n" + pin))
-	return hex.EncodeToString(sum[:]), true, nil
+	return exam.LaunchDigest(cat, candidate)
 }
 
 func readJSONFile(path, flag string, v any) error {

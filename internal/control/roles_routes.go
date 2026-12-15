@@ -39,6 +39,7 @@ func rolesReply(ctx context.Context, d Deps) RolesReply {
 	}
 	if cat := d.Catalog.Current(); cat != nil {
 		reply.Roles = roles.Recommend(cat, pr.Plans, current)
+		roles.Attach(reply.Roles, cat, d.Host.Cookbook)
 		if d.Warnings != nil {
 			reply.Warnings = append(reply.Warnings, d.Warnings(ctx, cat, current)...)
 		}

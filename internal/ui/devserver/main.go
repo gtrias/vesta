@@ -506,8 +506,15 @@ func run() error {
 		if _, err := seedExams(dir, cookbookDir); err != nil {
 			return err
 		}
-		if *fixture != fixtureSingle && *fixture != fixtureMac {
-			if err := seedExamReports(cookbookDir); err != nil {
+		if fleeted(*fixture) {
+			seeded, err := cookbook.Load(cookbookDir, "cookbook")
+			if err != nil {
+				return err
+			}
+			if err := seedExamReports(cookbookDir, seeded); err != nil {
+				return err
+			}
+			if err := seedRunReports(cookbookDir); err != nil {
 				return err
 			}
 		}
@@ -548,7 +555,7 @@ func run() error {
 		}
 	}
 
-	h := config.Host{Name: host, Cards: []string{cardID}, Store: filepath.Join(dir, "store"), Yield: []string{"idol-demo.service"}}
+	h := config.Host{Name: host, Cookbook: cookbookDir, Cards: []string{cardID}, Store: filepath.Join(dir, "store"), Yield: []string{"idol-demo.service"}}
 	if err := writeStore(h.Store); err != nil {
 		return err
 	}
@@ -598,12 +605,12 @@ func run() error {
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
 		Usage: usage, Sampler: sampler, Machine: machine,
-		ExamRuns: exam.NewRunner(ctx, cookbookDir, fakeExamEnv{delay: 120 * time.Millisecond})})
+		ExamRuns: exam.NewRunner(ctx, cookbookDir, fakeExamEnv{delay: 120 * time.Millisecond, cat: liveCat.Current})})
 	if err != nil {
 		return err
 	}
 	mux := w.Mux
-	auditionRoutes(mux, keys, *fixture, liveCat)
+	auditionRoutes(mux, keys, *fixture, liveCat, cookbookDir)
 
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	code, _ := codes.Create("dev-browser")

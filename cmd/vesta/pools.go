@@ -132,6 +132,11 @@ func printPool(out io.Writer, rep control.PoolReport) {
 		if i > 0 && notes[i-1] != "" {
 			fmt.Fprintln(out, "     "+notes[i-1])
 		}
+		if i > 0 {
+			for _, e := range rep.Members[i-1].Exams {
+				printWrapped(out, fmt.Sprintf("     exam, Role %s: %s: ", e.Role, e.Status), "       ", e.Why)
+			}
+		}
 	}
 	printSignals(out, rep)
 	total, byClient := 0, make([]string, 0, len(rep.Avoidable))

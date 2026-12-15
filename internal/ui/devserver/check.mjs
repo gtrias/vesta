@@ -679,6 +679,13 @@ try {
     "a Pool's member shows what the Harnesses' steps said of the choice: steps and overrides");
   check((await page.locator("#pool-small .who-roles .kept b").allTextContents()).some((t) => /^\d+%$/.test(t)) && (await page.locator("#pool-small .who-roles .kept").count()) === 3,
     "each Role that points at a Pool shows the share of its steps Vesta chose and the owner kept");
+  const examStatuses = await page.locator("#pool-default .member [data-exam-status]").evaluateAll((els) => els.map((e) => e.dataset.examStatus).sort());
+  check(examStatuses.join() === "failed,missing,passed,reference",
+    `a Pool's members show their Exam status against the Role's bar (got ${examStatuses.join()})`);
+  check((await page.locator("#pool-small .member [data-exam-status]").count()) === 0,
+    "a Pool whose Roles no Exam covers shows no Exam status");
+  check((await page.locator("#pool-default .advice li", { hasText: "glimmer solves 74 %" }).filter({ hasText: "add as last member of pool default" }).count()) === 1,
+    "a Pool's advice says which candidate with a passing Exam report to add");
   await page.click('[data-view="telemetry"]');
   await page.locator("#req-rows .poolref").first().waitFor({ timeout: 10000 });
   const chipPool = (await page.locator("#req-rows .poolref").first().textContent()) ?? "";
@@ -843,6 +850,9 @@ try {
       await p.locator("#view-message h2").waitFor({ timeout: 15000 });
     } else if (s.hash === "#view=roles") {
       await p.locator(".plans-table").waitFor({ timeout: 15000 });
+      const tags = await p.locator('.roles-table .exam[data-exam="main"] [data-exam-status]').evaluateAll((els) => els.map((e) => e.dataset.examStatus).sort());
+      check(tags.join() === "failed,missing,passed,reference" && (await p.locator(".roles-table .exam").count()) === 1,
+        `${s.name}: the Role an Exam covers shows each Pool member's status, and no other Role does (got ${tags.join()})`);
     } else if (s.hash === "#host=fleet") {
       await p.locator("#fs-tps canvas").waitFor({ timeout: 15000 });
       await p.waitForTimeout(500);
@@ -1121,7 +1131,7 @@ try {
     p.on("pageerror", (e) => pageErrors.push(String(e)));
     await p.goto(`${base}#view=roles`);
     await p.locator("#evidence .ev-table").first().waitFor({ timeout: 15000 });
-    const rows = await p.locator(".ev-table tbody tr").allTextContents();
+    const rows = await p.locator('.ev-role[aria-label="task Exam results"] .ev-table tbody tr').allTextContents();
     check(rows.length === 3 && rows.some((r) => r.includes("qwen4") && r.includes("fresh") && r.includes("GPU-s")) &&
       rows.some((r) => r.includes("gemma2") && r.includes("stale")) && rows.some((r) => r.includes("broken-template") && r.includes("probe failed")),
       `the evidence card has a row per candidate with its status (got ${JSON.stringify(rows.map((r) => r.slice(0, 40)))})`);

@@ -71,8 +71,11 @@ func Warn(ctx context.Context, cat *cookbook.Catalog, cookbookDir string, curren
 //   - a Plan's quota or ceiling limit with no reading in omp's usage_history, which leaves the Plan with no Pace, or
 //     whose newest reading is older than the limit's window (a quota's days; a ceiling's, the hours or days its limit id
 //     ends in, as in anthropic:5h), so omp is no longer polling it and the Plan's Pace or ceiling never changes;
-//   - a member of a Pool of an Audition Role (omp's default and task) without a saved Audition for that Role that is
-//     still current: a Pool's membership is approval. The Pool's first member and the model the Role uses now are the
+//   - a member of a Pool of a Role an Exam covers (its bars.json names the Role, or it holds a saved report for it)
+//     whose Exam report is missing, stale or below the Role's bar (Examine): a Pool's membership is approval, and the
+//     warning only warns. The model the Role uses now, or the Pool's first member, is the reference and needs none;
+//   - a member of a Pool of an Audition Role (omp's default and task) that no Exam covers, without a saved Audition
+//     for that Role that is still current. The Pool's first member and the model the Role uses now are the
 //     references and need none.
 func Warnings(cat *cookbook.Catalog, omp Omp, current map[string]map[string]string, cookbookDir string, now time.Time) []string {
 	if cat == nil || !omp.Present {
@@ -125,7 +128,7 @@ func Warnings(cat *cookbook.Catalog, omp Omp, current map[string]map[string]stri
 			}
 		}
 	}
-	return append(out, auditionWarnings(cat, current, cookbookDir)...)
+	return append(out, evidenceWarnings(cat, current, cookbookDir)...)
 }
 
 func limitOf(q *cookbook.Quota) string {
@@ -167,32 +170,57 @@ func limitWindow(id string) time.Duration {
 	return time.Duration(n) * unit
 }
 
-// auditionWarnings reports the members of omp's Auditioned Roles' Pools that lack a current saved Audition.
-func auditionWarnings(cat *cookbook.Catalog, current map[string]map[string]string, cookbookDir string) []string {
+// evidenceWarnings reports the members of Pools that lack the evidence their Role asks for: a passing Exam report for a
+// Role an Exam covers, else a current saved Audition for omp's default and task Roles.
+func evidenceWarnings(cat *cookbook.Catalog, current map[string]map[string]string, cookbookDir string) []string {
 	var out []string
-	for _, role := range []string{audition.RoleDefault, audition.RoleTask} {
-		poolName, ok := cat.Roles["omp"][role]
-		if !ok {
+	for _, h := range slices.Sorted(maps.Keys(cat.Roles)) {
+		for _, role := range slices.Sorted(maps.Keys(cat.Roles[h])) {
+			if x := Examine(cat, cookbookDir, h, role, current[h][role]); x != nil {
+				out = append(out, examWarnings(cat.Roles[h][role], h, role, x)...)
+			} else if h == "omp" && (role == audition.RoleDefault || role == audition.RoleTask) {
+				out = append(out, auditionWarnings(cat, role, current, cookbookDir)...)
+			}
+		}
+	}
+	return out
+}
+
+// examWarnings is one warning for each member of the Role's Pool whose Exam status is not passed or reference.
+func examWarnings(pool, harness, role string, x *RoleExam) []string {
+	var out []string
+	for _, m := range x.Members {
+		if m.InPool && m.Status != ExamPassed && m.Status != ExamReference {
+			out = append(out, fmt.Sprintf("pool %q member %s (%s Role %s): exam %s: %s", pool, m.Member, harness, role, m.Status, m.Why))
+		}
+	}
+	return out
+}
+
+// auditionWarnings reports the members of the Pool of omp's Role role that lack a current saved Audition.
+func auditionWarnings(cat *cookbook.Catalog, role string, current map[string]map[string]string, cookbookDir string) []string {
+	var out []string
+	poolName, ok := cat.Roles["omp"][role]
+	if !ok {
+		return nil
+	}
+	members := cat.Pools[poolName].Members
+	if len(members) == 0 {
+		return nil
+	}
+	names := make([]string, len(members))
+	for i, m := range members {
+		names[i] = inHarness("omp", m, cat.Plans)
+	}
+	inUse := current["omp"][role]
+	for i, m := range members {
+		if i == 0 || names[i] == inUse {
 			continue
 		}
-		members := cat.Pools[poolName].Members
-		if len(members) == 0 {
-			continue
-		}
-		names := make([]string, len(members))
-		for i, m := range members {
-			names[i] = inHarness("omp", m, cat.Plans)
-		}
-		inUse := current["omp"][role]
-		for i, m := range members {
-			if i == 0 || names[i] == inUse {
-				continue
-			}
-			if why := auditionProblem(cookbookDir, role, names[i], func(ref string) bool {
-				return ref == inUse || slices.Contains(names, ref)
-			}); why != "" {
-				out = append(out, fmt.Sprintf("pool %q member %s (omp Role %s): %s", poolName, m, role, why))
-			}
+		if why := auditionProblem(cookbookDir, role, names[i], func(ref string) bool {
+			return ref == inUse || slices.Contains(names, ref)
+		}); why != "" {
+			out = append(out, fmt.Sprintf("pool %q member %s (omp Role %s): %s", poolName, m, role, why))
 		}
 	}
 	return out

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/exam"
 )
 
@@ -21,7 +22,10 @@ import (
 
 // fakeExamEnv is the exam.Env of the dev server. A candidate named "broken..." fails the Probe; one with a "/" runs on a
 // Plan; every other is a local alias. Attempt 1 of a strict run leaves nothing, so it fails.
-type fakeExamEnv struct{ delay time.Duration }
+type fakeExamEnv struct {
+	delay time.Duration
+	cat   func() *cookbook.Catalog
+}
 
 func (e fakeExamEnv) wait(ctx context.Context) error {
 	select {
@@ -88,8 +92,11 @@ func (e fakeExamEnv) Judge(model, candidate string, confirmQuota bool) (exam.Jud
 	return fakeJudge{model}, nil
 }
 
+// Launch is the real digest of a model the Cookbook knows and "model:NAME" for any other, which the Probe and the saved
+// reports below take for a local alias.
 func (e fakeExamEnv) Launch(candidate string) (string, bool, error) {
-	return "dev:" + candidate, !strings.Contains(candidate, "/"), nil
+	digest, _, err := exam.LaunchDigest(e.cat(), candidate)
+	return digest, !strings.Contains(candidate, "/"), err
 }
 
 func (e fakeExamEnv) Plan(model string) string {
@@ -112,9 +119,9 @@ func (j fakeJudge) Ask(_ context.Context, prompt string) (string, float64, error
 	return `{"verdict":"fail","reason":"The candidate changed nothing the task asked for."}`, 0, nil
 }
 
-// seedExamReports writes three saved reports of Exam main for the Role "task": a fresh one, one whose launch has changed
+// seedRunReports writes three saved reports of Exam main for the Role "task": a fresh one, one whose launch has changed
 // since and one that failed the Probe.
-func seedExamReports(cookbookDir string) error {
+func seedRunReports(cookbookDir string) error {
 	e, err := exam.Load(exam.Path(cookbookDir, "main"))
 	if err != nil {
 		return err
@@ -127,17 +134,17 @@ func seedExamReports(cookbookDir string) error {
 	}
 	base := exam.Report{Exam: e.Name, Version: e.Version, Hash: e.Hash, Role: "task", Local: true, Harness: "omp dev", At: time.Now().Add(-48 * time.Hour).UTC()}
 	fresh := base
-	fresh.Candidate, fresh.LaunchDigest, fresh.Reference = "qwen4", "dev:qwen4", "anthropic/claude-haiku-4-5"
+	fresh.Candidate, fresh.LaunchDigest, fresh.Reference = "qwen4", "model:qwen4", "anthropic/claude-haiku-4-5"
 	fresh.Probe = &exam.ProbeSummary{Ran: 20, Passed: 19, Accuracy: 0.95, Pass: true}
 	q := 4.2
 	fresh.Modes = []exam.ModeReport{mode("forgiving", 0.75, 160), mode("strict", 0.58, 290)}
 	fresh.Modes[0].QuotaSavedUSD = &q
 	stale := base
-	stale.Candidate, stale.LaunchDigest = "gemma2", "dev:gemma2-old-pin"
+	stale.Candidate, stale.LaunchDigest = "gemma2", "model:gemma2-old-pin"
 	stale.Probe = &exam.ProbeSummary{Ran: 20, Passed: 20, Accuracy: 1, Pass: true}
 	stale.Modes = []exam.ModeReport{mode("strict", 0.42, 410)}
 	broken := base
-	broken.Candidate, broken.LaunchDigest = "broken-template", "dev:broken-template"
+	broken.Candidate, broken.LaunchDigest = "broken-template", "model:broken-template"
 	broken.Probe = &exam.ProbeSummary{Ran: 6, Passed: 3, Silent: 1, Accuracy: 0.5, Pass: false}
 	broken.Modes = []exam.ModeReport{}
 	for _, r := range []exam.Report{fresh, stale, broken} {
