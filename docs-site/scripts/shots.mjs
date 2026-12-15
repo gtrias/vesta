@@ -155,7 +155,7 @@ export const shots = {
       await settle(page);
     },
   },
-  // Install a recipe: a recipe this Host never installed says Not installed and has no Start.
+  // Install a recipe: a recipe this Host never installed says Not installed, has an Install button and no Start.
   "not-installed": {
     async run(page) {
       await view(page, "models");
@@ -243,6 +243,16 @@ export const shots = {
     },
     after: (page) => page.click('[data-view="telemetry"]'),
   },
+  // Web UI: a Host that has served nothing (the dev server's -fixture empty): the Get started card, its second step with
+  // the suggested model and the Install and start button.
+  "get-started": {
+    server: "empty",
+    async run(page) {
+      await page.locator("#getstarted .gs-step.now").waitFor({ timeout: 15_000 });
+      await settle(page, 1000);
+      return around(page, ["#getstarted"], 12);
+    },
+  },
   // Web UI: nvidia-smi cannot start NVML (the dev server's -gpu unusable): the banner says no card can be used and
   // why, with the two versions and the fix.
   unusable: {
@@ -282,6 +292,7 @@ async function capture(names) {
     const needs = new Set(names.map((n) => shots[n].server ?? "main"));
     // The claim server's fake game takes the cards 15 s after boot and keeps them for 10 minutes.
     if (needs.has("main")) servers.main = await devserver(bin, base);
+    if (needs.has("empty")) servers.empty = await devserver(bin, base + 40, ["-fixture", "empty"]);
     if (needs.has("unusable")) servers.unusable = await devserver(bin, base + 80, ["-gpu", "unusable"]);
     if (needs.has("claim")) servers.claim = await devserver(bin, base + 50, ["-claim-at", "15s", "-claim-for", "10m"]);
     const pages = {};

@@ -84,8 +84,9 @@ and `""` while the cards work; `GET /status`, `/stream`, `/metrics` and the peer
 `catalog_error` is
 `{heads, error, at, serving}` when a Cookbook or Registry commit was refused, else `null`. `memory` is how the Host
 counts its card memory, which `GET /status` and `/metrics` carry too: `{"kind": "dedicated", "label": "VRAM"}`, or, on a
-Mac whose card shares the RAM, `{"kind": "unified", "label": "GPU memory", "limit": <bytes>, "ram": <bytes>}`. The
-`vram_*` names of samples, series and answers do not change; only the word does.
+Mac whose card shares the RAM, `{"kind": "unified", "label": "GPU memory", "limit": <bytes>, "ram": <bytes>}`, or, on a Host with no GPU (host.json
+names no card, or only CPU cards), `{"kind": "none", "label": "memory"}`: the web UI then shows no memory meter and no
+Free the GPU. The `vram_*` names of samples, series and answers do not change; only the word does.
 
 ### `POST /free`
 
@@ -115,7 +116,7 @@ Replies `{recipe, card, fits, vram, ram, disk, source, detail, memory}` (`memory
 ### `POST /install`, `GET /install`, `DELETE /install`
 
 `POST /install` takes `{"model", "force"}` and starts an install; `GET /install?model=NAME` replies with its status;
-`DELETE /install?model=NAME` cancels it. The status is `{recipe, launch, out, phase, error, already, started}`; `phase`
+`DELETE /install?model=NAME` cancels it (the web UI's Install button uses `POST` and `GET`; cancelling is the CLI's). The status is `{recipe, launch, out, phase, error, already, started}`; `phase`
 is `none`, `fetching`, `pulling`, `building`, `preparing`, `done` or `failed`. `GET /install?model=NAME&log=1&offset=N`
 adds `log` (the text from byte `offset`) and `offset` (where to ask next), which is how `vesta install` follows. `409`
 means another install is running, Docker or Nix is missing, the pin does not match or the disk is short.
@@ -189,7 +190,20 @@ skipped, exam}`; `exam` is present when an Exam covers the Role: `{exam, referen
 ### `GET /models`
 
 `?sort=smartest|fastest|used` (default `smartest`). The Models view: `{sort, hosts, models}`, this Host first, then each
-peer, with speeds, room and install state.
+peer, with speeds, room and install state. When no recipe of the Catalog runs on any Host's cards, `models` is empty and
+`no_recipes` is `{cards, closest}`: this Host's card ids, and up to three cards that do have recipes, nearest in memory
+first.
+
+### `GET /start`
+
+What the web UI's Get started card shows: `{doctor, suggest, tools, alias, curl, served}`. `doctor` is `vesta doctor`'s
+`{ok, blocking, to_fix, passed}` (`passed` is a count; each finding is `{level, check, message, fix}`). `suggest` is
+`vesta suggest`'s first pick, `{card, pick, why, closest}`: `pick` is a recipe with `recipe`, `model`, `download` (bytes
+still to fetch), `tps` and `installed`; without one, `why` and `closest` say why no recipe qualifies. `tools` is each
+Harness of `vesta connect` and `other`, `{harness, found, connected, command}`: `found` when its program is on `PATH`,
+`connected` when a Client holds its key. `alias` is the model a Harness asks for (`""` before any alias) and `curl` a request
+that repeats it. `served` is true once the Host has answered a request, which is when the card goes away. The daemon
+reads `doctor` and `suggest` again at most every 20 seconds. `503` when the daemon was built without it.
 
 ### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
 
@@ -207,7 +221,7 @@ stream (`text/event-stream`, one `id:`/`event:`/`data:` frame per change) that c
 | `DELETE /clients/{name}` | | `{removed, named_in}`: the files still naming its key |
 | `POST /clients/sync` | | the list of findings after writing the Harness configs |
 | `GET /clients/check` | | the list of findings, `{level, harness, message, client, host}` each (the CLI wraps them as `{ok, findings}`) |
-| `POST /ui/pair` | `{"name"}` | `{name, urls, expires}`; not available to the web UI |
+| `POST /ui/pair` | `{"name"}` | `{name, urls, expires, loopback_only}` (`loopback_only` when no URL is one another device reaches); not available to the web UI |
 | `GET /hosts` | | `{self, hosts, version}`: this Host and its peers |
 | `POST /hosts` and `/hosts/{name}/…` | the join protocol | used by `vesta host add` and `peer join` over SSH: not for hand use |
 | `DELETE /hosts/{name}` | | removes a peer |
@@ -242,7 +256,7 @@ under the same id.
 
 `GET|POST|DELETE /forward/{host}/{route…}` runs a control route on Fleet Host `{host}`: this Host's daemon sends the call
 to that peer's endpoint with its key for it, so the CLI never reads keys. This is `--host NAME`. Only routes a peer may run
-go through (the web UI's routes plus `POST|DELETE /install` and `POST /auditions/import`); anything else is 404, and a
+go through (the web UI's routes plus `DELETE /install` and `POST /auditions/import`); anything else is 404, and a
 peer's endpoint does not serve `/forward`, so a call is never forwarded twice. A name that is this Host runs locally.
 
 ## The hint on a refused start

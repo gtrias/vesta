@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ordered,
-  cardLabel, chipOf, hostGroups, iqWidth, installNote, lowBits, modelMatches, recipeLabel, replayable, replayFrom, shortTag,
+  cardLabel, chipOf, hostGroups, iqWidth, installNote, lowBits, noModelsWords, modelMatches, recipeLabel, replayable, replayFrom, shortTag,
 } from "../assets/models.js";
 
 test("iqWidth scales to the best index and never draws an empty bar", () => {
@@ -86,4 +86,11 @@ test("replayFrom names the Host, the answers behind the median and the first tok
     "Measured by Vesta on alpaca: the median of 86 answers in the last 30 days, the latest on 14 Dec 2026. First token after 0.45 s, also a median.");
   r.speed = { source: "measured", decode_tps: 50, runs: 1, at: "2026-12-14" };
   assert.ok(replayFrom(r).includes("the median of 1 answer in") && !replayFrom(r).includes("First token"));
+});
+
+test("an empty Models list names the Host's cards and the closest cards with recipes", () => {
+  assert.equal(noModelsWords({ cards: ["rtx-4060-8gb"], closest: ["rtx-3060-12gb", "rtx-4070-12gb"] }),
+    "No Registry recipe is proven on rtx-4060-8gb. The closest cards with recipes: rtx-3060-12gb, rtx-4070-12gb. Run vesta doctor on a Host to see what is missing.");
+  assert.match(noModelsWords({ cards: [], closest: [] }), /^No Registry recipe is proven on this Host, which has no GPU card\. Run vesta doctor/);
+  assert.match(noModelsWords(undefined), /^No recipe in the Cookbook or the Registry runs on your Fleet's cards\./);
 });

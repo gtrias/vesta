@@ -1,9 +1,9 @@
 // The Models view: the Fleet's runnable models, ranked by intelligence, speed or adoption, and the selected model's
 // recipes on every Host with where each number comes from. Local recipes of an engine profile open the Draft editor. The exported
 // helpers at the top are pure, for jstest.
-import { ApiError, get, post, del } from "./api.js";
+import { ApiError, get, installOn, post, del } from "./api.js";
 import { compact, esc, isoDay, seconds, tps } from "./format.js";
-import { reportStartFailure } from "./hints.js";
+import { installWords, reportStartFailure } from "./hints.js";
 import { ANSWER, answerHTML, replayNote, speedWords, startReplay, tokenize } from "./replay.js";
 import { keptLabels, stateView } from "./sidebar.js";
 import {
@@ -82,6 +82,16 @@ export function shortTag(why) {
   if (away) return `Not on ${away[1]}`;
   if (/^not installed on \S+: run vesta install \S+$/.test(why)) return "Not installed";
   return why.charAt(0).toUpperCase() + why.slice(1);
+}
+
+// noModelsWords says why the Models view is empty. With the Host's cards and the closest cards of the Catalog (the
+// reply's no_recipes) it names both; without them, the general advice.
+export function noModelsWords(none) {
+  const advice = "Run vesta doctor on a Host to see what is missing.";
+  if (!none) return `No recipe in the Cookbook or the Registry runs on your Fleet's cards. ${advice}`;
+  const have = none.cards.length ? `on ${none.cards.join(", ")}` : "on this Host, which has no GPU card";
+  const near = none.closest.length ? ` The closest cards with recipes: ${none.closest.join(", ")}.` : "";
+  return `No Registry recipe is proven ${have}.${near} ${advice}`;
 }
 
 // installNote reads the install command out of a "not installed on vicuna: run vesta install NAME" verdict:
@@ -215,7 +225,7 @@ function renderList() {
   if (!shown.length) {
     const msg = models.length
       ? `<span class="empty-h">No model matches “${esc(view.filter.trim())}”</span><span class="empty-p">The filter looks at name, family, use and engines.</span><button class="btn" type="button" data-clear-filter>Clear filter</button>`
-      : `<span class="empty-h">No models</span><span class="empty-p">No recipe in the Cookbook or the Registry runs on your Fleet's cards. Run <code class="mono">vesta doctor</code> on a Host to see what is missing.</span>`;
+      : `<span class="empty-h">No models</span><span class="empty-p">${esc(noModelsWords(view.data?.no_recipes))}</span>`;
     $("mlist").innerHTML = `<div class="empty" role="status">${msg}</div>`;
     return;
   }
@@ -325,6 +335,8 @@ function actionsCell(r, host) {
   }
   if (LIVE.has(r.state)) {
     out.push(`<button class="btn sm" type="button" data-act="down" data-model="${esc(r.id)}" aria-label="${labelled("Stop")}">Stop${where}</button>`);
+  } else if (installNote(r.short) && !r.error) {
+    out.push(`<button class="btn sm" type="button" data-act="install" data-model="${esc(r.id)}" aria-label="${labelled("Install")}">Install${where}</button>`);
   } else if (r.runnable && !r.error) {
     const start = keptBy ? ` disabled title="${esc(`Unpin ${keptBy} first`)}"` : ` data-act="up" data-model="${esc(r.id)}"`;
     out.push(`<button class="btn sm" type="button"${start} aria-label="${labelled("Start")}">Start${where}</button>`);
@@ -476,8 +488,24 @@ async function refresh() {
   renderDetail();
 }
 
+// install installs the recipe of an Install button, telling how it goes in toasts: a download takes minutes.
+async function install(btn) {
+  const recipe = btn.dataset.model;
+  const at = fleet.on || "";
+  notify(`Installing ${recipe}${at ? ` on ${at}` : ""}…`);
+  try {
+    const st = await installOn(at, recipe);
+    if (st.phase === "failed") fail(`${recipe}: ${installWords(st)}`);
+    else notify(`${recipe} installed`);
+  } catch (err) {
+    fail(`${recipe}: ${err.message}`);
+  }
+  await refresh();
+}
+
 async function startStop(btn) {
   btn.setAttribute("aria-disabled", "true"); // not disabled: a disabled button drops the keyboard's focus
+  if (btn.dataset.act === "install") return install(btn);
   const up = btn.dataset.act === "up";
   const at = fleet.on || "";
   try {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEDICATED, barHTML, barParts, lockedTip, memoryOf } from "../assets/memory.js";
+import { DEDICATED, barHTML, barParts, isNone, lockedTip, memoryOf } from "../assets/memory.js";
 
 const GB = 2 ** 30;
 const mac = { kind: "unified", label: "GPU memory", limit: 21 * GB, ram: 32 * GB };
@@ -33,4 +33,10 @@ test("the locked segment names the limit and the sysctl once", () => {
   assert.match(html, /aria-label="GPU memory on mini"/);
   assert.match(lockedTip(mac), /21\.0 GiB of the 32\.0 GiB.*iogpu\.wired_limit_mb/);
   assert.doesNotMatch(barHTML(barParts(sample, DEDICATED), DEDICATED, "x"), /seg-locked/);
+});
+
+test("a Host with no GPU is told from one with a card", () => {
+  assert.equal(isNone(memoryOf({ memory: { kind: "none", label: "memory" } })), true);
+  assert.equal(isNone(memoryOf({ memory: { kind: "dedicated", label: "VRAM" } })), false);
+  assert.equal(isNone(memoryOf({})), false);
 });

@@ -38,6 +38,7 @@
 <link rel="modulepreload" href="editor.js">
 <link rel="modulepreload" href="plans.js">
 <link rel="modulepreload" href="liveness.js">
+<link rel="modulepreload" href="getstarted.js">
 <link rel="modulepreload" href="memory.js">
 <link rel="modulepreload" href="replay.js">
 <script src="vendor/uPlot.iife.min.js"></script>
@@ -65,13 +66,18 @@
     </header>
 
     <div class="rail-host" id="host-rail">
-    <section class="card panel" aria-labelledby="meter-k">
+    <section class="card panel" id="meter-panel" aria-labelledby="meter-k">
       <div class="meter-top">
         <span class="label" id="meter-k">VRAM now</span>
         <span class="meter-val num" id="meter-val">—</span>
       </div>
       <div class="bar" id="meter-bar" role="img" aria-label="VRAM by owner"><span class="seg-model" id="bar-model"></span><span class="seg-other" id="bar-other"></span><span class="seg-locked" id="bar-locked"></span></div>
       <div class="meter-legend num" id="meter-legend"></div>
+    </section>
+
+    <section class="card panel hostkind" id="host-kind" aria-labelledby="host-kind-k" hidden>
+      <span class="label" id="host-kind-k">No GPU</span>
+      <p class="fine" id="host-kind-p">This Host has no GPU: models run on the CPU, and there is no card to free.</p>
     </section>
 
     <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
@@ -85,7 +91,7 @@
       <div class="models" id="units"></div>
     </section>
 
-    <div>
+    <div id="free-wrap">
       <button class="cta" id="free-btn" type="button" aria-describedby="free-note">Free the GPU</button>
       <div class="cta-note" id="free-note"></div>
       <div class="sr" id="free-live" role="status"></div>
@@ -124,7 +130,9 @@
     <section class="card panel hostmsg" id="view-message" role="status" hidden></section>
 
     <div class="view" id="view-telemetry">
-      <section class="card panel" aria-labelledby="vram-h">
+      <section class="card panel getstarted" id="getstarted" aria-labelledby="gs-h" hidden></section>
+
+      <section class="card panel" id="vram-panel" aria-labelledby="vram-h">
         <div class="panel-head">
           <h2 id="vram-h" tabindex="-1">VRAM over time <span class="label">GiB</span></h2>
           <div class="legend" id="vram-legend"></div>

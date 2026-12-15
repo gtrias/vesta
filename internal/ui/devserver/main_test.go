@@ -57,10 +57,10 @@ func TestFixturesLoadAndRender(t *testing.T) {
 }
 
 // TestSmallFixturesLoad checks the single and empty fixtures: each loads as a Cookbook, single keeps the recipes on
-// this Host's own card and none of a peer's, empty has no recipe and no alias to run.
+// this Host's own card and none of a peer's, empty has the one recipe of the Get started card and no alias to run.
 func TestSmallFixturesLoad(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	for fx, want := range map[string]int{fixtureSingle: len(fakeModels) + len(recipesOf(fixtureSingle)), fixtureMac: len(fakeModels) + len(recipesOf(fixtureMac)), fixtureEmpty: 0} {
+	for fx, want := range map[string]int{fixtureSingle: len(fakeModels) + len(recipesOf(fixtureSingle)), fixtureMac: len(fakeModels) + len(recipesOf(fixtureMac)), fixtureEmpty: 1} {
 		root := t.TempDir()
 		if err := writeFixtures(root, "/usr/local/bin/vesta-devserver", 18300, fx); err != nil {
 			t.Fatalf("%s: writeFixtures: %v", fx, err)

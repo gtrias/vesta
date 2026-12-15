@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -63,7 +64,21 @@ func uiPair(args []string, out io.Writer) error {
 	for _, l := range lines {
 		fmt.Fprintln(out, l)
 	}
+	if reply.LoopbackOnly {
+		fmt.Fprint(out, loopbackNote(reply.URLs[0]))
+	}
 	return nil
+}
+
+// loopbackNote says that a pairing URL no other device reaches is for this machine, and how to reach the Host from
+// another one: an ssh tunnel to the port the URL names.
+func loopbackNote(url string) string {
+	port := "7700"
+	if u, err := neturl.Parse(url); err == nil && u.Port() != "" {
+		port = u.Port()
+	}
+	return fmt.Sprintf("this Host listens on loopback only: open the link on this machine, or from another one with\n"+
+		"  ssh -L %[1]s:127.0.0.1:%[1]s HOST\nand then open the link there; add a tailnet or LAN address to listen in host.json to reach it directly.\n", port)
 }
 
 // qrBlocks encodes text at medium error correction and renders it as lines of half blocks.

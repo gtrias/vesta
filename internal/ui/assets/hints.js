@@ -1,7 +1,7 @@
 // What to do after a start fails, in the web UI's words. The server sends the failure's next step as data (the "hint"
 // of the error reply: its kind and what it is about) next to the text the CLI prints, which names vesta commands; here
 // the same step is a button where the UI has one (Start anyway, Release the cards) or a sentence that names a button.
-import { postOn } from "./api.js";
+import { installOn, postOn } from "./api.js";
 import { unitLabel } from "./format.js";
 
 // plainError drops what an error from Start or Stop already says around it: the "start <name>: " vesta puts on every
@@ -12,6 +12,26 @@ export function plainError(message) {
   const rest = message.slice(m[0].length);
   return rest.startsWith(`${m[1]}: `) ? rest.slice(m[1].length + 2) : rest;
 }
+
+// installWords says what a running or ended install is doing, from the status of GET /install.
+export function installWords(st) {
+  if (!st) return "";
+  if (st.phase === "failed") return `Install failed: ${st.error || "no reason given"}`;
+  if (st.phase === "done") return "Installed";
+  return {
+    fetching: "Downloading the weights…",
+    pulling: "Pulling the engine image…",
+    building: "Building the engine…",
+    preparing: "Preparing the model…",
+  }[st.phase] || "Installing…";
+}
+
+// NO_READING is the doctor's wording for a card whose memory cannot be read: what a start says instead of a verdict
+// on a card of "0.0 GiB".
+const NO_READING = "This Host's GPU memory cannot be read, so Vesta cannot tell whether the model fits. `vesta doctor` says why";
+
+// unreadCard says whether a card-contested reason is about a card with no memory reading ("0.0 GiB free of 0.0 GiB").
+const unreadCard = (reason) => /\b0\.0 GiB\b/.test(reason);
 
 // FORCE_KINDS are the kinds a forced start gets past, for a daemon older than the hint's "force" field.
 const FORCE_KINDS = new Set(["no-room", "card-contested", "no-gpu-sample", "oom"]);
@@ -28,6 +48,12 @@ export function startFailure(err, model) {
   const hint = err?.hint;
   const reason = hint?.reason ?? "";
   const sentence = reason.charAt(0).toUpperCase() + reason.slice(1);
+  if (hint?.kind === "no-gpu-sample" || (hint?.kind === "card-contested" && unreadCard(reason))) {
+    return { message: `${NO_READING}.`, action: { label: "Start anyway", path: "/up", body: { model, force: true } } };
+  }
+  if (hint?.kind === "not-installed") {
+    return { message: `${sentence}.`, action: { label: "Install and start", path: "/install", body: { model: hint.recipe || model } } };
+  }
   if (reason && forces(hint)) {
     return { message: `${sentence}.`, action: { label: "Start anyway", path: "/up", body: { model, force: true } } };
   }
@@ -57,6 +83,8 @@ export function runWords(action, model, on) {
       const unit = unitLabel(action.body.unit);
       return { busy: `Unpinning ${unit}${on}…`, done: `${unit} unpinned${on}` };
     }
+    case "/install":
+      return { busy: `Installing ${model}${on}…`, done: `${model}${on} is running` };
     default:
       return { busy: `Starting ${model}${on} anyway…`, done: "" };
   }
@@ -78,11 +106,20 @@ export function reportStartFailure({ notify, fail }, err, model, peer) {
     const words = runWords(action, model, on);
     notify(words.busy);
     try {
-      await postOn(peer, action.path, action.body);
+      if (action.path === "/install") await installAndStart(peer, action.body.model, model);
+      else await postOn(peer, action.path, action.body);
       if (words.done) notify(words.done);
     } catch (e) {
       reportStartFailure({ notify, fail }, e, model, peer);
     }
   };
   fail(text, { label: action.label, run });
+}
+
+// installAndStart installs recipe on peer and starts model there: the step of a start that was refused because the
+// recipe is not installed. A failed install throws its reason.
+async function installAndStart(peer, recipe, model) {
+  const st = await installOn(peer, recipe);
+  if (st.phase === "failed") throw new Error(installWords(st));
+  await postOn(peer, "/up", { model });
 }

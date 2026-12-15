@@ -87,6 +87,9 @@ type Deps struct {
 	Auditions *audition.Store
 	// Prover backs POST /prove (vesta prove); nil makes it answer 503.
 	Prover *prove.Prover
+	// Start backs GET /start, the web UI's Get started card (doctor, the first model to try, the Harnesses); nil makes
+	// it answer 503.
+	Start StartFunc
 }
 
 // Handler returns the control API's routes. It is the one mux for this socket: fitRoutes and clientRoutes register
@@ -106,6 +109,7 @@ func Handler(d Deps) http.Handler {
 	draftRoutes(mux, d)
 	modelsRoutes(mux, d)
 	installRoutes(mux, d)
+	startRoutes(mux, d)
 	proveRoutes(mux, d)
 	metricsRoutes(mux, d)
 	plansRoutes(mux, d)
@@ -239,7 +243,7 @@ func ps(d Deps) http.HandlerFunc {
 			httpjson.Write(w, http.StatusOK, list)
 			return
 		}
-		httpjson.Write(w, http.StatusOK, PsReply{Deployments: list, GPULost: gpuLost(d), GPUUnusable: gpuUnusable(d), CatalogError: d.Catalog.Refusal(), Memory: hostMemory(d).View(), Yielded: d.Manager.Yielded(), Kept: d.Manager.Kept()})
+		httpjson.Write(w, http.StatusOK, PsReply{Deployments: list, GPULost: gpuLost(d), GPUUnusable: gpuUnusable(d), CatalogError: d.Catalog.Refusal(), Memory: memoryView(d), Yielded: d.Manager.Yielded(), Kept: d.Manager.Kept()})
 	}
 }
 

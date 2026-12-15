@@ -241,7 +241,9 @@ vesta ui pair deck
 
 The command prints a URL and a QR code. Open the URL on the device within 10 minutes; the code works once. The device
 then holds a `web` client cookie, valid for a year. Pairing the same name again replaces its cookie. Remove a device with
-`vesta clients rm deck`; it loses access within about 2 seconds.
+`vesta clients rm deck`; it loses access within about 2 seconds. The URL names an address the device can reach: a tailnet
+or LAN address of `listen` comes before a loopback one. When `listen` holds only loopback addresses the command says so:
+open the link on the Host itself, or from another machine through `ssh -L 7700:127.0.0.1:7700 HOST`.
 
 The page shows the Host's VRAM (with GPU power, temperature, load and host RAM), its Deployments with start and stop,
 the speed and first-token charts, and the recent requests. Under Fleet the same page reads every Host at once: a card per
@@ -273,6 +275,19 @@ refused at once with the same words.
 
 ![The rail when nvidia-smi cannot start NVML: the banner reads "GPU unusable" and says the driver and its libraries are two versions (kernel module 620.70, libraries 620.85), to reboot or reload the nvidia module, and that models cannot start until it works](docs-site/public/shots/unusable.png)
 
+A Host that has served no request starts its Telemetry with a **Get started** card of four steps, each with its state:
+the Host healthy (`vesta doctor`'s summary, and each blocking finding with its fix), a model installed (the recipe
+`vesta suggest` picks, an **Install and start** button that installs it with its progress and starts it, and the same as
+a command to copy), a tool connected (the Harnesses `vesta connect` found, and the command) and the first request (a
+`curl` with the key). The card goes away with the first request the Host answers, or when you press Dismiss, and does not
+come back in that browser.
+
+![The Get started card on a Host that has served nothing: the Host is healthy, the second step suggests a model with its download and proven speed and an Install and start button, then the steps to connect a tool and send the first request](docs-site/public/shots/get-started.png)
+
+A Host with no GPU (no card in `host.json`, or only CPU cards) shows no memory meter, no VRAM chart and no Free the GPU,
+and says it has no GPU in their place. Its Models view, when no recipe of the Registry is proven on its cards, names
+them and the closest cards that have recipes.
+
 The page follows the OS's light or dark setting. The Theme control at the foot of the rail (Auto, Dark, Light) overrides
 it; the pick is kept in this browser's local storage, and Auto follows the OS again.
 
@@ -285,9 +300,12 @@ interface. Aliases and Clients are managed from the CLI.
 
 `vesta install MODEL` makes a recipe ready to start on this Host, and follows the install's log; Ctrl-C stops
 following, `vesta install --cancel MODEL` stops the install. Until it has run, the recipe does not start (`vesta up
---force` included) and the Models view tags it "Not installed".
+--force` included) and the Models view tags it "Not installed" and puts an **Install** button on its row, which does the
+same and follows it in toasts. A start the Host refuses because the recipe is not installed offers "Install and start";
+a start refused because the card's memory cannot be read says so in the words of `vesta doctor` instead of judging a card
+of 0.0 GiB.
 
-![A recipe this Host never installed in the Models view: its row is tagged Not installed, has no Start, and its launch says to run vesta install there](docs-site/public/shots/not-installed.png)
+![A recipe this Host never installed in the Models view: its row is tagged Not installed, has an Install button and no Start, and its launch says to run vesta install there](docs-site/public/shots/not-installed.png)
 
 Weights first ([ADR 0010](docs/adr/0010-llos-fetches-pinned-weights-into-its-store.md)). Each weights entry of the
 launch that is not adopted is fetched from Hugging Face into the store, `<store>/<org>/<repo>@<revision>/`, each

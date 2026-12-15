@@ -173,6 +173,9 @@ func (x *fakeExec) Events(ctx context.Context) (<-chan executor.Event, error) {
 // modelByStem maps a deployment name (the recipe file stem, which launch.Render uses as Spec.Name) to its model. A
 // Draft saved from the UI has its own stem that starts with the model id ("inkling-2-mini.fake.128k.short").
 func modelByStem(name string) (fakeModel, bool) {
+	if name == starterModel.stem {
+		return starterModel, true
+	}
 	for _, m := range fakeModels {
 		if m.stem == name || strings.HasPrefix(name, m.model+".") {
 			return m, true

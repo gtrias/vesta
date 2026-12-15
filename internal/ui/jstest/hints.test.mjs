@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError } from "../assets/api.js";
-import { plainError, reportStartFailure, runWords, startFailure } from "../assets/hints.js";
+import { installWords, plainError, reportStartFailure, runWords, startFailure } from "../assets/hints.js";
 
 test("plainError drops the start prefix and the repeated name, and keeps any other message", () => {
   assert.equal(plainError("start a.b: a.b: out of memory"), "out of memory");
@@ -64,8 +64,8 @@ test("a failed Deployment says which button tries again", () => {
 
 test("an error without a hint, or with a kind the UI has no step for, keeps the server's text", () => {
   assert.deepEqual(startFailure(new ApiError(500, "start a.b: a.b: out of memory"), "a.b"), { message: "out of memory", action: null });
-  const f = startFailure(failure("start big: not installed on vicuna: run vesta install big", { kind: "not-installed", reason: "not installed on vicuna" }), "big");
-  assert.deepEqual(f, { message: "not installed on vicuna: run vesta install big", action: null });
+  const f = startFailure(failure("start big: something new: run vesta fix big", { kind: "from-the-future", reason: "something new" }), "big");
+  assert.deepEqual(f, { message: "something new: run vesta fix big", action: null });
 });
 
 test("reportStartFailure names the model and the peer, and passes the button to the toast", () => {
@@ -128,4 +128,75 @@ test("runWords words each retry's toast: the Keep release, the free, and a force
   assert.deepEqual(runWords({ path: "/keep", body: { unit: "idol-demo.service", release: true } }, "big", ""), { busy: "Unpinning idol-demo…", done: "idol-demo unpinned" });
   assert.deepEqual(runWords({ path: "/free", body: { release: true } }, "big", " on vicuna"), { busy: "Releasing the cards on vicuna…", done: "GPU released on vicuna" });
   assert.deepEqual(runWords({ path: "/up", body: { model: "big", force: true } }, "big", ""), { busy: "Starting big anyway…", done: "" });
+});
+
+test("a card whose memory cannot be read says so in the doctor's words, never as a card with 0.0 GiB", () => {
+  const sentence = "This Host's GPU memory cannot be read, so Vesta cannot tell whether the model fits. `vesta doctor` says why.";
+  for (const hint of [
+    { kind: "no-gpu-sample", reason: "no readable GPU sample: run vesta doctor" },
+    { kind: "card-contested", reason: "card contested: other processes hold 0.0 GiB; big needs 5.0 GiB free" },
+  ]) {
+    const f = startFailure(failure("x", hint), "big");
+    assert.equal(f.message, sentence, hint.kind);
+    assert.deepEqual(f.action, { label: "Start anyway", path: "/up", body: { model: "big", force: true } });
+  }
+  const real = startFailure(failure("x", { kind: "card-contested", reason: "card contested: other processes hold 9.0 GiB; big needs 5.0 GiB free" }), "big");
+  assert.match(real.message, /^Card contested: other processes hold 9\.0 GiB/);
+});
+
+test("a start refused as not installed offers Install and start, which installs the recipe and then starts the model", async () => {
+  const f = startFailure(failure("x", { kind: "not-installed", model: "big", recipe: "big.fake.32k", reason: "not installed on dev" }), "big");
+  assert.equal(f.message, "Not installed on dev.");
+  assert.deepEqual(f.action, { label: "Install and start", path: "/install", body: { model: "big.fake.32k" } });
+  assert.deepEqual(runWords(f.action, "big", " on vicuna"), { busy: "Installing big on vicuna…", done: "big on vicuna is running" });
+
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push([init.method, url, init.body && JSON.parse(init.body)]);
+    return new Response(JSON.stringify({ phase: "done" }), { status: 200 });
+  };
+  try {
+    const toasts = [];
+    const record = (kind) => (message, action) => toasts.push({ kind, message, action });
+    reportStartFailure({ notify: record("notify"), fail: record("fail") },
+      failure("x", { kind: "not-installed", model: "big", recipe: "big.fake.32k", reason: "not installed on dev" }), "big", "vicuna");
+    await toasts[0].action.run();
+    assert.deepEqual(calls, [
+      ["POST", "/ui/api/hosts/vicuna/install", { model: "big.fake.32k" }],
+      ["POST", "/ui/api/hosts/vicuna/up", { model: "big" }],
+    ]);
+    assert.deepEqual(toasts.map((t) => t.message), ["big on vicuna: Not installed on dev.", "Installing big on vicuna…", "big on vicuna is running"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a failed install is reported with its reason and does not start the model", async () => {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push(url);
+    return new Response(JSON.stringify({ phase: "failed", error: "the disk is full" }), { status: 200 });
+  };
+  try {
+    const toasts = [];
+    const record = (kind) => (message, action) => toasts.push({ kind, message, action });
+    reportStartFailure({ notify: record("notify"), fail: record("fail") },
+      failure("x", { kind: "not-installed", recipe: "big.fake.32k", reason: "not installed on dev" }), "big", "");
+    await toasts[0].action.run();
+    assert.deepEqual(calls, ["/ui/api/install"]);
+    assert.equal(toasts.at(-1).kind, "fail");
+    assert.match(toasts.at(-1).message, /Install failed: the disk is full/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("installWords says what each phase of an install is doing", () => {
+  assert.equal(installWords({ phase: "fetching" }), "Downloading the weights…");
+  assert.equal(installWords({ phase: "building" }), "Building the engine…");
+  assert.equal(installWords({ phase: "done" }), "Installed");
+  assert.equal(installWords({ phase: "failed", error: "no space" }), "Install failed: no space");
+  assert.equal(installWords({ phase: "failed" }), "Install failed: no reason given");
 });

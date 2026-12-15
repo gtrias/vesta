@@ -268,14 +268,14 @@ func run(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// /auditions/import and the install writes are the CLI's: a browser cannot call them, a peer (vesta --host) still can.
+// /auditions/import and cancelling an install are the CLI's: a browser cannot call them, a peer (vesta --host) still can.
 func TestCLIOnlyRoutesAreNotBrowserRoutes(t *testing.T) {
 	d, _ := draftDeps(t)
 	h := Handler(d)
 	if rec := send(t, h, http.MethodPost, "/auditions/import", `{}`); rec.Code == http.StatusNotFound {
 		t.Fatal("the CLI's socket lost /auditions/import")
 	}
-	for _, r := range [][2]string{{http.MethodPost, "/auditions/import"}, {http.MethodPost, "/install"}, {http.MethodDelete, "/install"}} {
+	for _, r := range [][2]string{{http.MethodPost, "/auditions/import"}, {http.MethodDelete, "/install"}} {
 		if UIRoute(r[0], r[1]) {
 			t.Errorf("%s %s is a browser route", r[0], r[1])
 		}
@@ -283,7 +283,7 @@ func TestCLIOnlyRoutesAreNotBrowserRoutes(t *testing.T) {
 			t.Errorf("%s %s is not a peer route", r[0], r[1])
 		}
 	}
-	for _, r := range [][2]string{{http.MethodGet, "/status"}, {http.MethodPost, "/auditions/save"}, {http.MethodGet, "/install"}} {
+	for _, r := range [][2]string{{http.MethodGet, "/status"}, {http.MethodPost, "/auditions/save"}, {http.MethodGet, "/install"}, {http.MethodPost, "/install"}} {
 		if !UIRoute(r[0], r[1]) || !PeerRoute(r[0], r[1]) {
 			t.Errorf("%s %s must be both a browser and a peer route", r[0], r[1])
 		}

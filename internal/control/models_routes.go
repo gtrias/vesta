@@ -1,12 +1,16 @@
 package control
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/discover"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/httpjson"
@@ -61,6 +65,46 @@ type ModelsReply struct {
 	Sort   string           `json:"sort"`
 	Hosts  []discover.Host  `json:"hosts"`
 	Models []discover.Model `json:"models"`
+	// NoRecipes explains an empty Models list: set only when no recipe of the Catalog runs on this Host's cards.
+	NoRecipes *NoRecipes `json:"no_recipes,omitempty"`
+}
+
+// NoRecipes says which cards this Host has, and the cards of the Catalog that do have recipes, nearest in memory first
+// (at most three), so an empty Models view names the closest ones to look at.
+type NoRecipes struct {
+	Cards   []string `json:"cards"`
+	Closest []string `json:"closest"`
+}
+
+// noRecipes is the NoRecipes of cat for a Host with cards; nil when some recipe runs on one of them.
+func noRecipes(cat *cookbook.Catalog, cards []string) *NoRecipes {
+	if cat == nil {
+		return nil
+	}
+	proven := map[string]int{} // card id -> recipes
+	for _, r := range cat.Recipes {
+		if slices.Contains(cards, r.Card) {
+			return nil
+		}
+		proven[r.Card]++
+	}
+	var vram int
+	for _, id := range cards {
+		vram = max(vram, cat.Cards[id].VRAMGB)
+	}
+	closest := slices.Collect(maps.Keys(proven))
+	slices.SortFunc(closest, func(a, b string) int {
+		return cmp.Or(cmp.Compare(abs(cat.Cards[a].VRAMGB-vram), abs(cat.Cards[b].VRAMGB-vram)),
+			-cmp.Compare(proven[a], proven[b]), cmp.Compare(a, b))
+	})
+	return &NoRecipes{Cards: nonNil(slices.Clone(cards)), Closest: nonNil(closest[:min(3, len(closest))])}
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // modelsRoutes registers GET /models?sort=smartest|fastest|used: the Fleet's runnable models for the Models view.
@@ -118,5 +162,9 @@ func Models(ctx context.Context, d Deps, sort string) (ModelsReply, error) {
 			in.Speeds[p.Name], in.Room[p.Name], in.Installed[p.Name] = speeds[p.Name], room[p.Name], installed[p.Name]
 		}
 	}
-	return ModelsReply{Sort: sort, Hosts: in.Hosts, Models: discover.Models(in, sort)}, nil
+	reply := ModelsReply{Sort: sort, Hosts: in.Hosts, Models: discover.Models(in, sort)}
+	if len(reply.Models) == 0 {
+		reply.NoRecipes = noRecipes(in.Catalog, d.Host.Cards)
+	}
+	return reply, nil
 }

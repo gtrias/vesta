@@ -50,7 +50,8 @@ type StatusReply struct {
 	// colour across the Fleet.
 	Aliases []string `json:"aliases"`
 	// Memory is how this Host counts its card memory: kind "unified" (a Mac: GPU memory, with its limit and the RAM
-	// it is part of) or "dedicated" (VRAM). Storage and wire names stay vram_*; this carries the word.
+	// it is part of), "none" (no GPU: no card, or only CPU cards) or "dedicated" (VRAM). Storage and wire names stay
+	// vram_*; this carries the word.
 	Memory gpumem.View `json:"memory"`
 	// CatalogError is the Cookbook or Registry commit serve refused to load, and what it uses instead, until a good one
 	// is swapped in; null when the Catalog in use is the current one.
@@ -212,7 +213,7 @@ func Status(d Deps) (StatusReply, error) {
 		GPULost:     gpuLost(d),
 		GPUUnusable: gpuUnusable(d),
 		Aliases:     slices.Sorted(maps.Keys(cat.Aliases)),
-		Memory:      hostMemory(d).View(),
+		Memory:      memoryView(d),
 
 		CatalogError: d.Catalog.Refusal(),
 	}
@@ -224,11 +225,20 @@ func Status(d Deps) (StatusReply, error) {
 
 // hostMemory is how d's Host counts its memory (fit.Real's reading of this machine).
 func hostMemory(d Deps) gpumem.Memory {
-	var cards map[string]cookbook.Card
+	return d.machine().Memory(d.Host, gpumem.Unified(d.Host, catalogCards(d)))
+}
+
+// memoryView is hostMemory as /status says it: kind "none" for a Host without a GPU.
+func memoryView(d Deps) gpumem.View {
+	return gpumem.ViewOf(hostMemory(d), gpumem.NoGPU(d.Host, catalogCards(d)))
+}
+
+// catalogCards are the cards of d's current Catalog, nil before one loads.
+func catalogCards(d Deps) map[string]cookbook.Card {
 	if cat := d.Catalog.Current(); cat != nil {
-		cards = cat.Cards
+		return cat.Cards
 	}
-	return d.machine().Memory(d.Host, gpumem.Unified(d.Host, cards))
+	return nil
 }
 
 // modelViews lists offers in their order. Each carries its latest run in statuses (the run with the latest Since).

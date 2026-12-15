@@ -2,10 +2,11 @@
 //
 // Usage:
 //   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
-//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--single URL] [--mac URL] [--unusable URL]
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--nogpu URL] [--single URL] [--mac URL] [--unusable URL]
 //
-// --empty and --single are the pair URLs of dev servers started with -fixture empty and -fixture single (one Host
-// with nothing to run, one Host with no peers); each gets a first-run pass of its own. --unusable is a dev server
+// --empty, --nogpu and --single are the pair URLs of dev servers started with -fixture empty, -fixture nogpu and
+// -fixture single (one Host with a model to install and nothing else, the same without a GPU, one Host with no peers);
+// each gets a first-run pass of its own. --unusable is a dev server
 // started with -fixture single -gpu unusable (nvidia-smi cannot start NVML): the rail says so and a start is refused.
 // scripts/uicheck.sh starts all three.
 //
@@ -21,7 +22,7 @@ const coreFile = process.env.PW_CORE;
 const chromeFile = process.env.CHROME;
 const args = process.argv.slice(2);
 const flagURLs = {};
-for (const name of ["empty", "single", "mac", "unusable"]) {
+for (const name of ["empty", "nogpu", "single", "mac", "unusable"]) {
   const i = args.indexOf(`--${name}`);
   if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
 }
@@ -50,9 +51,60 @@ async function pickHost(page, name) {
 
 const browser = await chromium.launch({ executablePath: chromeFile });
 
-// firstRun checks the dev server started with -fixture kind ("empty" or "single") through its pair URL: one Host and no
-// peers say how to add one and refuse #host=fleet in words; the empty one points at vesta doctor in the rail and
-// in Models and shows no detail panel; the single one lists its own models and no peer's.
+// getStarted checks the Get started card of the empty fixture and drives its one button: the four steps with the first
+// one done, the suggestion, the command to copy; Install and start follows the install, starts the model, and the card
+// goes away with the first request the model answers.
+async function getStarted(p, shot) {
+  const card = p.locator("#getstarted");
+  await card.waitFor({ state: "visible", timeout: 10000 });
+  const steps = await card.locator(".gs-step").evaluateAll((els) => els.map((e) => [e.dataset.step, e.classList.contains("done")]));
+  check(JSON.stringify(steps) === JSON.stringify([["host", true], ["model", false], ["tool", false], ["request", false]]),
+    `empty: Get started has its four steps, the Host healthy first (got ${JSON.stringify(steps)})`);
+  const text = (await card.textContent()) ?? "";
+  check(text.includes("starter-4b") && text.includes("3.0 GiB to download") && text.includes("74 tok/s") && text.includes("vesta try"),
+    "empty: the model step names the suggestion, its download and its proven speed, and the command that does the same");
+  check(text.includes("1 worth fixing") && text.includes("omp, claude-code") && text.includes("vesta connect"),
+    "empty: the Host step counts what doctor wants fixed and the tool step names the tools found and the command");
+  await shot("get-started-deck-dark");
+  await card.locator("[data-gs-install]").click();
+  await card.locator('[data-step="model"]').getByText("Building the engine").waitFor({ timeout: 10000 });
+  await card.locator('[data-step="model"]').getByText("Installed. Starting the model").waitFor({ timeout: 20000 });
+  await p.locator("#req-rows tr").first().waitFor({ timeout: 45000 });
+  await card.waitFor({ state: "hidden", timeout: 30000 });
+  check(true, "empty: Install and start installs and starts the model, and the card goes away with the first request");
+  await p.reload();
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.waitForTimeout(500);
+  check(await card.isHidden(), "empty: the card stays away after a reload");
+}
+
+// noGPU checks the nogpu fixture's Telemetry: no memory meter, no Free the GPU, no VRAM chart, a note instead, and the
+// Get started card saying what stops the Host; Dismiss removes it for good.
+async function noGPU(p, shot) {
+  for (const id of ["#meter-panel", "#free-wrap", "#vram-panel", "#rail-vram"]) {
+    check(await p.locator(id).isHidden(), `nogpu: ${id} is not shown on a Host without a GPU`);
+  }
+  check(((await p.textContent("#host-kind")) ?? "").includes("This Host has no GPU"), "nogpu: the rail says the Host has no GPU");
+  const card = p.locator("#getstarted");
+  await card.waitFor({ state: "visible", timeout: 10000 });
+  const host = (await card.locator('[data-step="host"]').textContent()) ?? "";
+  check(!(await card.locator('[data-step="host"].done').count()) && host.includes("no GPU can be read here") && host.includes("Fix: install the NVIDIA driver"),
+    "nogpu: the Host step lists the blocking finding with its fix");
+  check(((await card.locator('[data-step="model"]').textContent()) ?? "").includes("No recipe qualifies as a first model"),
+    "nogpu: the model step says no recipe qualifies");
+  await shot("get-started-nogpu-deck-dark");
+  await card.locator("[data-gs-dismiss]").click();
+  check(await card.isHidden(), "nogpu: Dismiss hides the card");
+  await p.reload();
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.waitForTimeout(500);
+  check(await card.isHidden(), "nogpu: a dismissed card stays dismissed after a reload");
+}
+
+// firstRun checks the dev server started with -fixture kind ("empty", "nogpu" or "single") through its pair URL: one Host
+// and no peers say how to add one and refuse #host=fleet in words; the empty one shows the Get started card, installs
+// and starts its model from it; the nogpu one has no memory meter, no Free the GPU and a Models list that says why it is
+// empty; the single one lists its own models and no peer's.
 async function firstRun(kind, url) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
   const p = await ctx.newPage();
@@ -68,27 +120,46 @@ async function firstRun(kind, url) {
   const note = await p.textContent("#hostnote");
   check(note.includes("Only this Host") && note.includes("vesta host add NAME") && (await p.locator("#hostsw").isHidden()),
     `${kind}: a lone Host says how to add another, and shows no switcher (got "${note}")`);
-  if (kind === "empty") {
+  if (kind !== "single") {
     const rail = (await p.textContent("#models")) ?? "";
     check(rail.includes("Nothing is configured") && rail.includes("vesta doctor"), `${kind}: the rail points at vesta doctor`);
   } else {
     check((await p.locator("article.model:not(.unit)").count()) === 3, `${kind}: the rail lists the Host's three models`);
+    check(await p.locator("#getstarted").isHidden(), `${kind}: a Host that has served requests shows no Get started card`);
   }
-  await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  if (kind !== "nogpu") await p.locator("#vram-chart canvas").waitFor({ timeout: 15000 });
+  if (kind === "empty") await getStarted(p, shot);
+  if (kind === "nogpu") await noGPU(p, shot);
   await shot("telemetry-deck-dark");
 
   await p.click('[data-view="models"]');
-  if (kind === "empty") {
+  if (kind === "nogpu") {
     await p.locator("#mlist .empty").waitFor({ timeout: 10000 });
     const list = (await p.textContent("#mlist")) ?? "";
-    check(list.includes("No models") && list.includes("vesta doctor"), `${kind}: Models says there are none and points at vesta doctor`);
+    check(list.includes("No models") && list.includes("No Registry recipe is proven on this Host, which has no GPU card") &&
+      list.includes("The closest cards with recipes: dev") && list.includes("vesta doctor"),
+      `${kind}: Models says there are none, why, which cards are closest and points at vesta doctor (got "${list}")`);
     check((await p.locator("#view-models .pdetail").first().isHidden()) && !(await p.textContent("#view-models")).includes("Pick a model"),
       `${kind}: Models shows no detail panel asking to pick a model`);
     check(await p.locator("#mfilter").isHidden(), `${kind}: Models shows no filter over nothing`);
+  } else if (kind === "empty") {
+    await p.locator('#mlist [data-pick="starter-4b"]').waitFor({ timeout: 10000 });
+    const row = p.locator('tr.rrow[data-recipe="dev/starter-4b.fake.32k"]');
+    await row.waitFor({ timeout: 10000 });
+    check((await row.locator(".tag.need").count()) === 0 && (await row.locator('[data-act="install"]').count()) === 0 &&
+      (await row.locator('[data-act="down"], [data-act="up"]').count()) === 1,
+      `${kind}: the model the card installed is no longer Not installed, and offers Start or Stop`);
   } else {
     await p.locator('#mlist [data-pick="atlas-120b"]').waitFor({ timeout: 10000 });
     check((await p.locator('#mlist [data-pick="glimmer-9b"]').count()) === 0, `${kind}: Models lists no model that only a peer runs`);
     check((await p.locator("button.rlink").count()) === 0, `${kind}: Models offers no Show on another Host`);
+    // Install on a Not installed row installs it, and the row offers Start once it is.
+    await p.click('[data-pick="atlas-120b"]');
+    const nix = p.locator('tr.rrow[data-recipe="dev/atlas-120b.fake.128k.nix"]');
+    await nix.locator('[data-act="install"]').click();
+    await p.locator("#toast.show").getByText("Installing dev/atlas-120b.fake.128k.nix").waitFor({ timeout: 10000 });
+    await nix.locator('[data-act="up"]').waitFor({ timeout: 20000 });
+    check((await nix.locator(".tag.need").count()) === 0, `${kind}: Install installs the recipe, and the row offers Start`);
   }
   await shot("models-deck-dark");
 
@@ -107,7 +178,7 @@ async function firstRun(kind, url) {
   // its Exercises.
   await p.click('[data-view="exams"]');
   await p.locator("#exams-h").waitFor({ timeout: 10000 });
-  if (kind === "empty") {
+  if (kind !== "single") {
     await p.locator("#view-exams .empty-h").getByText("No Exam yet").waitFor({ timeout: 10000 });
     await p.click("#view-exams button[data-add]");
     await p.locator("#exam-add-form").waitFor({ timeout: 10000 });
@@ -132,7 +203,7 @@ async function firstRun(kind, url) {
   await p.goto(`${own}#view=models`);
   await p.reload();
   await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
-  await p.locator(kind === "empty" ? "#mlist .empty" : "#mlist [data-pick]").first().waitFor({ timeout: 10000 });
+  await p.locator(kind === "nogpu" ? "#mlist .empty" : "#mlist [data-pick]").first().waitFor({ timeout: 10000 });
   await shot("models-phone-dark");
   await ctx.close();
 }
@@ -432,8 +503,8 @@ try {
   const atlasNix = page.locator('tr.rrow[data-recipe="dev/atlas-120b.fake.128k.nix"]');
   check((await atlasNix.locator(".tag.need").textContent()) === "Not installed" &&
     (await atlasNix.locator(".tag.need").getAttribute("title")).includes("run vesta install atlas-120b.fake.128k.nix") &&
-    (await atlasNix.locator("[data-act]").count()) === 0,
-    "a Nix recipe this Host never installed says Not installed, names the command, and has no Start");
+    (await atlasNix.locator('[data-act="up"]').count()) === 0 && (await atlasNix.locator('[data-act="install"]').count()) === 1,
+    "a Nix recipe this Host never installed says Not installed, names the command, and has an Install button but no Start");
   check((await page.locator(".mstrip").textContent()).includes("Full model; your Fleet runs Q2_0"),
     "the index says the Fleet runs a 2-bit quantization of it");
 

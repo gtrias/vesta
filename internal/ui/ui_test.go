@@ -170,7 +170,6 @@ func TestAPIRefusesNonAllowlistedRoutes(t *testing.T) {
 		{http.MethodPut, "/status"},
 		{http.MethodGet, "/"},
 		{http.MethodPost, "/auditions/import"},
-		{http.MethodPost, "/install"},
 		{http.MethodDelete, "/install"},
 	} {
 		rec := u.do(rt.method, "/ui/api"+rt.path, "", hdr, cookie)

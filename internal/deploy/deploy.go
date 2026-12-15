@@ -218,6 +218,14 @@ func New(h config.Host, cat *cookbook.Live, ex executor.Executor, st *telemetry.
 // lost, a start fails with ErrGPULost before anything running is stopped. Call it before the Manager serves.
 func (m *Manager) SetGPULost(f func() []string) { m.gpuLost = f }
 
+// SetMachine makes Fit read mc instead of the real machine: the dev server brings one that has the engine of a fake
+// install in its Nix store.
+func (m *Manager) SetMachine(mc fit.Machine) {
+	m.fit = func(h config.Host, c *cookbook.Catalog, st *telemetry.Store, r cookbook.Recipe) (fit.Verdict, error) {
+		return fit.Of(h, mc, c, st, r)
+	}
+}
+
 // SetGPUUnusable sets where the Manager reads why no card can be used (telemetry.Sampler.Unusable). While it says
 // anything, a start fails with ErrGPUUnusable before anything is stopped. Call it before the Manager serves.
 func (m *Manager) SetGPUUnusable(f func() string) { m.gpuUnusable = f }

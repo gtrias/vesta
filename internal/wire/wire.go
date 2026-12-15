@@ -44,6 +44,7 @@ type Adapters struct {
 	Drafts       *draft.Store       // nil answers 503
 	Reload       func() error       // loads and swaps the Catalog now; required with Drafts
 	Installer    *install.Installer // nil answers 503
+	Start        control.StartFunc  // backs GET /start, the Get started card; nil answers 503
 	Harnesses    *clients.Syncer    // nil answers 503
 	FleetChanged func()             // nil means nothing
 	Machine      fit.Machine        // what Fit reads from this machine; nil means fit.Real
@@ -104,6 +105,7 @@ func Build(a Adapters) (Handlers, error) {
 		Reload:       a.Reload,
 		Models:       models,
 		Installer:    a.Installer,
+		Start:        a.Start,
 		Sampler:      a.Sampler,
 		Machine:      machine,
 		Usage:        a.Usage,
