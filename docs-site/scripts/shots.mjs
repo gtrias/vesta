@@ -223,7 +223,8 @@ export const shots = {
     async run(page) {
       await view(page, "roles");
       await settle(page, 1500);
-      return around(page, ["#view-roles"], 12);
+      // The Plans and Roles cards; the Evidence card below them has its own shot.
+      return around(page, ['section[aria-labelledby="plans-h"]', 'section[aria-labelledby="roles-h"]'], 12);
     },
   },
   // Exams: the Roles view's Evidence card, a candidate's Exam results per Role and a run that just finished.
