@@ -218,12 +218,20 @@ reads `doctor` and `suggest` again at most every 20 seconds. `503` when the daem
 
 ### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
 
-The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, aliases, memory,
+The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, berth_down, aliases, memory,
 evaluation, catalog_error}`; `evaluation` is `true` on a CPU evaluation Host (every card in `host.json` is a CPU, as
 `vesta init --cpu` writes), which the web UI labels so. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
 lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
 (1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. `GET /stream` is a server-sent-events
 stream (`text/event-stream`, one `id:`/`event:`/`data:` frame per change) that carries the same state in pieces.
+`berth_down` is why berthd cannot be reached, `""` while it answers (and on a Host without berthd); the web UI shows it as the
+"Berth is stopped" banner.
+
+### `POST /berth/start`
+
+Starts the berthd user service and replies `{"berth_down": ""}` once it answers, or 502 with why it did not. The web UI's
+Start Berth button calls it; a start from the CLI or the UI does the same on its own when berthd is down. It answers 404 on a
+Host whose executor has no berthd.
 
 ## Clients, Hosts and the web UI
 

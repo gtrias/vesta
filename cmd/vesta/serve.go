@@ -377,7 +377,9 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 	mgr.SetSamplePoke(sampler.Poke)
 	// drafts commits to the Cookbook for the Drafts routes and for prove: one Store, so their commits take turns.
 	drafts := &draft.Store{Dir: o.Host.Cookbook}
+	daemon, _ := o.Exec.(executor.Daemon)
 	w, err := wire.Build(wire.Adapters{
+		Daemon:    daemon,
 		Host:      o.Host,
 		Catalog:   o.Catalog,
 		Manager:   mgr,

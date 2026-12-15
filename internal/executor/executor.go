@@ -83,3 +83,12 @@ type Executor interface {
 	// order; see EventLag for how they relate to Proc.Wait.
 	Events(ctx context.Context) (<-chan Event, error)
 }
+
+// Daemon is implemented by an executor that depends on a daemon of its own (Berth's berthd), so the Host can say when
+// it is down and bring it back.
+type Daemon interface {
+	// Down is why the daemon cannot be reached, "" when it answers. It is cheap enough to call every second.
+	Down(ctx context.Context) string
+	// StartDaemon starts the daemon and returns once it answers; it does nothing when it already does.
+	StartDaemon(ctx context.Context) error
+}

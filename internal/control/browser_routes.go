@@ -19,6 +19,7 @@ var browserRoutes = map[string]bool{
 	"POST /free":        true,
 	"GET /keep":         true,
 	"POST /keep":        true,
+	"POST /berth/start": true,
 
 	"GET /models":          true,
 	"GET /metrics":         true,

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -22,6 +23,8 @@ import (
 type fakeExec struct {
 	claimAt  time.Duration
 	claimFor time.Duration
+
+	berthDown atomic.Bool // berthd is stopped until StartDaemon (-berth down)
 
 	mu      sync.Mutex
 	running map[string]*fakeProc
@@ -42,7 +45,22 @@ func newFakeExec(claimAt, claimFor time.Duration) *fakeExec {
 	return &fakeExec{claimAt: claimAt, claimFor: claimFor, running: map[string]*fakeProc{}}
 }
 
-var _ executor.Executor = (*fakeExec)(nil)
+var (
+	_ executor.Executor = (*fakeExec)(nil)
+	_ executor.Daemon   = (*fakeExec)(nil)
+)
+
+func (x *fakeExec) Down(context.Context) string {
+	if x.berthDown.Load() {
+		return "berthd is unreachable: dial unix /run/user/1000/berth.sock: connect: no such file or directory"
+	}
+	return ""
+}
+
+func (x *fakeExec) StartDaemon(context.Context) error {
+	x.berthDown.Store(false)
+	return nil
+}
 
 func (x *fakeExec) Start(ctx context.Context, s executor.Spec) (executor.Proc, error) {
 	m, _ := modelByStem(s.Name) // a fleetRecipe is no fakeModel: it starts, and holds no fake VRAM

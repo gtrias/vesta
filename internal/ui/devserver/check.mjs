@@ -2,13 +2,14 @@
 //
 // Usage:
 //   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
-//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--nogpu URL] [--single URL] [--mac URL] [--unusable URL]
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--nogpu URL] [--single URL] [--mac URL] [--unusable URL] [--berth URL]
 //
 // --empty, --nogpu and --single are the pair URLs of dev servers started with -fixture empty, -fixture nogpu and
 // -fixture single (one Host with a model to install and nothing else, the same without a GPU, one Host with no peers);
 // each gets a first-run pass of its own. --unusable is a dev server
 // started with -fixture single -gpu unusable (nvidia-smi cannot start NVML): the rail says so and a start is refused.
-// scripts/uicheck.sh starts all three.
+// --berth is a dev server started with -fixture single -berth down: the rail says Berth is stopped, and its Start button
+// brings the banner down. scripts/uicheck.sh starts them all.
 //
 // It pairs a browser, checks the page, drives Start, Stop and a failing Start, checks the Models view (sort presets,
 // recipes across the fake Fleet, an unreachable peer, a frozen launch), edits the inkling template (preview, Save and
@@ -22,7 +23,7 @@ const coreFile = process.env.PW_CORE;
 const chromeFile = process.env.CHROME;
 const args = process.argv.slice(2);
 const flagURLs = {};
-for (const name of ["empty", "nogpu", "single", "mac", "unusable"]) {
+for (const name of ["empty", "nogpu", "single", "mac", "unusable", "berth"]) {
   const i = args.indexOf(`--${name}`);
   if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
 }
@@ -265,6 +266,26 @@ async function unusableRun(url) {
   await p.reload();
   await p.locator("#banner").getByText("GPU unusable").waitFor({ timeout: 15000 });
   await shot("rail-phone-dark");
+  await ctx.close();
+}
+// berthRun checks the dev server started with -berth down: the rail carries the Host-level "Berth is stopped" banner with
+// a Start button, and pressing it starts berthd and clears the banner. Captures before and after.
+async function berthRun(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#banner").getByText("Berth is stopped").waitFor({ timeout: 15000 });
+  check(((await p.textContent("#banner")) ?? "").includes("Models cannot start"), "berth down: the banner says models cannot start");
+  await p.screenshot({ path: path.join(outDir, "berth-down-before-dark.png"), fullPage: true });
+  await p.locator('#banner button[data-act="berth-start"]').click();
+  await p.locator("#banner").waitFor({ state: "hidden", timeout: 15000 });
+  check(true, "berth down: Start Berth clears the banner");
+  await p.screenshot({ path: path.join(outDir, "berth-down-after-dark.png"), fullPage: true });
   await ctx.close();
 }
 try {
@@ -1382,6 +1403,7 @@ try {
   // cookie does not meet the main server's.
   for (const [kind, url] of Object.entries(flagURLs)) {
     if (kind === "unusable") await unusableRun(url);
+    else if (kind === "berth") await berthRun(url);
     else if (kind === "mac") await macRun(url);
     else await firstRun(kind, url);
   }

@@ -222,13 +222,18 @@ export function catalogNotice(refused) {
   };
 }
 
-function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept) {
+function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDown) {
   const banner = $("banner");
   const lines = [];
   const notice = catalogNotice(refused);
   if (notice) {
     lines.push(`<div class="t">${esc(notice.title)}</div>
     <div class="s">${esc(notice.detail)}</div>`);
+  }
+  if (berthDown) {
+    lines.push(`<div class="t">Berth is stopped</div>
+    <div class="s">Models cannot start until berthd runs again. ${esc(berthDown)}</div>
+    <button type="button" class="btn" data-act="berth-start">Start Berth</button>`);
   }
   if (gpuUnusable) {
     lines.push(`<div class="t">GPU unusable</div>
@@ -283,7 +288,7 @@ function refreshFree() {
 }
 
 // renderState draws the model cards, the banner, the units outside vesta and the free control from a state payload
-// ({models, claims, held, gpu_lost, gpu_unusable, catalog_error, units}).
+// ({models, claims, held, gpu_lost, gpu_unusable, berth_down, catalog_error, units}).
 export function renderState(state) {
   const nowSec = Math.floor(Date.now() / 1000);
   lastState = state;
@@ -296,7 +301,7 @@ export function renderState(state) {
     : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta doctor</code> on it to see what is missing.</p></div>`;
   if (keep) refocusCard($("models"), "alias", keep);
   renderUnits(state.units || []);
-  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept);
+  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept, state.berth_down || "");
   refreshFree();
 }
 
@@ -438,6 +443,24 @@ async function onUnitClick(event) {
   }
 }
 
+// onBannerClick is the Start button of the "Berth is stopped" banner: the Host starts berthd, and the next state
+// message clears the banner.
+async function onBannerClick(event) {
+  const btn = event.target.closest('button[data-act="berth-start"]');
+  if (!btn || btn.disabled) return;
+  const on = where;
+  btn.disabled = true;
+  btn.textContent = "Starting Berth…";
+  try {
+    await post("/berth/start", {});
+    notify(`Berth started${on}`);
+  } catch (err) {
+    fail(err.message);
+    btn.disabled = false;
+    btn.textContent = "Start Berth";
+  }
+}
+
 // onFreeClick releases held cards in one tap; otherwise it is two-tap: the first tap arms for 3 s, the second frees.
 async function onFreeClick(event) {
   const btn = $("free-btn");
@@ -503,6 +526,7 @@ export function initSidebar(deps) {
   disarm();
   $("models").addEventListener("click", onModelClick);
   $("units").addEventListener("click", onUnitClick);
+  $("banner").addEventListener("click", onBannerClick);
   $("free-btn").addEventListener("click", onFreeClick);
   $("free-btn").addEventListener("blur", cancelArm);
   $("free-btn").addEventListener("keydown", (event) => {

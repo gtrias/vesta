@@ -24,6 +24,7 @@ import (
 	"github.com/vestahq/vesta/internal/cookbook/draft"
 	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/exam"
+	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/gpumem"
@@ -93,6 +94,9 @@ type Deps struct {
 	Start StartFunc
 	// ExamRuns backs the Exam run routes (the Roles view); nil makes them answer 503.
 	ExamRuns *exam.Runner
+	// Daemon is the executor's own daemon (berthd), for berth_down in GET /status and the stream and for POST /berth/start;
+	// nil means the executor has none.
+	Daemon executor.Daemon
 }
 
 // Handler returns the control API's routes. It is the one mux for this socket: fitRoutes and clientRoutes register
@@ -121,6 +125,7 @@ func Handler(d Deps) http.Handler {
 	examRoutes(mux, d)
 	examRunRoutes(mux, d)
 	examOnlineRoutes(mux, d)
+	berthRoutes(mux, d)
 	forwardRoutes(mux, d)
 	mux.HandleFunc("GET /stream", streamRoute(d))
 	pairRoutes(mux, d)

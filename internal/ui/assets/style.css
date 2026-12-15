@@ -189,6 +189,7 @@ h1, h2, h3, h4 { margin: 0; }
 .banner { border-radius: var(--radius-md); padding: 12px 14px; background: var(--warn-tint); border: 1px solid var(--warn-line); }
 .banner .t { font-weight: 600; color: var(--fg); display: flex; gap: 8px; align-items: center; }
 .banner .s { color: var(--fg-2); font-size: var(--text-xs); margin-top: 4px; }
+.banner .btn { margin: 8px 0 4px; }
 
 /* Model cards */
 .models { display: grid; gap: var(--space-3); }
