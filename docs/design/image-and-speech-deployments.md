@@ -15,8 +15,8 @@ not route and Fit cannot reason about.
 1. **One engine per modality, to start.** Image: `stable-diffusion.cpp`'s server. Speech: `whisper.cpp`'s server
    (speech to text). Both are single-binary C++ engines like Basalt, so they fit the native engine profile path
    ([ADR 0009](../adr/0009-llos-installs-native-engines-from-nix.md)) and weights come through the Store
-   ([ADR 0010](../adr/0010-llos-fetches-pinned-weights-into-its-store.md)). Text to speech and a second image engine
-   (ComfyUI, diffusers) are out of scope until these two have shipped; the engine profile is the extension point.
+   ([ADR 0010](../adr/0010-llos-fetches-pinned-weights-into-its-store.md)). Speech is transcription only; text to speech is out of scope. A second image engine
+   (ComfyUI, diffusers) is out of scope until these two have shipped; the engine profile is the extension point.
    [INFERENCE] The OpenAI-compatible routes of both servers must be confirmed against the pinned builds before
    implementation; if one lacks them, the profile pins a thin adapter instead.
 2. **One model per Deployment** ([ADR 0006](../adr/0006-one-model-per-deployment.md)) applies unchanged. A diffusion
@@ -72,7 +72,19 @@ resolution and batch) as a measured value after the first proof, an estimate bef
 4. Idle park (option B).
 5. Docs, README roadmap line and "Not built yet" note removed.
 
-## Open questions for Genar
+## Open decision for Genar: do image and speech Deployments wait for idle parking?
 
-- Speech means transcription only at first. Is text to speech wanted before the idle park?
-- Are alpaca's and vicuna's cards big enough that option A is acceptable, or is park a prerequisite?
+Each GPU card has a fixed amount of memory, and a running Deployment keeps its share until it is stopped. An image or
+speech model is used a few times an hour but, once started, would hold its memory the whole time, even when idle.
+That memory is then not available to a chat model.
+
+- **Start them as plain Deployments (option A), add idle parking later.** Works at once and needs no new mechanism. The
+  cost: while an image or speech model is up, the card has less room for chat models, and Fit refuses a start that
+  does not fit. You stop one by hand to get the room back.
+- **Build idle parking first (option B).** An idle image or speech model is moved out of the card by itself and brought
+  back on its next request, which then waits a few seconds. Cards stay free, but the feature arrives later and needs more
+  work first.
+
+Recommendation: option A first, so the feature exists, then option B. On a card with enough spare memory next to its
+chat model (check with `vesta fit` on alpaca and vicuna) A is fine as is; only if you expect to run image or speech
+models next to a chat model that already fills the card is parking a prerequisite.
