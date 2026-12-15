@@ -157,7 +157,10 @@ two minutes); `speeds` is keyed by recipe id; `plans` is `GET /plans?fleet=1`'s.
 
 `?since=WINDOW` (default `30d`), `?fleet=1` for the Fleet. Replies `{window, pools, unreachable}`; each Pool is
 `{name, members, avoidable, advice, reserve, roles, kept, clients, recent}` and each member `{alias, plan, host, recipe,
-cannot_start, vision, ctx, decode_tps, requests, loads, calls, tokens, duration_ms, signals, now, checks, holders}`.
+cannot_start, vision, ctx, decode_tps, requests, loads, calls, tokens, duration_ms, signals, now, checks, holders,
+exams}`. `exams` is, for each Role of this Pool that an Exam covers, `{harness, role, exam, status, why}`: `status` is
+`passed`, `failed`, `missing`, `stale` or `reference` against the Role's bar in the Exam's `bars.json`. A pool's `advice`
+also carries what the Exams advise.
 
 `signals` is what the Harnesses' steps over the window say of the member: `{steps, overrides, cancels, retries,
 errors}`. `kept` has, for each Role in `roles` and in its order, `{harness, role, steps, kept, share}`: of the Role's
@@ -179,7 +182,9 @@ Pool) and `reason` is `ready`, `first` or `context`.
 ### `GET /roles`
 
 Replies `{roles, warnings, errors, unreachable}`. A Role is `{harness, role, pool, current, member, model, why, change,
-skipped}`. Read-only: it changes no Harness config.
+skipped, exam}`; `exam` is present when an Exam covers the Role: `{exam, reference, members, advice}`, each member
+`{member, candidate, in_pool, status, why, completion}` (a candidate with a saved report that the Pool does not list has
+`in_pool` false). Read-only: it changes no Harness config.
 
 ### `GET /models`
 

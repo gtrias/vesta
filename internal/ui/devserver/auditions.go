@@ -117,6 +117,7 @@ func fakePlans(now time.Time) control.PlansReply {
 type fakeAuditionStore struct {
 	mu       sync.Mutex
 	cat      *cookbook.Live
+	cookbook string                 // the Cookbook's directory, where the Exams are
 	first    bool                   // a Host's first run: the Cookbook declares no Plans and claims no Roles, and no peer is unreachable
 	verdicts map[string]fakeVerdict // sample + "\x00" + candidate
 	saved    map[string]bool        // role + "\x00" + candidate: its Cookbook summary matches
@@ -127,8 +128,8 @@ type fakeVerdict struct{ pick, note string }
 
 // newFakeAuditionStore makes the store of a fixture: the full Fleet's Plans and Roles, or none of either on a lone Host
 // (single and empty), whose first-run states the Roles view shows.
-func newFakeAuditionStore(fixture string, cat *cookbook.Live) *fakeAuditionStore {
-	return &fakeAuditionStore{cat: cat, first: !fleeted(fixture), verdicts: map[string]fakeVerdict{}, saved: map[string]bool{}}
+func newFakeAuditionStore(fixture string, cat *cookbook.Live, cookbookDir string) *fakeAuditionStore {
+	return &fakeAuditionStore{cat: cat, cookbook: cookbookDir, first: !fleeted(fixture), verdicts: map[string]fakeVerdict{}, saved: map[string]bool{}}
 }
 
 func (s *fakeAuditionStore) isSaved(a fakeAudition) bool {
@@ -245,7 +246,7 @@ func (s *fakeAuditionStore) serve(w http.ResponseWriter, r *http.Request, path s
 			writeFake(w, http.StatusOK, map[string]any{"roles": []any{}, "errors": []string{}, "unreachable": []any{}})
 			return
 		}
-		writeFake(w, http.StatusOK, fakeRoles(s.cat.Current(), time.Now()))
+		writeFake(w, http.StatusOK, fakeRoles(s.cat.Current(), s.cookbook, time.Now()))
 	case "GET /plans":
 		if s.first {
 			writeFake(w, http.StatusOK, control.PlansReply{Plans: []quota.PlanState{}, Readings: []quota.Reading{}, Errors: []string{}, Unreachable: []control.Unreached{}})
@@ -309,8 +310,8 @@ func writeFake(w http.ResponseWriter, status int, v any) {
 
 // auditionRoutes puts the fake routes on the UI's mux, with the checks the UI makes for any call: a paired browser
 // and, for writes, the UI header.
-func auditionRoutes(mux *http.ServeMux, keys *clients.Keys, fixture string, cat *cookbook.Live) {
-	s := newFakeAuditionStore(fixture, cat)
+func auditionRoutes(mux *http.ServeMux, keys *clients.Keys, fixture string, cat *cookbook.Live, cookbookDir string) {
+	s := newFakeAuditionStore(fixture, cat, cookbookDir)
 	const prefix = "/ui/api"
 	h := func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie("vesta_ui")

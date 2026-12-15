@@ -50,3 +50,27 @@ export function memberName(member) {
 export function skipText(skip) {
   return `Skipped ${memberName(skip.member)}: ${effectText(skip.why)}`;
 }
+
+// EXAM_STATUS are the words for what an Exam says of a model against its Role's bar: passed or failed it, none to
+// judge by (missing), a report the Exam or the model's launch left behind (stale), or the reference the others are
+// compared with.
+export const EXAM_STATUS = {
+  passed: "exam passed",
+  failed: "exam failed",
+  missing: "exam missing",
+  stale: "exam stale",
+  reference: "exam reference",
+};
+
+// examStatusText is a status in words; a status it does not know is shown as it came.
+export function examStatusText(status) {
+  return EXAM_STATUS[status] || `exam ${status}`;
+}
+
+// examTone is the tag class of a status: a failed bar asks for a decision, a missing or stale report for a run, the
+// rest is plain.
+export function examTone(status) {
+  if (status === "failed") return "need";
+  if (status === "missing" || status === "stale") return "q";
+  return "";
+}

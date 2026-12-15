@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vestahq/vesta/internal/atomicfile"
+	"github.com/vestahq/vesta/internal/cookbook"
 	"github.com/vestahq/vesta/internal/exam"
 )
 
@@ -94,4 +96,52 @@ func seedExams(dir, cookbookDir string) (string, error) {
 		return "", err
 	}
 	return repo, nil
+}
+
+// seedExamReports makes Exam main the evidence for omp's default Role: its bars.json and the saved reports of the
+// Pool default's members and of one model outside it, so the Pools and Roles views show every status: the reference
+// (omp's default model now), inkling passing against it, the Codex model failing, atlas with no report, and glimmer, a
+// candidate that clears the bar and is not in the Pool.
+func seedExamReports(cookbookDir string, cat *cookbook.Catalog) error {
+	dir := exam.Path(cookbookDir, "main")
+	e, err := exam.Load(dir)
+	if err != nil {
+		return err
+	}
+	if err := atomicfile.Write(filepath.Join(dir, "bars.json"), []byte(`{"roles": {"default": {"completion": 0.85}}}`+"\n"), 0o644); err != nil {
+		return err
+	}
+	ptr := func(v float64) *float64 { return &v }
+	for _, c := range []struct {
+		model string
+		local bool
+		pass  bool
+		mode  exam.ModeReport
+	}{
+		{"anthropic/claude-opus-5-5", false, true, exam.ModeReport{CompletionRate: 0.78, Attempts: 6, Solved: 4.68, CostPerSolvedUSD: ptr(1.2)}},
+		{"openai-codex/gpt-5-codex", false, true, exam.ModeReport{CompletionRate: 0.4, Attempts: 6, Solved: 2.4, CostPerSolvedUSD: ptr(0.9)}},
+		{"inkling", true, true, exam.ModeReport{CompletionRate: 0.71, Attempts: 6, Solved: 4.26, CostPerSolvedUSD: ptr(0), GPUSeconds: 132, GPUPerSolved: ptr(31)}},
+		{"glimmer", true, true, exam.ModeReport{CompletionRate: 0.74, Attempts: 6, Solved: 4.44, CostPerSolvedUSD: ptr(0), GPUSeconds: 90, GPUPerSolved: ptr(20)}},
+	} {
+		digest, _, err := exam.LaunchDigest(cat, c.model)
+		if err != nil {
+			return err
+		}
+		c.mode.Mode, c.mode.Exercises = exam.ModeStrict, []exam.ExerciseResult{}
+		r := exam.Report{Exam: e.Name, Version: e.Version, Hash: e.Hash, Role: "default", Candidate: c.model, LaunchDigest: digest,
+			Local: c.local, Harness: "omp dev", At: time.Now().UTC(), Modes: []exam.ModeReport{c.mode},
+			Probe: &exam.ProbeSummary{Ran: 20, Passed: 20, Accuracy: 1, Pass: c.pass}}
+		b, err := r.File()
+		if err != nil {
+			return err
+		}
+		p := filepath.Join(cookbookDir, filepath.FromSlash(r.Path()))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := atomicfile.Write(p, b, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -701,9 +701,12 @@ a Plan omp holds whose Provider or model is not in omp's model cache (`~/.omp/ag
 cannot resolve it; a quota or ceiling limit with no reading in omp's `usage_history`, so `vesta plans` shows none, or whose newest
 reading is older than its window (the quota's days; for a ceiling the hours or days its limit id ends in, as in
 `anthropic:5h`), so omp has stopped polling it; and a
-member of the `default` or `task` Role's Pool with no saved Audition for that Role in the Cookbook, or one that has gone
-stale (membership is approval). The Pool's first member and the model the Role uses now are the references and need
-none. Both files are read-only, and a Host without omp gets no warnings.
+member of a Role's Pool with no evidence for it (membership is approval): for a Role an [Exam](#exams) covers, a member
+whose saved Exam report is missing, stale or below the Role's bar (`exam failed`, `exam missing`, `exam stale`, with the
+reason; see [Bars](#bars-what-a-pool-member-must-show)); for the `default` and `task` Roles no Exam covers, a member with no saved Audition for that Role in the
+Cookbook, or one that has gone stale. The model the Role uses now (else the Pool's first member) is the reference and
+needs none. A failed Exam only warns: Pool membership stays a hand edit and `vesta pools` never refuses a member. The
+files are read-only, and a Host without omp gets no warnings.
 
 omp applies its claimed Roles by itself. `vesta clients sync` writes `extensions/vesta.ts` in omp's agent directory
 (`vesta clients check` says when it differs from this `vesta`); omp loads it in every session:
@@ -734,8 +737,9 @@ the Role's Choice as `vesta roles` shows it, 404 for a Role the Cookbook does no
 
 The web UI's Roles view starts with the Plans card (what `vesta plans` shows: per Plan its quota used against Pace, what
 that does to its models in words, when the window resets and its ceiling, a stale reading marked), then shows, per
-Harness, each Role the Cookbook claims with the model it uses now and the one its Pool recommends, and each Audition's
-tally with the blind pair page where the judge picks a side.
+Harness, each Role the Cookbook claims with the model it uses now and the one its Pool recommends, under a Role an Exam
+covers a tag per Pool member with its Exam status and the advice, and each Audition's tally with the blind pair page where
+the judge picks a side. The Pools view tags each member with the status per Role.
 
 ![The Roles view: the Plans card with each Plan's quota against Pace, what that does to its models, the reset and the ceiling, then each Harness's Roles with the model now and the one recommended](docs-site/public/shots/roles.png)
 
@@ -859,6 +863,27 @@ disagreement, every ungraded Attempt and 3 judge-graded ones picked at random (`
 the seed). The judge runs through `omp -p` with omp's own logins and no tools. A judge that is a Plan model spends that
 Plan's quota, so it needs `--confirm-quota` and stops, as an Audition does, when the Plan is ahead of Pace (`--force`).
 `--json` carries every grade, the list and the judge's cost.
+
+### Bars: what a Pool member must show
+
+`vesta/exams/<name>/bars.json` names the Roles an Exam is the evidence for and the bar each must clear. An Exam covers a
+Role when its `bars.json` lists it or it holds a saved report for it; the first Exam (by name) that does is the Role's.
+
+```json
+{"roles": {"default": {"completion": 0.85, "silent_stops": 0.05}, "task": {}}}
+```
+
+A candidate passes when its Probe passed (at least 90 % of calls right, no silent stop in 20), its silent-stop rate is at
+most `silent_stops` (default 0.05) and its completion rate is at least `completion` (default 0.85) of the reference's, the
+model the Role uses now (the Pool's first member when the Harness sets none), from a fresh saved report of that Exam; the
+numbers are the strict Harness mode's. Cost per solved task never excludes a model; it orders those that passed. A member
+is `passed`, `failed` (the reasons are listed, and a model that fails strict and passes forgiving mode is called out: a
+Dialect or chat template fix would admit it), `missing` (no saved report, or none of the reference to compare with),
+`stale` (the Exam's Exercises or the candidate's launch changed since) or the `reference`. `vesta roles` and `vesta pools`
+(and `--json`: `exam` on a Role, `exams` on a Pool member) show each status with its reason, and an advice line such as
+`inkling solves 71 % against the reference anthropic/opus's 78 %, no quota, 31 GPU-seconds per solved task: add as last
+member of pool default` for a candidate with a saved report outside the Pool, or `list inkling ahead of anthropic/opus`
+when the cheapest member that passed is not first. They advise and warn only; they never edit `pools.json`.
 
 ### Write your own Exercises
 
@@ -1195,14 +1220,14 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `models [--here] [PATTERN]`: the recipes of the Fleet, one row per Host, with whether each is installed and running.
 - `metrics [--since 24h]`: the Host's state in one document; `--host NAME` reads another Host's.
 - `plans`: each Plan's quota and what its Pace does to its models.
-- `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
+- `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept and each member's Exam status.
 - `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
 - `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
 - `exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600] [--judge-timeout 600] [--seed N]`: grade the Attempts by each Exercise's check or a judge of another family, and list the ones a human should check ([Exams](#exams)).
 - `exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE] [--reference MODEL] [--harness VERSION] [--remote] [--save]`, `exam reports [EXAM]`: make the Exam report (metrics, cost per solved task with GPU time), save it to the Cookbook, list saved reports with their stale state ([Exams](#exams)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls [EXAM]`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams or the Exercises of one ([Exams](#exams)).
 - `exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--check CMD] [--build CMD] [--kind KIND]`, `exam rm EXAM ID...`: add your own Exercise to an Exam, verified like a built one, as its next version, or take Exercises out ([Write your own Exercises](#write-your-own-exercises)).
-- `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
+- `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends, and for a Role an Exam covers each Pool member's Exam status and advice.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
 - `connect [HARNESS...|--all] [--test] [--force]`: for each Harness (those named, all six with `--all`, else the ones found on `PATH`; `claude` means `claude-code`) add its Client when it has none, run `clients sync` and `clients check`, and print the command that starts it with Vesta (`claude --settings FILE`, `codex --profile vesta`, `omp|opencode|pi --model vesta/ALIAS`, `hermes` then `/model custom:vesta:ALIAS`), with what `check` warns or fails on under it. A Harness not on `PATH` is skipped with its install link unless `--force`. `--test` sends one request with the Harness's own key to the default alias and prints the answer. `connect other` adds a key-only Client `other` and prints the base URL, the key file and a `curl`. It needs one alias in the Cookbook; without one it fails and names `vesta try` and `vesta alias add`. It fails when a Harness's `check` has an error or its `--test` request does not answer; `--json` prints a list of `{harness, status, client, added, start, then, install, base_url, key_path, curl, findings, test}`.
@@ -1335,6 +1360,7 @@ is optional (a missing one is empty) and `vesta cookbook check` validates what i
 | `plans.json` | `{"<plan>": {"provider", "kind", "models", "harnesses", "quota": {"limit", "days"}, "ceiling": {"limit"}}}` | each Plan (see [Plans](#plans)); no keys |
 | `roles.json` | `{"<harness>": {"<role>": "<pool>"}}` | the Roles claimed per Harness (omp, claude-code, codex), each pointing at a Pool (see [Roles](#roles)) |
 | `pace.json` | `{"margin", "stale_after", "ceiling", "reserve", "reserve_release"}`, all optional | the Pace thresholds (see [Pace](#pace-pacejson)) |
+| `exams/<name>/bars.json` | `{"roles": {"<role>": {"completion", "silent_stops"}}}`, both optional | the Roles an Exam is the evidence for and the bar of each (see [Bars](#bars-what-a-pool-member-must-show)) |
 | `auditions/<role>/<provider>_<model>.json` | `{"role", "candidate", "reference", "n", "win", "tie", "loss", "groups", "median_s", "cost_usd", "unpriced", "stale"}` | written by `vesta audition save`; the saved summary of one Audition (see [Auditions](#auditions)) |
 
 `aliases.json` maps each name to a recipe id (`<card>/<stem>`: the recipe's file under `recipes/` or `drafts/`, or a
