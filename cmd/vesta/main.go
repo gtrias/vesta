@@ -385,7 +385,7 @@ var commandGroups = []struct {
 	title string
 	names []string
 }{
-	{"Set up a Host", []string{"doctor", "berth", "cookbook", "serve", "clients", "ui", "migrate"}},
+	{"Set up a Host", []string{"doctor", "berth", "cookbook", "serve", "clients", "connect", "ui", "migrate"}},
 	{"Run models", []string{"models", "install", "up", "down", "ps", "fit", "free", "keep", "alias"}},
 	{"Watch and plan", []string{"metrics", "pools", "plans", "roles"}},
 	{"Prove and share", []string{"prove", "publish", "audition", "exam"}},

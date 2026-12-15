@@ -291,6 +291,36 @@ vesta clients rename-roles
 
 `add` flags: `--harness HARNESS` (required). See [Connect a Harness](/docs/start/connect-a-harness/).
 
+### `vesta connect`
+
+```
+vesta connect [HARNESS...|--all] [--test] [--force]
+```
+
+Connects coding tools to this Host in one step: for each Harness it registers its Client when it has none (named after
+the Harness, or the one it already has), writes every Harness config (`clients sync`), checks them (`clients check`) and
+prints the command that starts the Harness with Vesta. HARNESS is `omp`, `claude-code` (or `claude`), `opencode`, `pi`,
+`codex`, `hermes` or `other`. Without names it takes the Harnesses found on `PATH`.
+
+| Start line | Harness |
+| --- | --- |
+| `omp --model vesta/ALIAS` | omp |
+| `claude --settings ~/.config/vesta/claude-code.settings.json` | Claude Code |
+| `opencode --model vesta/ALIAS` | OpenCode |
+| `pi --model vesta/ALIAS` | Pi |
+| `codex --profile vesta` | Codex |
+| `hermes`, then `/model custom:vesta:ALIAS` | Hermes Agent |
+
+ALIAS is the Cookbook's default alias, else its first. Flags: `--all` connects all six; `--test` sends one request to
+ALIAS with each connected Harness's own key and prints the answer, which starts the model when it is not running;
+`--force` writes the config of a Harness that is not on `PATH`, which is otherwise skipped with its install link.
+`connect other` makes a key-only Client named `other` and prints the base URL, the key file and a `curl` that uses it.
+
+It needs one alias: without one it fails and names `vesta try` and `vesta alias add`, and changes nothing. It exits 1
+when a Harness's check has an error, when a `--test` request does not answer, or when no Harness is found. `--json`
+prints a list of `{harness, status, client, added, start, then, install, base_url, key_path, curl, findings, test}`,
+`status` being `connected`, `skipped` or `failed`. See [Connect a Harness](/docs/start/connect-a-harness/).
+
 ### `vesta alias`
 
 ```

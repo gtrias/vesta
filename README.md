@@ -51,8 +51,7 @@ systemctl --user daemon-reload && systemctl --user enable --now vesta && loginct
 vesta models                                           # what this Host's card can run
 vesta install MODEL && vesta up MODEL                  # MODEL is a name from the list
 vesta alias add MODEL                                  # a short name for it; the first alias is the default
-vesta clients add me --harness claude-code             # or omp, opencode, pi, codex, hermes
-vesta clients sync && vesta clients check
+vesta connect claude-code                              # or omp, opencode, pi, codex, hermes, --all
 ```
 
 On a Mac there is no `berth install` and the service is a LaunchAgent: take the steps of
@@ -183,7 +182,14 @@ key made for the trial, the peer keys. It prints an uninstall checklist first an
 
 ## Connect a Harness
 
-`vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other` registers each tool that will call the
+`vesta connect [HARNESS...|--all] [--test]` does the three steps below for each Harness and prints the command that
+starts it with Vesta: `vesta connect claude-code` ends with `claude --settings ~/.config/vesta/claude-code.settings.json`,
+`vesta connect codex` with `codex --profile vesta`. Without names it takes the Harnesses it finds on `PATH`; a named one
+that is not installed is skipped with its install link (`--force` writes its config anyway). `--test` sends one request
+with each Harness's own key. `vesta connect other` makes a key and prints the base URL, the key file and a `curl` for
+anything else. It needs one alias, and without one it says to run `vesta try` or `vesta alias add`.
+
+By hand: `vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other` registers each tool that will call the
 Host and makes its key (`other` gets a key only). `vesta clients sync` writes the Harness configs and `vesta clients
 check` verifies them: it reports where they differ and whether the default alias and each Harness's Vesta model is
 served.
@@ -1156,6 +1162,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.
+- `connect [HARNESS...|--all] [--test] [--force]`: for each Harness (those named, all six with `--all`, else the ones found on `PATH`; `claude` means `claude-code`) add its Client when it has none, run `clients sync` and `clients check`, and print the command that starts it with Vesta (`claude --settings FILE`, `codex --profile vesta`, `omp|opencode|pi --model vesta/ALIAS`, `hermes` then `/model custom:vesta:ALIAS`), with what `check` warns or fails on under it. A Harness not on `PATH` is skipped with its install link unless `--force`. `--test` sends one request with the Harness's own key to the default alias and prints the answer. `connect other` adds a key-only Client `other` and prints the base URL, the key file and a `curl`. It needs one alias in the Cookbook; without one it fails and names `vesta try` and `vesta alias add`. It fails when a Harness's `check` has an error or its `--test` request does not answer; `--json` prints a list of `{harness, status, client, added, start, then, install, base_url, key_path, curl, findings, test}`.
 - `clients rename-roles`: rewrite the model references in this user's omp `config.yml` that name the old provider (`llamos/auto` becomes `vesta/auto`), with a `.bak` copy beside it; `clients check` warns about each one. Runs without the daemon; `--json` prints `{renamed}`.
 - `alias add [NAME] RECIPE`, `alias rm NAME`, `alias ls`: keep the Cookbook's `vesta/aliases.json`. `add` writes it atomically and, when the Cookbook is a git repo, commits just that file (never pushes); RECIPE is a recipe id or a name that resolves on this Host's cards, and a recipe that could not be offered (no launch, an unknown dialect) is refused; NAME defaults to the recipe's model name when no other alias has it, and an existing NAME is never rebound (`rm` it first). The first alias also sets `vesta/default.json`. `rm` empties `default.json` when it was the default and refuses an alias a Pool lists. Runs without the daemon; `--json` prints `{alias, recipe, default, changed, files, committed, note}` (`ls`: a list of `{alias, recipe, default, card, model}`).
 - `host add SSH-TARGET`, `host rm NAME`, `host ls`: join or leave the Fleet, list it with each Host's state.
