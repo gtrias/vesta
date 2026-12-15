@@ -44,6 +44,8 @@ type MetricsReply struct {
 	Window string                     `json:"window"`
 	// CatalogError is the Cookbook or Registry commit serve refused, and what it uses instead; null when none.
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
+	// CookbookPull is why the Cookbook could not be pulled (pull_cookbook); null when it can or is not pulled.
+	CookbookPull *cookbook.PullProblem `json:"cookbook_pull"`
 }
 
 // metricsRoute serves GET /metrics.
@@ -82,6 +84,7 @@ func metrics(ctx context.Context, d Deps, window string, since time.Time) (Metri
 		Window:      window,
 
 		CatalogError: d.Catalog.Refusal(),
+		CookbookPull: d.Catalog.PullProblem(),
 	}
 	if active, ok := d.Manager.Active(); ok {
 		st := active

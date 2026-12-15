@@ -84,6 +84,10 @@ type Host struct {
 	// ServeWeights lets the Fleet's peers fetch this Host's verified weights from its endpoint (their "peers" source).
 	ServeWeights bool `json:"serve_weights,omitempty"`
 
+	// PullCookbook makes vesta serve run `git pull --ff-only` in the Cookbook about every minute, so a Draft saved on
+	// another Host arrives. Off by default: the daemon then never changes its checkout.
+	PullCookbook bool `json:"pull_cookbook,omitempty"`
+
 	// Yield lists the jobs that give up the card to a Deployment: systemd user units on Linux, launchd labels on
 	// macOS. A start whose card is contested stops each of them that is active, then judges the card again. Nothing
 	// starts them again.

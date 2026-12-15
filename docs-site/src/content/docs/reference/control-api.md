@@ -71,7 +71,7 @@ with what `vesta ps` prints:
   "deployments": [],
   "gpu_lost": [],
   "gpu_unusable": "",
-  "catalog_error": null,
+  "catalog_error": null, "cookbook_pull": null,
   "memory": {"kind": "dedicated", "label": "VRAM"},
   "yielded": [{"unit": "idol-demo.service", "for": "inkling", "at": "…"}],
   "kept": [{"unit": "idol-demo.service", "at": "…", "until": null, "note": "demo"}]
@@ -82,7 +82,7 @@ with what `vesta ps` prints:
 `nvidia-smi` cannot start NVML (a driver/library version mismatch, a driver not loaded), with both versions and the fix,
 and `""` while the cards work; `GET /status`, `/stream`, `/metrics` and the peers' `/v1/vesta/hello` carry it too.
 `catalog_error` is
-`{heads, error, at, serving}` when a Cookbook or Registry commit was refused, else `null`. `memory` is how the Host
+`{heads, error, at, serving}` when a Cookbook or Registry commit was refused, else `null`. `cookbook_pull` is `{diverged, error, at}` when `host.json`'s `pull_cookbook` could not bring the Cookbook's upstream in, else `null`. `memory` is how the Host
 counts its card memory, which `GET /status` and `/metrics` carry too: `{"kind": "dedicated", "label": "VRAM"}`, or, on a
 Mac whose card shares the RAM, `{"kind": "unified", "label": "GPU memory", "limit": <bytes>, "ram": <bytes>}`. The
 `vram_*` names of samples, series and answers do not change; only the word does.
