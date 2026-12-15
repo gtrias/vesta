@@ -417,3 +417,12 @@ func day(t time.Time) string {
 	}
 	return t.UTC().Format(time.DateOnly)
 }
+
+// IndexOf is the Artificial Analysis index models.json gives the model id, and whether it rates it.
+func IndexOf(cat *cookbook.Catalog, id string) (float64, bool) {
+	m := modelOf(cat, id, nil)
+	if m.Intelligence == nil {
+		return 0, false
+	}
+	return m.Intelligence.Index, true
+}

@@ -649,3 +649,10 @@ func (v Verdict) unifiedShortfall(gpu uint64) string {
 	return fmt.Sprintf("needs %s GPU memory + %s RAM = %s, one pool; %s has %s RAM less a %s reserve (gpu.reserve) = %s",
 		units.Bytes(gpu), units.Bytes(ram), units.Bytes(gpu+ram), v.host, units.Bytes(v.mem.RAM), units.Bytes(v.mem.Reserve), units.Bytes(budget))
 }
+
+// NeedGiB is the number the recipe's "needs" give under key ("host_ram_gb", "disk_gb"), in GiB; 0 when it says none.
+// The needs are the launch's own, else those of the Registry launch that proved the recipe on its card.
+func (v Verdict) NeedGiB(key string) float64 { return needGiB(v.needs, key) }
+
+// OnDisk is the bytes of the recipe's weights in this Host's store; 0 unless all of them are there.
+func (v Verdict) OnDisk() uint64 { return v.disk }
