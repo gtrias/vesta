@@ -9,10 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/vestahq/vesta/internal/atomicfile"
 	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
 )
 
 // cookbookReadme is the README of a new Cookbook: what goes where.
@@ -37,14 +40,17 @@ another Host moves that Host to the same recipes.
 `
 
 // cookbookSkeleton is every file a new Cookbook holds, by path under its directory.
-var cookbookSkeleton = []struct{ path, body string }{
-	{"README.md", cookbookReadme},
-	{"cards/.gitkeep", ""},
-	{"engines/.gitkeep", ""},
-	{"launches/.gitkeep", ""},
-	{"recipes/.gitkeep", ""},
-	{"vesta/aliases.json", "{}\n"},
+var cookbookSkeleton = []cookbook.SeedFile{
+	{Path: "README.md", Body: cookbookReadme},
+	{Path: "cards/.gitkeep", Body: ""},
+	{Path: "engines/.gitkeep", Body: ""},
+	{Path: "launches/.gitkeep", Body: ""},
+	{Path: "recipes/.gitkeep", Body: ""},
+	{Path: "vesta/aliases.json", Body: "{}\n"},
 }
+
+// seedApple: on a Mac, cookbook init adds the Apple cards and the Metal engine profile.
+var seedApple = runtime.GOOS == "darwin"
 
 // cookbookInitResult is what `cookbook init` did: where, the files it wrote, whether it made the first commit, and what
 // it did about host.json: "set" (it wrote cookbook there) or "unchanged" (the line to add is in Line).
@@ -79,15 +85,19 @@ func cookbookInit(out io.Writer, dir string) error {
 		return err
 	}
 	res := cookbookInitResult{Dir: dir, Host: "unchanged"}
-	for _, f := range cookbookSkeleton {
-		file := filepath.Join(dir, f.path)
+	files := cookbookSkeleton
+	if seedApple {
+		files = append(slices.Clone(files), cookbook.AppleSeeds()...)
+	}
+	for _, f := range files {
+		file := filepath.Join(dir, f.Path)
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			return err
 		}
-		if err := atomicfile.Write(file, []byte(f.body), 0o644); err != nil {
+		if err := atomicfile.Write(file, []byte(f.Body), 0o644); err != nil {
 			return err
 		}
-		res.Files = append(res.Files, f.path)
+		res.Files = append(res.Files, f.Path)
 	}
 	if b, err := exec.Command("git", "-C", dir, "init", "--quiet").CombinedOutput(); err != nil {
 		return fmt.Errorf("git init: %v: %s", err, strings.TrimSpace(string(b)))

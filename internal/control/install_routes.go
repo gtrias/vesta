@@ -91,7 +91,7 @@ func installStatus(err error) int {
 	switch {
 	case errors.Is(err, cookbook.ErrNoRecipe):
 		return http.StatusNotFound
-	case errors.Is(err, cookbook.ErrAmbiguous), errors.Is(err, install.ErrNothing), errors.Is(err, install.ErrUnknownSource):
+	case errors.Is(err, cookbook.ErrAmbiguous), errors.Is(err, install.ErrNothing), errors.Is(err, install.ErrNotInstallable), errors.Is(err, install.ErrUnknownSource):
 		return http.StatusBadRequest
 	case errors.Is(err, install.ErrBusy), errors.Is(err, install.ErrNoNix), errors.Is(err, install.ErrNoDocker), errors.Is(err, install.ErrNotPinned),
 		errors.Is(err, install.ErrShortfall):

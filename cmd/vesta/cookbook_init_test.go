@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -109,5 +110,25 @@ func TestWireCookbookIntoAnEmptyObject(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(p); string(b) != "{\n  \"cookbook\": \"/cb\"\n}\n" {
 		t.Errorf("got %q", b)
+	}
+}
+
+func TestCookbookInitOnAMacSeedsTheAppleCardsAndMetalProfile(t *testing.T) {
+	seedApple = true
+	t.Cleanup(func() { seedApple = runtime.GOOS == "darwin" })
+	root := initHome(t, "{\n  \"name\": \"n\",\n  \"cards\": [\"apple-m1-16gb\"],\n  \"listen\": [\"127.0.0.1:7700\"]\n}\n")
+	dir := filepath.Join(root, "cb")
+	var out bytes.Buffer
+	if err := runCookbook([]string{"init", dir}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"cards/apple/apple-m1-16gb.json", "engines/llama-cpp-metal.json"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+	out.Reset()
+	if err := cookbookCheck(&out); err != nil {
+		t.Fatalf("cookbook check: %v\n%s", err, out.String())
 	}
 }
