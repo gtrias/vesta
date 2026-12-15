@@ -19,7 +19,7 @@ the local daemon through a unix socket. Docs: https://getvesta.app/docs/.
    after `vesta ps` shows what would be stopped. Never run `vesta free` unless asked: it holds the cards, and every
    client gets a 409 until `vesta free --release`.
 3. **Never touch the service.** Do not restart, stop or reinstall `vesta.service`, `berthd` or an engine by hand, and
-   do not run `vesta berth install` or `vesta migrate` unless the task is exactly that.
+   do not run `vesta berth install` unless the task is exactly that.
 4. **Harness config is Vesta's output.** Change what a Harness sees with `vesta clients sync`, never by editing the
    provider section Vesta wrote. Check with `vesta clients check`.
 5. **Keys are secrets.** Never print the contents of `~/.config/vesta/keys/*.key`, of a pairing URL or of an engine key.

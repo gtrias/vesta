@@ -42,6 +42,7 @@ the Fleet and a Host that is not your own laptop. On the new Host, in order:
      "name": "myhost",
      "cards": ["rtx-4060-laptop-8gb"],
      "cookbook": "/home/me/src/vesta-cookbook",
+     "registry": "/home/me/.local/share/vesta/registry-repo/registry",
      "listen": ["127.0.0.1:7700"]
    }
    ```
