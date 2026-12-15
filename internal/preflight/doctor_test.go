@@ -191,7 +191,7 @@ func TestMachineCardVersusMachine(t *testing.T) {
 	env.NvidiaGPUs = func(context.Context) ([]GPU, error) {
 		return []GPU{{Name: "NVIDIA GeForce RTX 3060 Ti", MemMiB: 8192}}, nil
 	}
-	if ids := matchCards(cat, GPU{Name: "NVIDIA GeForce RTX 3060 Ti", MemMiB: 8192}); fmt.Sprint(ids) != "[rtx-3060-ti-8gb]" {
+	if ids := MatchCards(cat, GPU{Name: "NVIDIA GeForce RTX 3060 Ti", MemMiB: 8192}); fmt.Sprint(ids) != "[rtx-3060-ti-8gb]" {
 		t.Errorf("matchCards = %v; want the Ti alone", ids)
 	}
 	// A GPU the Catalog does not know is a warning with the way to add it.

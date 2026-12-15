@@ -18,7 +18,7 @@ This page is checked against the commands the binary registers: a command or fla
 ### `--json`
 
 `--json` can stand anywhere on the command line and prints one JSON document instead of text. Times are cut to the
-whole second. A command that does not honor it exits 2: `serve`, `berth`, `guard`, `migrate`, `peer` and `audition run`.
+whole second. A command that does not honor it exits 2: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `migrate`, `peer` and `audition run`.
 
 ### `--host NAME`
 
@@ -596,6 +596,82 @@ Without a `host.json` (or with one that does not load) the machine's checks stil
 `{ok, blocking, to_fix, passed}`: three lists of findings `{level, check, message, fix}`, with `level` `error`, `warn` or
 `ok`. `vesta serve` runs the file checks at start and logs the warnings and errors; it starts anyway.
 
+### `vesta init`
+
+```
+vesta init [--yes] [--dry-run] [--card ID] [--name NAME] [--cookbook DIR] [--executor berth|local] [--cpu] [--no-service]
+```
+
+Does what [Set up a Host by hand](/docs/start/set-up-a-host/) does, for this machine, in one run, and never uses `sudo`:
+
+1. detects the card (`nvidia-smi` against the Registry's `match.names`, sysfs for AMD, `sysctl` for Apple Silicon);
+2. checks the prerequisites the way [`vesta doctor`](#vesta-doctor) does; a blocking one stops `init` before it writes
+   anything, with doctor's text and the distro's command (`apt`, `dnf`, `pacman`, `brew`), which `init` never runs;
+3. clones the Registry (`--depth 1`) into `$XDG_DATA_HOME/vesta/registry-repo`, or downloads its tarball without `git`, and
+   sets `registry` to its `registry/` subdirectory;
+4. creates the Cookbook (`vesta cookbook init`) in `~/vesta-cookbook`;
+5. installs Berth on Linux (`vesta berth install`); a Mac and `--cpu` use the `local` executor;
+6. writes `host.json`: the name from the hostname, the card, the Cookbook, the Registry, loopback `listen`;
+7. runs [`vesta service install`](#vesta-service) and waits until the daemon answers;
+8. runs `vesta doctor`, prints the pairing URL and QR code for the web UI, and ends with `next: vesta try`.
+
+It asks at most three questions, each with a default (Enter takes it): the card it found, where the Cookbook lives, and,
+only when Tailscale is here, whether to listen on the tailnet address as well. `--yes` asks none. A card the Registry has
+no entry for is offered its nearest smaller one, and Vesta then estimates. It never listens on `0.0.0.0`.
+
+Running it again repairs what is missing and changes nothing else: an existing `host.json` keeps everything it says (a
+member you did not give a flag for is not touched), a change is made after copying the file to `host.json.bak`, and a
+file that does not parse is replaced only when you say so.
+
+| Flag | What it does |
+| --- | --- |
+| `--yes` | ask nothing: take every default |
+| `--dry-run` | print every file it would write and command it would run, and change nothing |
+| `--card ID` | the card of this machine, instead of detecting it; replaces `cards` of an existing `host.json` |
+| `--name NAME` | the Host's name (default: the hostname's first label) |
+| `--cookbook DIR` | where the Cookbook lives (default `~/vesta-cookbook`) |
+| `--executor berth\|local` | what starts the engines: Berth on Linux by default, `local` on a Mac |
+| `--cpu` | a CPU evaluation Host: executor `local` and the `x86-64-avx2-cpu` card, for a machine without a supported GPU |
+| `--no-service` | do not install or start the user service |
+
+Runs without the daemon (it starts one); refuses `--json`.
+
+### `vesta service`
+
+```
+vesta service install [--dry-run] [--no-start]
+vesta service uninstall [--dry-run]
+vesta service status
+```
+
+Manages the user service that runs `vesta serve`: the systemd user unit `~/.config/systemd/user/vesta.service` on Linux, the
+LaunchAgent `~/Library/LaunchAgents/app.getvesta.vesta.plist` on a Mac. The files are the ones in the repository's `deploy/`,
+built into the binary, with the path of this `vesta` filled in.
+
+| Subcommand | What it does |
+| --- | --- |
+| `install` | writes the file, then enables and starts the service (`systemctl --user enable --now`, or `launchctl bootstrap`); on Linux it also tries `loginctl enable-linger` without `sudo` and, when that is refused, prints the one command to run |
+| `uninstall` | stops and disables the service and removes its file |
+| `status` | says whether the file is there, is the one this `vesta` would write, and whether the service is active |
+
+| Flag | What it does |
+| --- | --- |
+| `--dry-run` | print the file it would write and the commands it would run, and change nothing |
+| `--no-start` | write the file and enable the service, but do not start it now |
+
+Runs without the daemon; refuses `--json`.
+
+### `vesta registry`
+
+```
+vesta registry update
+```
+
+Moves each Registry of `host.json` to its upstream's newest commit: `git pull --ff-only` for one that is a git clone (a
+clone with local commits is never merged), a fresh tarball for the one `vesta init` unpacked without `git`. Updates are
+never automatic: the Registry is shared ([ADR 0016](/docs/adr/0016-registry-is-shared-cookbook-is-yours/)). Runs without
+the daemon; refuses `--json`.
+
 ### `vesta serve`
 
 ```
@@ -672,5 +748,5 @@ prints just that commit (12 hex digits, `+dirty` with uncommitted changes), and 
 
 ## Which commands need the daemon
 
-Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `guard`, `cookbook`, `alias`, `doctor`, `host check`,
+Most commands call `vesta serve` on its control socket. These do not: `serve`, `berth`, `init`, `service`, `registry`, `guard`, `cookbook`, `alias`, `doctor`, `host check`,
 `migrate`, `publish`, `clients rename-roles`, `version` and `audition sample`.

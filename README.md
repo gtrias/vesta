@@ -29,7 +29,9 @@ What Vesta runs on. This table is the one statement of support; the landing page
 | Linux with Intel, older AMD or no GPU | not yet: `vesta doctor` stops with a reason | |
 | Windows | not supported | |
 
-On Linux, on a machine with Docker and an NVIDIA card (about ten minutes, most of it the model's download):
+`vesta init` does everything between installing `vesta` and `vesta models` below for this machine in one run, with at most three
+questions and no `sudo` (`vesta init --dry-run` shows what it would do first; a second run changes nothing). The steps by
+hand, on Linux, on a machine with Docker and an NVIDIA card (about ten minutes, most of it the model's download):
 
 ```sh
 curl -fsSL https://getvesta.app/install.sh | sh        # vesta into ~/.local/bin, sha256 checked, no sudo
@@ -139,10 +141,10 @@ and a Host that is not your own laptop. On the new Host, in order:
    To join a Fleet later, `listen` must also hold the Host's tailnet address (`"100.x.y.z:7700"`).
 6. `vesta cookbook check` loads the Cookbook and Registry and says what is wrong with them; `vesta doctor` checks
    the Host itself (see [Commands](#commands)).
-7. Install the unit and start it:
-   `mkdir -p ~/.config/systemd/user && cp deploy/vesta.service ~/.config/systemd/user/ && systemctl --user daemon-reload &&
-   systemctl --user enable --now vesta`. It runs `~/.local/bin/vesta serve` after `berthd.service`. `loginctl
-   enable-linger` keeps it running without a login session.
+7. `vesta service install` writes the unit (a LaunchAgent on a Mac) from the copy built into the binary and starts it
+   (`systemctl --user enable --now vesta`, or `launchctl bootstrap`). It runs `vesta serve` after `berthd.service`.
+   It also tries `loginctl enable-linger`, which keeps it running without a login session, and prints the `sudo` command
+   when that is refused. `vesta service status` and `vesta service uninstall` do the rest.
 
 Then [connect a Harness](#connect-a-harness) and, for a second Host, [join the Fleet](#join-a-fleet).
 
@@ -151,25 +153,17 @@ Then [connect a Harness](#connect-a-harness) and, for a second Host, [join the F
 On macOS (Apple Silicon, [ADR 0018](docs/adr/0018-hosts-without-berth-run-a-local-executor.md)) there is no Berth and
 no systemd, so steps 2 and 7 differ: steps 1 and 3 to 6 are the same, with `go build` run on the Mac or the
 `vesta-darwin-arm64` build of CI put at `~/.local/bin/vesta`. `vesta serve` runs as a LaunchAgent of your own user,
-`app.getvesta.vesta`, loaded in your GUI session: it runs while you are logged in, and no `sudo` is involved. In a clone
-of this repo:
+`app.getvesta.vesta`, loaded in your GUI session: it runs while you are logged in, and no `sudo` is involved:
 
 ```sh
-mkdir -p ~/Library/LaunchAgents ~/.local/state/vesta
-sed "s|@HOME@|$HOME|g" deploy/app.getvesta.vesta.plist.in > ~/Library/LaunchAgents/app.getvesta.vesta.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.getvesta.vesta.plist
+vesta service install
 ```
 
-launchd has no `~` or `%h`, hence the `sed`. The agent starts at load and again after a crash or a kill (`KeepAlive`
+launchd has no `~` or `%h`, so `vesta service install` fills the home directory into the plist it embeds (`deploy/app.getvesta.vesta.plist.in`) and runs `launchctl bootstrap`. The agent starts at load and again after a crash or a kill (`KeepAlive`
 with `SuccessfulExit` false, so a clean exit stays stopped), waits up to 270 seconds when it is stopped, as
 `vesta.service` does (`ExitTimeOut`: serve drains for up to 2 minutes, then stops the engines for up to 2 more), and runs
 as `ProcessType` Interactive so launchd does not throttle it as a background job. Its output goes to
-`~/.local/state/vesta/serve.log`, which launchd does not rotate and Vesta does not cap yet. To stop it and take it away:
-
-```sh
-launchctl bootout gui/$(id -u)/app.getvesta.vesta
-rm ~/Library/LaunchAgents/app.getvesta.vesta.plist
-```
+`~/.local/state/vesta/serve.log`, which launchd does not rotate and Vesta does not cap yet. To stop it and take it away: `vesta service uninstall`.
 
 After an update, `launchctl kickstart -k gui/$(id -u)/app.getvesta.vesta` restarts it. [Yield](#start-and-stop) takes
 launchd labels on a Mac.
@@ -1210,13 +1204,16 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `cookbook lock [--all|MODEL]`: write the Cookbook's weights lock (`vesta/weights.lock.json`) for the pins of MODEL's recipe (adapter included) or of every recipe of the Cookbook: each file of the pinned revision with its sha256 from the hub, and the torrents of Pirate Face and OpenFace whose file hashes agree (an existing entry keeps its files and looks the torrents up again; `--json` prints one result per pin). Needs the hub; it never starts a download of weights.
 - `cookbook check`, `cookbook render NAME`, `cookbook pin ID`: validate the Cookbook (it ends with the same `N ok, N warn, N error` line, problems count as errors; every finding is a row `ok|warn|error CHECK: message`; `--json` prints `{ok, recipes, findings}` with findings `[{level, check, message}]` like `doctor`'s), print a recipe's launch, print an engine's pin.
 - `audition sample`, `run`, `ls`, `save`, `import`: the Audition pipeline (see [Auditions](#auditions)).
+- `init [--yes] [--dry-run] [--card ID] [--name NAME] [--cookbook DIR] [--executor berth|local] [--cpu] [--no-service]`: set this machine up as a Host in one run: detect the card, check the prerequisites (a blocking one stops it before it writes anything; the distro command is printed, never run), clone the Registry into `$XDG_DATA_HOME/vesta/registry-repo` (the GitHub tarball without `git`), create the Cookbook in `~/vesta-cookbook`, install Berth (Linux), write `host.json`, install and start the user service, run `vesta doctor` and print the pairing URL and QR code. At most three questions, each with a default; `--yes` asks none; `--dry-run` prints every file and command and changes nothing; `--cpu` makes a CPU evaluation Host (executor `local`, card `x86-64-avx2-cpu`). A second run repairs what is missing and changes nothing else; an existing `host.json` keeps what it says and is copied to `host.json.bak` before any change. It never uses `sudo` and never listens on `0.0.0.0`.
+- `service install [--dry-run] [--no-start]`, `service uninstall [--dry-run]`, `service status`: the user service that runs `vesta serve` (systemd user unit, or LaunchAgent on a Mac), written from the unit and plist embedded in the binary (`deploy/`). `install` also tries `loginctl enable-linger` without `sudo`.
+- `registry update`: `git pull --ff-only` in each Registry that is a git clone, a fresh tarball for the one `init` unpacked without `git`. Never automatic.
 - `berth install [--bin PATH] [--config PATH]`: install Berth and its user service. A Host whose `executor` is `local` has none.
 - `guard --parent PID [--grace DURATION] -- COMMAND [ARG...]`: internal; the local executor starts every engine behind it so the engine stops when `vesta serve` exits (kqueue on macOS).
 - `migrate [--dry-run] [--reverse]`: move this Host from llamOS's names once (see [Move a Host from llamOS](#move-a-host-from-llamos)). With the daemon stopped, it moves `~/.config/llamos`, `~/.local/share/llamos` and `~/.local/state/llamos` to `…/vesta` and leaves a symlink at each old path, rewrites the old paths in their top-level JSON files (each kept as `NAME.pre-vesta`) and in symlinks, renames the `.llamos-install.json` and `.llamos-weights.json` markers, and renames the provider in saved Audition answers and verdicts. Each step goes to `~/.local/state/vesta/migrated.json` as it is done; `--reverse` undoes them from it; `--dry-run` prints them and changes nothing.
 - `ui pair NAME`: print a pairing URL and QR code for a browser.
 - `version` (also `--version` and `-v`): a release's tag and its commit, `vesta v0.1.0 (commit 0123456789ab)`; a build from a commit, just that commit (12 hex digits, `+dirty` with uncommitted changes); `go install` of a tag, the tag.
 
-Most commands call `vesta serve` on its control socket; `serve`, `berth`, `guard`, `cookbook`, `alias`, `suggest`, `doctor`, `host check`, `migrate`, `publish`,
+Most commands call `vesta serve` on its control socket; `serve`, `berth`, `init`, `service`, `registry`, `guard`, `cookbook`, `alias`, `suggest`, `doctor`, `host check`, `migrate`, `publish`,
 `clients rename-roles`, `version` and `audition sample` do not. The ALIASES and RECIPE columns of `vesta models` are the
 names `up`, `fit` and `install` take; a name those do not know gets "did you mean" with at most three of this Host's
 aliases and recipe names, and a recipe on a card this Host lacks names the Hosts that have it (`add --host NAME`). With
