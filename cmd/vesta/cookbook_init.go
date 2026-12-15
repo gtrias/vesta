@@ -71,45 +71,11 @@ func cookbookInit(out io.Writer, dir string) error {
 	if dir == "" {
 		dir = "."
 	}
-	dir, err := filepath.Abs(dir)
+	res, err := createCookbook(dir)
 	if err != nil {
 		return err
 	}
-	if err := requireEmptyDir(dir); err != nil {
-		return err
-	}
-	if _, err := exec.LookPath("git"); err != nil {
-		return errors.New("cookbook init: git is not installed: a Cookbook is a git repository")
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	res := cookbookInitResult{Dir: dir, Host: "unchanged"}
-	files := cookbookSkeleton
-	if seedApple {
-		files = append(slices.Clone(files), cookbook.AppleSeeds()...)
-	}
-	for _, f := range files {
-		file := filepath.Join(dir, f.Path)
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			return err
-		}
-		if err := atomicfile.Write(file, []byte(f.Body), 0o644); err != nil {
-			return err
-		}
-		res.Files = append(res.Files, f.Path)
-	}
-	if b, err := exec.Command("git", "-C", dir, "init", "--quiet").CombinedOutput(); err != nil {
-		return fmt.Errorf("git init: %v: %s", err, strings.TrimSpace(string(b)))
-	}
-	if b, err := exec.Command("git", "-C", dir, "add", "-A").CombinedOutput(); err != nil {
-		return fmt.Errorf("git add: %v: %s", err, strings.TrimSpace(string(b)))
-	}
-	if b, err := exec.Command("git", "-C", dir, "commit", "--quiet", "-m", "Create the Cookbook").CombinedOutput(); err == nil {
-		res.Committed = true
-	} else {
-		res.Note = "nothing committed (" + strings.TrimSpace(string(b)) + "): set user.name and user.email, then commit"
-	}
+	dir = res.Dir
 	line, _ := json.Marshal(dir)
 	res.Line = `"cookbook": ` + string(line)
 	set, why, err := wireCookbook(config.DefaultPath(), res.Line)
@@ -137,6 +103,51 @@ func cookbookInit(out io.Writer, dir string) error {
 	}
 	fmt.Fprintln(out, "next: vesta cookbook check")
 	return nil
+}
+
+// createCookbook writes the skeleton of a Cookbook into dir (absent or empty) and makes its first commit when git has an
+// identity to commit as. It leaves host.json alone.
+func createCookbook(dir string) (cookbookInitResult, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return cookbookInitResult{}, err
+	}
+	if err := requireEmptyDir(dir); err != nil {
+		return cookbookInitResult{}, err
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		return cookbookInitResult{}, errors.New("cookbook init: git is not installed: a Cookbook is a git repository")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return cookbookInitResult{}, err
+	}
+	res := cookbookInitResult{Dir: dir, Host: "unchanged"}
+	files := cookbookSkeleton
+	if seedApple {
+		files = append(slices.Clone(files), cookbook.AppleSeeds()...)
+	}
+	for _, f := range files {
+		file := filepath.Join(dir, f.Path)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return res, err
+		}
+		if err := atomicfile.Write(file, []byte(f.Body), 0o644); err != nil {
+			return res, err
+		}
+		res.Files = append(res.Files, f.Path)
+	}
+	if b, err := exec.Command("git", "-C", dir, "init", "--quiet").CombinedOutput(); err != nil {
+		return res, fmt.Errorf("git init: %v: %s", err, strings.TrimSpace(string(b)))
+	}
+	if b, err := exec.Command("git", "-C", dir, "add", "-A").CombinedOutput(); err != nil {
+		return res, fmt.Errorf("git add: %v: %s", err, strings.TrimSpace(string(b)))
+	}
+	if b, err := exec.Command("git", "-C", dir, "commit", "--quiet", "-m", "Create the Cookbook").CombinedOutput(); err == nil {
+		res.Committed = true
+	} else {
+		res.Note = "nothing committed (" + strings.TrimSpace(string(b)) + "): set user.name and user.email, then commit"
+	}
+	return res, nil
 }
 
 // requireEmptyDir refuses a dir that holds anything, or that is not a directory. A dir that does not exist passes.

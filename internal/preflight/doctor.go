@@ -233,7 +233,7 @@ func cardVsMachine(h config.Host, cat *cookbook.Catalog, nv []GPU) []Finding {
 	}
 	machine := map[string]bool{}
 	for _, g := range nv {
-		for _, id := range matchCards(cat, g) {
+		for _, id := range MatchCards(cat, g) {
 			machine[id] = true
 		}
 	}
@@ -248,7 +248,7 @@ func cardVsMachine(h config.Host, cat *cookbook.Catalog, nv []GPU) []Finding {
 	}
 	var guess []string
 	for _, g := range nv {
-		guess = append(guess, matchCards(cat, g)...)
+		guess = append(guess, MatchCards(cat, g)...)
 	}
 	if len(guess) == 0 {
 		return append(out, Finding{Warn, "card", fmt.Sprintf("no card of the Catalog matches %s; host.json cards is %s", nv[0], strings.Join(h.Cards, ", ")),
@@ -259,9 +259,9 @@ func cardVsMachine(h config.Host, cat *cookbook.Catalog, nv []GPU) []Finding {
 		fmt.Sprintf("set cards in host.json to [%q]", guess[0])})
 }
 
-// matchCards is the ids of the NVIDIA cards of cat that g is: the longest matching name wins, so "RTX 3060 Ti" is not
+// MatchCards is the ids of the NVIDIA cards of cat that g is: the longest matching name wins, so "RTX 3060 Ti" is not
 // taken for "RTX 3060".
-func matchCards(cat *cookbook.Catalog, g GPU) []string {
+func MatchCards(cat *cookbook.Catalog, g GPU) []string {
 	smi := normName(g.Name)
 	var ids []string
 	best := 0
