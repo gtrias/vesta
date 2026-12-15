@@ -461,6 +461,9 @@ vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempt
                    [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
 vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600]
                  [--judge-timeout 600] [--seed N]
+vesta exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE]
+                  [--reference MODEL] [--harness VERSION] [--remote] [--save]
+vesta exam reports [EXAM]
 vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
                [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
 vesta exam rm EXAM ID...
@@ -497,6 +500,12 @@ used without this), `--force` (grade although the judge's Plan is ahead of Pace 
 `--judge-timeout SECONDS` (600), `--seed N` (the sample of the human-check list; default the time, and the output names it).
 An Attempt that changed nothing fails without a judge call; an invalid judge answer is asked for once more, then the Attempt is
 ungraded and counts as failed. A judge's accept on a failed check is a disagreement and goes on the list; the check decides.
+
+`report` flags: `--role ROLE` and `--candidate MODEL` (required), `--attempts FILE` (the JSON array of `attempt --json`) and
+`--grades FILE` (`grade --json`), both required, `--exam NAME` (`main`), `--probe FILE` (`probe --json`), `--reference MODEL` (the
+provider/model whose learned output price prices the quota a local candidate saves), `--harness VERSION` (default the one
+the Attempts ran in), `--remote` (a Provider model: no GPU time), `--save` (commit the report to the Cookbook). `reports`
+lists the saved reports of an Exam and marks one stale when the Exam's hash or the candidate's launch changed.
 
 `add` takes exactly one entry point. `--commit COMMIT` makes the Exercise of a commit: its first parent is the start, its message the
 instructions and its diff, without the test files, the reference. `--pr N` is the same for merged pull request N, found with `gh`

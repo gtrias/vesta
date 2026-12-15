@@ -864,7 +864,19 @@ Plan's quota, so it needs `--confirm-quota` and stops, as an Audition does, when
 
 `vesta exam build` finds Exercises in your history. You know better what "good" means for your code, so you can add
 Exercises by hand, from a commit you point at, from a task you write, or from an omp session. Each goes through the
-builder's own verification and is saved in the Exam as its next version. `vesta exam add EXAM` takes exactly one entry
+builder's own verification and is saved in the Exam as its next version. `vesta exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE]
+[--reference MODEL] [--harness VERSION] [--remote] [--save]` makes the Exam report from the files `exam attempt --json`,
+`exam grade --json` and `exam probe --json` wrote: per Harness mode the completion rate (a judge's partial counts half and
+is shown apart), tool-call accuracy, silent-stop rate, median wall time (also of the solved Attempts), turns and output
+tokens, and the cost per solved task, which counts every Attempt, failed ones included (infinite when nothing was solved).
+Two figures, never added: the quota/API-equivalent $ (a Provider model's recorded cost; 0 for a local one, whose quota saved
+is priced at `--reference` from the learned prices, as a lower bound) and, for a local model, the GPU-seconds its Deployment
+served the Attempts (they run one at a time) per solved task. `--save` commits it to the Cookbook as
+`vesta/exams/<exam>/reports/<role>/<model>.json`, with the Exam's hash and a digest of the candidate's recipe and launch
+pin. `vesta exam reports [EXAM]` lists the saved ones; a report is `stale` when the Exam's Exercises changed or the
+candidate's launch did (a new quant or engine bump).
+
+`vesta exam add EXAM` takes exactly one entry
 point (`--repo PATH` is the repository, the current directory by default):
 
 - **A commit or a merged pull request**: `vesta exam add main --commit SHA` (or `--pr 42`, found with `gh`). The commit's
@@ -1187,6 +1199,7 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
 - `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
 - `exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600] [--judge-timeout 600] [--seed N]`: grade the Attempts by each Exercise's check or a judge of another family, and list the ones a human should check ([Exams](#exams)).
+- `exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE] [--reference MODEL] [--harness VERSION] [--remote] [--save]`, `exam reports [EXAM]`: make the Exam report (metrics, cost per solved task with GPU time), save it to the Cookbook, list saved reports with their stale state ([Exams](#exams)).
 - `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls [EXAM]`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams or the Exercises of one ([Exams](#exams)).
 - `exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--check CMD] [--build CMD] [--kind KIND]`, `exam rm EXAM ID...`: add your own Exercise to an Exam, verified like a built one, as its next version, or take Exercises out ([Write your own Exercises](#write-your-own-exercises)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.

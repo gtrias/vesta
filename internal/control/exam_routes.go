@@ -59,7 +59,7 @@ type addExerciseRequest struct {
 	Timeout   int    `json:"timeout"`
 }
 
-// examRoutes registers GET /exams and POST /exams/exercises, the Exam page's reads and its "Add exercise" action: the
+// examRoutes registers GET /exams, POST /exams/exercises and POST /exams/reports (saving an Exam report), the Exam page's reads and its "Add exercise" action: the
 // same Exercises `vesta exam add` makes, verified the same way, written to the Cookbook as the Exam's next version. They
 // answer 503 on a Host that does not write its Cookbook.
 func examRoutes(mux *http.ServeMux, d Deps) {
@@ -91,6 +91,45 @@ func examRoutes(mux *http.ServeMux, d Deps) {
 		}
 		httpjson.Write(w, http.StatusOK, added)
 	})
+	mux.HandleFunc("POST /exams/reports", func(w http.ResponseWriter, r *http.Request) {
+		if !ready(w) {
+			return
+		}
+		var rep exam.Report
+		if !decode(w, r, &rep) {
+			return
+		}
+		file, err := rep.File()
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		e, err := exam.Load(exam.Path(d.Drafts.Dir, rep.Exam))
+		if err != nil {
+			writeError(w, http.StatusNotFound, fmt.Errorf("no readable Exam %q in the Cookbook: %w", rep.Exam, err))
+			return
+		}
+		if e.Hash != rep.Hash {
+			writeError(w, http.StatusConflict, fmt.Errorf("the report is of Exam %s at %.12s, the Cookbook's is %.12s: it would be stale", rep.Exam, rep.Hash, e.Hash))
+			return
+		}
+		msg := fmt.Sprintf("Exam report %s %s %s: %s", rep.Exam, rep.Role, rep.Candidate, reportSummary(rep))
+		commit, pushErr, err := d.Drafts.Commit(r.Context(), rep.Path(), file, msg)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		httpjson.Write(w, http.StatusOK, saveReportReply{Commit: commit, PushError: errText(pushErr)})
+	})
+}
+
+// reportSummary is the completion rate of each mode of rep, for a commit message.
+func reportSummary(rep exam.Report) string {
+	var parts []string
+	for _, m := range rep.Modes {
+		parts = append(parts, fmt.Sprintf("%s %.0f %%", m.Mode, m.CompletionRate*100))
+	}
+	return "completion " + strings.Join(parts, ", ")
 }
 
 func examsReply(cookbook string) ExamsReply {
@@ -162,4 +201,10 @@ func addExercise(ctx context.Context, cookbook string, req addExerciseRequest) (
 		added.Commit = exam.CommitDir(ctx, cookbook, dir, fmt.Sprintf("Exam %s v%d: add Exercise %s", e.Name, e.Version, res.Exercise.ID))
 	}
 	return added, http.StatusOK, nil
+}
+
+// saveReportReply is the POST /exams/reports body in reply.
+type saveReportReply struct {
+	Commit    string `json:"commit"`     // "" when the Cookbook already held this report
+	PushError string `json:"push_error"` // "" when the push worked
 }

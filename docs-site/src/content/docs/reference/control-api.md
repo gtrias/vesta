@@ -223,6 +223,7 @@ write its Cookbook.
 | Route | Body | Reply |
 | --- | --- | --- |
 | `GET /exams` | | `{exams, errors}`: each Exam of the Cookbook as `{name, version, hash, built, exercises}` with, per Exercise, `{id, repo, path, kind, graded, source, heldout, title, files, lines}`; `errors` names an Exam that could not be read (an Exercise file edited after the freeze) |
+| `POST /exams/reports` | an Exam report as `vesta exam report --json` prints it | `{commit, push_error}`: the report committed to the Cookbook as `vesta/exams/<exam>/reports/<role>/<model>.json`; `commit` is empty when it already held it; `400` is a report that cannot be saved, `404` an Exam not in the Cookbook, `409` a report of another version of the Exam |
 | `POST /exams/exercises` | `{exam, repo, commit \| pr \| base + task, reference, task, kind, check, build, timeout}` | what `vesta exam add --json` prints: `{exam, version, hash, exercises, id, kind, source, graded, verified, note, unchanged, commit}` |
 
 `POST /exams/exercises` is `vesta exam add` without the omp session entry point: `repo` is an absolute path on this Host, and
