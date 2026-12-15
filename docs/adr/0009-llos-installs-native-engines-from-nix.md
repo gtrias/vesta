@@ -1,5 +1,7 @@
 # llos installs native engines from Nix packages in the Cookbook
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 A launch whose engine runs natively on the Host names a Nix package of the Cookbook's flake (`nix/flake.nix`) and pins
 its store path in `install` (`"nix:/nix/store/<hash>-<name>"`). `llos install MODEL` builds that package on the Host
 (`nix build`, its out-link a gcroot), refuses it when the store path is not the one pinned, runs the launch's
@@ -40,4 +42,4 @@ writes the mark last. Fit reads that mark as it reads the Nix one. Nix stays the
 
 The same note covers the Python kind: a host launch may carry a `python` object (a version and a hash-locked
 requirements list) in place of `nix` or `archive`, and `vesta install` builds that environment under the same engines
-directory (README, "Install a recipe").
+directory (the Engines and weights guide).

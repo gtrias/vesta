@@ -1,5 +1,7 @@
 # Pools resolve across the Fleet, asking a peer's state only when they would load
 
+*Written when the project was called llamOS: where this page says llamOS or `llos`, read Vesta or `vesta` ([ADR 0014](0014-the-project-is-called-vesta.md)).*
+
 A Pool's members are the Aliases of its list on whichever Host of the Fleet serves each. A request goes to the member
 that holds this Host's card when one takes it; else to a member holding a peer's card, found by asking that peer's
 `GET /ps` at that moment (1 s at most, nothing cached) and forwarded with a header that asks the peer to serve it only

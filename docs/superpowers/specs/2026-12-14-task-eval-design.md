@@ -32,7 +32,7 @@ run of one model on one Exercise. The **Probe** is the one-minute tool-call chec
 - `vesta prove` (ADR 0005): a Proof says a recipe loads and answers; it says nothing about quality.
 - Pools, Strategies, Choice (CONTEXT.md); the omp extension reports each call (Request record with Pool member, tokens,
   time, outcome).
-- kata zbmd (online signals: overrides, cancels, retries, errors per member and Role) and xm46 (per-step Strategy).
+- Online signals (overrides, cancels, retries, errors per member and Role) and a per-step Strategy.
 
 Missing: any evidence about whole tasks, any measure of tool-call reliability, a gate that is cheap and automatic.
 
@@ -211,7 +211,7 @@ Genar's answers (2026-12-14):
 - README, docs-site `reference/cli.md` and `control-api.md`, CONTEXT.md (Exam, Exercise, Attempt, Probe, Exam report)
   updated; `scripts/check.sh` and, for UI, `scripts/uicheck.sh` green.
 
-## Slices (kata cards)
+## Slices
 
 1. Tool-call Probe: `vesta exam probe`, scripted requests, report type.
 2. Exercise builder from git/PR history with filters and the fail-then-pass verification.

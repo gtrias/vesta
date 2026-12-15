@@ -1,6 +1,6 @@
 # Roger Federated on a Vesta Host
 
-Kata issue fhhf. Thijs (Roger Federated) asked what breaks when `roger` wraps an engine Vesta starts. Source read:
+The Roger Federated maintainer asked what breaks when `roger` wraps an engine Vesta starts. Source read:
 [roger-federated](https://github.com/roger-federated/roger-federated) at `main` on 2026-12-15 (7 stars, no `LICENSE` file,
 created 2026-06). Experiment run on kelymaster (RTX 5090) on 2026-12-15, with the limits stated below.
 
@@ -31,7 +31,6 @@ Afterwards the tool was uninstalled and the scratch directories removed; the Hos
 
 ## What breaks
 
-For Genar to paste to Thijs.
 
 1. **No licence.** The repository has no `LICENSE` file, so it cannot be redistributed or depended on, and Vesta cannot
    ship a `wrapper` field pointing at it. A licence is the first thing needed.
@@ -86,6 +85,6 @@ free` run first, and watching `nvidia-smi` while the detached round runs. Not do
 
 ## Cards worth creating
 
-- Ask Thijs for a licence before anything else.
+- Ask the Roger Federated maintainer for a licence before anything else.
 - A `wrapper` field on native engine profiles (a command prefix, kept out of the launch pin) only if the licence lands
   and the round is made visible to Vesta as a Yield unit.

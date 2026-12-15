@@ -1,12 +1,12 @@
 # Web UI redesign mockups
 
-Kata r4bk. Every screen of the web UI mocked up at 1440 and 390 px wide, dark and light. Two directions were drawn (A, Instrument Panel refined; B, Basalt). **Genar chose B (Basalt)**; A is dropped and its files removed. What he likes most: the Host selector at the top, the left rail, the charts and colours, the tabs and the time-range (days) selector at the top. B is implemented in `internal/ui/assets` (kata issue linked to r4bk).
+Every screen of the web UI mocked up at 1440 and 390 px wide, dark and light. Two directions were drawn (A, Instrument Panel refined; B, Basalt). **The maintainer chose B (Basalt)**; A is dropped and its files removed. What he likes most: the Host selector at the top, the left rail, the charts and colours, the tabs and the time-range (days) selector at the top. B is implemented in `internal/ui/assets` (kata issue linked to r4bk).
 
 B: persimmon orange accent (#fd5b08, as on the getvesta.app landing and basaltllm.com), mono uppercase labels and headers, heavy system sans titles, 40 px+ tok/s figures, open sections divided by hairlines over contour lines. DESIGN.md's One Signal Rule changes its hue from blue to orange.
 
-Generated with OpenDesign on vicuna (project `vesta-ui-redesign`, see `scripts/landing/landing.mjs`). `src/` holds the source and the briefs. The mockup renders one screen chosen by `?screen=ID&theme=dark|light`: `src/b.html?screen=models&theme=light`. Regenerate the images with `node docs/design/ui-redesign/export.mjs`; the baseline is captured from the dev server with `capture-before.mjs`.
+Generated with OpenDesign (project `vesta-ui-redesign`, see `scripts/landing/landing.mjs`). `src/` holds the source and the briefs. The mockup renders one screen chosen by `?screen=ID&theme=dark|light`: `src/b.html?screen=models&theme=light`. Regenerate the images with `node docs/design/ui-redesign/export.mjs`; the baseline is captured from the dev server with `capture-before.mjs`.
 
-Not implemented: Replay (kata g04v; room is left in the Recipe row), the Clients screen (its data was invented and the control API does not give it) and the read-only peer view (a proposal only).
+Not implemented: Replay (room is left in the Recipe row), the Clients screen (its data was invented and the control API does not give it) and the read-only peer view (a proposal only).
 
 Data in the mockups is the dev fixture's, with the landing's Host aliases (alpaca, vicuna, guanaco). Figures are illustrative.
 
@@ -38,7 +38,7 @@ Replay is an orange underlined text button, as on Basalt.
 
 Phone and light: [phone](b/models-phone-dark.png), [light](b/models-desktop-light.png), [phone light](b/models-phone-light.png), [before phone](before/models-phone-dark.png).
 
-### Replay dialog (new, kata g04v)
+### Replay dialog (new)
 
 | Before | B |
 |---|---|

@@ -1,6 +1,6 @@
 # A CPU-only Linux Host is an evaluation Host
 
-Status: accepted (2026-12-14, Genar: decision 5 of the
+Status: accepted (2026-12-14, the maintainer: decision 5 of the
 [install and first-run design](../superpowers/specs/2026-12-14-install-onboarding-design.md)). Amends
 [0018](0018-hosts-without-berth-run-a-local-executor.md), which kept containers off the local executor.
 
