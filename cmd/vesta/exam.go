@@ -28,6 +28,9 @@ func init() {
 		case "probe":
 			fs, _ := examProbeFlags()
 			return fs
+		case "attempt":
+			fs, _ := examAttemptFlags()
+			return fs
 		}
 		return nil
 	}}
@@ -35,6 +38,7 @@ func init() {
 
 const examUsage = `exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--timeout 600] [--replace]
 exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
+exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
 exam ls`
 
 // examCookbookDir is the Cookbook directory Exams are written to; tests replace it.
@@ -55,6 +59,8 @@ func runExam(args []string, out io.Writer) error {
 		return examBuild(args[1:], out)
 	case "probe":
 		return examProbe(args[1:], out)
+	case "attempt":
+		return examAttempt(args[1:], out)
 	case "ls":
 		if len(args) != 1 {
 			break
