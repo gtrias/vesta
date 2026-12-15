@@ -175,6 +175,12 @@ rm ~/Library/LaunchAgents/app.getvesta.vesta.plist
 After an update, `launchctl kickstart -k gui/$(id -u)/app.getvesta.vesta` restarts it. [Yield](#start-and-stop) takes
 launchd labels on a Mac.
 
+To try a Mac that is not yours, `scripts/mactrial.sh` makes everything in one folder (`~/vesta-trial`), runs the
+verification steps one at a time (the Metal readings against `ioreg` and llama.cpp's own log, Fit, the engine's
+lifetime, launchd, optionally the Fleet) and takes it all away again: the LaunchAgents, the ssh key and the Tailscale
+key made for the trial, the peer keys. It prints an uninstall checklist first and refuses to start without it
+(`scripts/mactrial.sh checklist`); nothing it does needs `sudo`.
+
 ## Connect a Harness
 
 `vesta clients add NAME --harness omp|claude-code|opencode|pi|codex|hermes|other` registers each tool that will call the
@@ -250,8 +256,8 @@ until you press "Release the GPU" (the same as `vesta free` and `vesta free --re
 stopped for a model and no model can start until you unpin it (the same as `vesta keep`, see
 [Start and stop](#start-and-stop)). The Models view is covered in [Run models](#choose-a-model-the-models-view), the
 Host switcher in
-[Join a Fleet](#join-a-fleet), the Pools view in [Pools](#pools) and the Roles view in
-[Plans, Roles and Auditions](#plans-roles-and-auditions).
+[Join a Fleet](#join-a-fleet), the Pools view in [Pools](#pools), the Roles view in
+[Plans, Roles and Auditions](#plans-roles-and-auditions) and the Exams view in [Write your own Exercises](#write-your-own-exercises).
 
 ![The web UI's Telemetry view: the rail with the VRAM meter, the Deployments with Start and Stop, the unit outside vesta with its Pin and Free the GPU, beside the VRAM chart with its readouts, the speed and first-token charts and the recent requests](docs-site/public/shots/telemetry.png)
 
@@ -756,7 +762,7 @@ The routes (`GET /auditions`, `GET /auditions/next?role=&candidate=`, `POST /aud
 ### Exams
 
 An Exam is a fixed set of Exercises a candidate model will sit through a Role's Harness (a Probe, Exercises, three Attempts each, graded by tests or a judge). Only
-the Probe and the builder exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
+the Probe, the builder, the Attempt runner and the way to add your own Exercises ([below](#write-your-own-exercises)) exist so far: `vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20]
 [--build CMD] [--test CMD] [--timeout 600] [--replace]` reads the first-parent history of each repo (a merge commit or a
 squash commit is one merge; the PR's title and body come from `gh` when it answers, else the commit message) and keeps
 merges that touch 1 to 8 files and under 300 lines, state a goal in 40 or more characters, and are not a revert, bump,
@@ -770,7 +776,7 @@ trailers stripped. The reference diff stays in the Exercise file, so the Cookboo
 The Exam is written to the Cookbook as `vesta/exams/<name>/exam.json` and `exercises/<id>.json` and committed when the
 Cookbook is a git repository. `exam.json` holds a content hash of every Exercise file: building the same set again leaves
 it as is, another set is refused (`--replace` makes the next version, since reports compare only within one), and an
-edited Exercise file fails `vesta exam ls`, which lists the Exams.
+edited Exercise file fails `vesta exam ls`, which lists the Exams (`vesta exam ls NAME` lists the Exercises of one).
 
 `vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]` is the one-minute check that gates an Exam.
 It asks the model, through this Host's endpoint and as the Client `exam` (make it once with `vesta clients add exam
@@ -783,6 +789,61 @@ and an engine error each count as a wrong turn. It stops asking once the floor i
 first silent stop), prints each turn and exits 1 on a failure: a broken chat template or tool parser shows up here
 before any GPU hours go to Exercises. `MODEL` is an alias or Pool the endpoint serves; a refused request (an unknown model,
 a held card, a bad key) is an error, not a failed Probe.
+
+`vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60]
+[--network] [--client exam] [--url URL] [--omp omp]` runs the Attempts of an Exam's Exercises, one at a time, through one
+Harness for every model: `omp -p` with its tools, pointed at this Host's endpoint as the Client `exam`, the model forced to
+`MODEL`. Each Attempt gets a new directory with a shallow clone of the Exercise's parent commit (no later history, no
+remote, so no reference diff), a `HOME` and omp agent directory of its own and an environment that passes on only `PATH`
+and what Go needs; the directory and any process the Harness left are removed when the Attempt ends. A wall-time cap
+(`--wall`, 20 minutes) and a turn cap (`--turns`, 60) end it, and Ctrl-C cancels the run. Unless `--network` is given, the
+Harness's proxy variables point at a closed port and only the endpoint is exempt, so a tool that honours them cannot
+reach anything else (a first version: a process that ignores proxies is not stopped; containers come later). `--mode`
+is `strict` (omp's own tool-call parser sees the model's reply as is), `forgiving` (a loopback proxy first repairs a
+call's arguments given as an object, in a code fence, with a trailing comma or encoded twice, and a tool name in the
+wrong case, and counts the calls it changed) or `both`, the default, which runs every Exercise in each; the gap between
+them says whether a model is poor or only badly parsed. Each Attempt prints how it ended (`done`, `wall`, `turns`,
+`cancelled` or `error`), its turns, tool calls and failed ones, silent stops and files changed; `--json` also carries
+the diff it left, output tokens, cost and the Harness version for grading. It does not grade.
+
+### Write your own Exercises
+
+`vesta exam build` finds Exercises in your history. You know better what "good" means for your code, so you can add
+Exercises by hand, from a commit you point at, from a task you write, or from an omp session. Each goes through the
+builder's own verification and is saved in the Exam as its next version. `vesta exam add EXAM` takes exactly one entry
+point (`--repo PATH` is the repository, the current directory by default):
+
+- **A commit or a merged pull request**: `vesta exam add main --commit SHA` (or `--pr 42`, found with `gh`). The commit's
+  parent is the start, its message (or the PR's title and body, with the links to its own diff taken out) the
+  instructions, its diff without the test files the reference. The size, goal and kind filters of `build` do not apply:
+  you chose it. `--task TEXT` replaces the instructions.
+- **A task you write**: `vesta exam add main --base SHA --task 'Make the export skip empty rows'`, for work not done yet or
+  not code. `--reference SHA` names the commit that does it (its diff is the reference, and a check must pass at it).
+- **An omp session**: `vesta exam add main --session ID` (a unique part of the id, or the path of the session file) takes
+  the session's first message as the task, the commit before the session started as the start and the last commit made
+  while it ran as the reference, your own fix. `--base`, `--reference` and `--task` replace any of them; `--repo` replaces
+  the directory the session ran in.
+
+`--check COMMAND` is how an Exercise is graded by tests: with it, the check must **fail at the start (with the reference's
+test files applied) and pass at the reference**, so it needs a reference commit; `{files}` stands for the reference's
+test files. `--build COMMAND` must pass at the start (`go build ./...` for a Go module by default). When the check does
+not hold, or there is none and the reference changed no test, a judge grades the Exercise and the command says so and
+why. It prints what it verified. `--kind fix|feature|refactor|docs` replaces the guessed kind.
+
+Adding makes a new version of the Exam (a new hash) with the Exercise in it; adding the same Exercise again changes
+nothing, and another Exercise under the same id is refused. Reports compare only within one version of an Exam: an Exam
+report (not built yet) records the Exam's hash, so one made before an Exercise was added reads as "older Exam version"
+instead of becoming invalid. `vesta exam rm EXAM ID...` takes Exercises out the same
+way (an Exam keeps at least one) and `vesta exam ls EXAM` lists them. Both commit to the Cookbook like `build` does.
+
+The web UI's Exams view lists the Exams of the Host's Cookbook, each with its Exercises, and its **Add exercise** action
+is the same for the first two entry points: pick a commit, a pull request or a task you write, give the repository's path on
+the Host (it starts at the one the Exam's Exercises came from), and press Add and verify. It runs the build and the check
+in a copy of the repository on the Host, which can take a few minutes, then shows what was verified and the Exam's new
+version. The check and build commands run on the Host as the user running `vesta serve`, like the ones you type
+at the CLI, so a browser paired with the Host can run commands there through this form.
+
+![The Exams view: the Exam main with its Exercises, how each is graded and where it came from, and the Add exercise form after adding a commit with a check: version 3, graded by tests, what was verified](docs-site/public/shots/exams.png)
 
 ## Operate
 
@@ -1070,7 +1131,9 @@ commands refuse `--host`; `models` is Fleet-wide already, so `vesta models vicun
 - `plans`: each Plan's quota and what its Pace does to its models.
 - `pools [--since 30d]`: each Pool across the Fleet: members, speed, who answered, and per member the steps, overrides, cancels, retries and errors Harnesses reported, with each Role's share kept.
 - `exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]`: the one-minute tool-call check that gates an Exam ([Exams](#exams)).
-- `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams ([Exams](#exams)).
+- `exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200] [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]`: run the Attempts of an Exam's Exercises through omp headless in isolated clones ([Exams](#exams)).
+- `exam build --repo PATH [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD] [--replace]`, `exam ls [EXAM]`: build a frozen, hashed Exam of verified Exercises from merged commits into the Cookbook, list the Exams or the Exercises of one ([Exams](#exams)).
+- `exam add EXAM (--commit SHA | --pr N | --session ID | --base SHA --task TEXT) [--repo PATH] [--reference SHA] [--check CMD] [--build CMD] [--kind KIND]`, `exam rm EXAM ID...`: add your own Exercise to an Exam, verified like a built one, as its next version, or take Exercises out ([Write your own Exercises](#write-your-own-exercises)).
 - `roles`: each Harness's claimed Roles, the model now and the one its Pool recommends.
 - `clients add NAME --harness H`, `clients rm NAME`: register or remove a Client and its key. `rm` leaves the Harness files as they are and lists those that still name the removed key; `--json` carries them as `named_in`.
 - `clients sync`, `clients check`: write the Harness configs (omp, Claude Code, OpenCode, Pi, Codex, Hermes), or report where they differ and whether the default alias and each Harness's Vesta model is served. `check` groups its findings by Client, prints the endpoint once per Host and ends with `N ok, N warn, N error`; `--json` prints `{ok, findings}`, each finding with `level`, `harness`, `message` and, when set, `client` and `host`. `sync` also removes what was written under the old name, llamOS: `llamos` providers, `llamos*.config.toml` Codex profiles and omp's `extensions/llamos.ts`.

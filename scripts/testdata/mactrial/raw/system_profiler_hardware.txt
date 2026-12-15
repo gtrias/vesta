@@ -1,0 +1,17 @@
+Hardware:
+
+    Hardware Overview:
+
+      Model Name: MacBook Air
+      Model Identifier: Mac14,2
+      Model Number: MLY33LL/A
+      Chip: Apple M2
+      Total Number of Cores: 8 (4 performance and 4 efficiency)
+      Memory: 16 GB
+      System Firmware Version: 10151.101.3
+      OS Loader Version: 10151.101.3
+      Serial Number (system): C02FAKE0SER1
+      Hardware UUID: 11111111-2222-3333-4444-555555555555
+      Provisioning UDID: 00008112-0001AAAA0000BBBB
+      Activation Lock Status: Disabled
+

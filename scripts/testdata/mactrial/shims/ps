@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The real ps, but a listing shows only the processes of this test (their command line holds $MT_ROOT), so a real
+# vesta or llama-server of the machine running the tests never counts.
+case " $* " in
+*" -p "*) exec /bin/ps "$@" ;;
+esac
+/bin/ps "$@" | grep -F -e "$MT_ROOT" || true

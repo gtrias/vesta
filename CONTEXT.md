@@ -82,15 +82,17 @@ B: the candidate wins, the reference wins or they tie. The last one on a pair co
 _Avoid_: Verdict on its own, rating, score, vote
 
 **Exam**:
-Partly built (the Probe and the builder of Exercises exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
-commits, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
+Partly built (the Probe, the builder of Exercises and adding your own exist): the main evidence for a model joining a Role's Pool. A Probe, then Exercises built from the owner's merged
+commits or added by hand, each run in the Role's Harness as three Attempts and graded by the Exercise's tests or a judge of another
 family; its Exam report gives completion, tool-call accuracy, silent stops, time and cost per solved task (GPU-seconds
-for a local model). Unlike an Audition it judges whole tasks, not single steps. Go package `internal/exam`.
+for a local model). Unlike an Audition it judges whole tasks, not single steps. An Exam is frozen by a content hash; adding or
+removing an Exercise makes its next version, and reports compare only within one. Go package `internal/exam`.
 _Avoid_: eval, benchmark, trial, tasting
 
 **Exercise**:
-One task of an Exam: a repo at a parent commit, the instructions (a merged PR's title and body) and a check, the tests
-the merge added or a judge against the merged diff. _Avoid_: case, test item
+One task of an Exam: a repo at a parent commit, the instructions (a merged PR's title and body, or what the owner wrote) and a check, the tests
+the merge added, or the command the owner gave, or a judge against the reference diff. Found in the history by `vesta exam build`, or added by the owner
+from a commit, a pull request, an omp session or a task written by hand (`vesta exam add`). _Avoid_: case, test item
 
 **Attempt**:
 One run of one model on one Exercise in a clean checkout. _Avoid_: try, run
