@@ -398,6 +398,8 @@ vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 2
 vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
 vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200]
                    [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
+vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600]
+                 [--judge-timeout 600] [--seed N]
 vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
                [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
 vesta exam rm EXAM ID...
@@ -405,7 +407,7 @@ vesta exam ls [EXAM]
 ```
 
 Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far the builder, the
-Probe, the Attempt runner and your own Exercises exist. `build`, `add`, `rm` and `ls` run locally, not through the daemon, and read and write the
+Probe, the Attempt runner, the grader and your own Exercises exist. `build`, `add`, `rm`, `ls` and `grade` run locally, not through the daemon, and read and write the
 Cookbook; `probe` and `attempt` call the Host's endpoint.
 
 | Subcommand | What it does |
@@ -413,6 +415,7 @@ Cookbook; `probe` and `attempt` call the Host's endpoint.
 | `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
 | `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
 | `attempt` | runs the Attempts of an Exam's Exercises through omp headless, in a clean shallow clone each, with wall and turn caps, in strict and forgiving mode; prints how each ended and, with `--json`, the diff it left. It does not grade |
+| `grade` | grades the Attempts `attempt --json` wrote: by running each Exercise's check in a clean clone with the merge's tests, or by a judge of another family (`accept`, `partial`, `fail`); lists the disagreements, the ungraded Attempts and 3 random judge-graded ones for a human |
 | `add` | adds one Exercise you choose to an Exam, from a commit, a merged pull request, an omp session or a task you write; verifies it like `build` does, prints what it verified, and saves the Exam as its next version (a new Exam starts at version 1), committed when the Cookbook is a git repository |
 | `rm` | takes Exercises out of an Exam, which becomes its next version; an Exam keeps at least one |
 | `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts, or with an Exam's name the Exercises of that Exam; an Exercise file edited after the freeze is an error |
@@ -425,6 +428,14 @@ unless `--replace`, which makes the next version.
 duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; default `go build ./...` for a Go module),
 `--test COMMAND` (the check; `{files}` stands for the merge's test files; default `go test` of the merge's test packages for a Go module, else the Exercise is
 judge-graded), `--timeout SECONDS` (600), `--replace`.
+
+`grade` flags: `--exam NAME` (`main`), `--attempts FILE` (the JSON array of `attempt --json`; `-` or none reads standard
+input), `--judge MODEL` (`provider/model` or `vesta/ALIAS`; required when an Exercise is judge-graded; refused when it shares a
+family or Provider with a candidate), `--confirm-quota` (a judge that is a Plan model spends that Plan's quota, so it is never
+used without this), `--force` (grade although the judge's Plan is ahead of Pace or out), `--check-timeout SECONDS` (600),
+`--judge-timeout SECONDS` (600), `--seed N` (the sample of the human-check list; default the time, and the output names it).
+An Attempt that changed nothing fails without a judge call; an invalid judge answer is asked for once more, then the Attempt is
+ungraded and counts as failed. A judge's accept on a failed check is a disagreement and goes on the list; the check decides.
 
 `add` takes exactly one entry point. `--commit COMMIT` makes the Exercise of a commit: its first parent is the start, its message the
 instructions and its diff, without the test files, the reference. `--pr N` is the same for merged pull request N, found with `gh`
