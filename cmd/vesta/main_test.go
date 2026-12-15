@@ -108,7 +108,7 @@ func TestHelpPerCommandPrintsOnlyThatCommand(t *testing.T) {
 	}
 }
 
-// vesta with no arguments is not an error: it prints the five commands of a first run on stdout, and each of them is a
+// vesta with no arguments is not an error: it prints the commands of a first run on stdout, and each of them is a
 // command vesta has. vesta help is the grouped list of everything.
 func TestNoCommandPrintsTheGettingStartedPage(t *testing.T) {
 	var out, errb bytes.Buffer
@@ -125,8 +125,8 @@ func TestNoCommandPrintsTheGettingStartedPage(t *testing.T) {
 			}
 		}
 	}
-	if got := strings.Join(steps, " "); !strings.HasPrefix(got, "doctor models install up clients") {
-		t.Errorf("steps %q; want doctor, models, install, up, clients first", got)
+	if got := strings.Join(steps, " "); !strings.HasPrefix(got, "init doctor models install up connect") {
+		t.Errorf("steps %q; want init, doctor, models, install, up, connect first", got)
 	}
 	if strings.Count(out.String(), "\n") > 14 {
 		t.Errorf("the page is %d lines; want a short one:\n%s", strings.Count(out.String(), "\n"), out.String())
@@ -202,13 +202,13 @@ func TestSubcommandMistakePrintsOnlyItsUsage(t *testing.T) {
 	}
 }
 
-func TestEveryCommandHelpIsOnlyItsOwnUsage(t *testing.T) {
+func TestEveryCommandHelpIsItsAboutAndItsOwnUsage(t *testing.T) {
 	for name, c := range commands {
 		var out, errb bytes.Buffer
 		if err := run([]string{name, "--help"}, &out, &errb); err != nil {
 			t.Errorf("%s --help: %v", name, err)
 		}
-		if got, want := out.String(), usageMessage(c.usageLines())+flagsText(name, "", true)+"\n"; got != want {
+		if got, want := out.String(), helpAbout(c)+usageMessage(c.usageLines())+flagsText(name, "", true)+"\n"; got != want {
 			t.Errorf("%s --help: %q, want %q", name, got, want)
 		}
 		for _, l := range c.usageLines() {
@@ -237,4 +237,12 @@ func TestExitCodeReportsWrappedUsageErrors(t *testing.T) {
 	if code := exitCode(nil, &buf); code != 0 {
 		t.Errorf("code = %d, want 0", code)
 	}
+}
+
+// helpAbout is what `vesta help COMMAND` prints above the usage: the command's about, wrapped, and a blank line.
+func helpAbout(c command) string {
+	if c.about == "" {
+		return ""
+	}
+	return wrap(c.about, "", "", helpWidth) + "\n\n"
 }

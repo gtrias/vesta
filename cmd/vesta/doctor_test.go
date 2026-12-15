@@ -74,8 +74,8 @@ func TestDoctorPrintsTheFindingsGrouped(t *testing.T) {
 	hostCheckFake(t, "docker")
 	out.Reset()
 	err := runDoctor(nil, &out)
-	if err == nil || errors.Is(err, errUsage) || err.Error() != "doctor: 1 error" {
-		t.Fatalf("err = %v; want %q, not a usage error", err, "doctor: 1 error")
+	if err == nil || errors.Is(err, errUsage) || err.Error() != "doctor: 1 blocking" {
+		t.Fatalf("err = %v; want %q, not a usage error", err, "doctor: 1 blocking")
 	}
 	got := out.String()
 	if !strings.HasPrefix(got, "blocking\n  fail  docker: ") || !strings.Contains(got, "\n        fix: install Docker") ||
@@ -192,7 +192,7 @@ func TestHostCheckReportsTheDriverLibraryMismatch(t *testing.T) {
 	}
 	var out bytes.Buffer
 	err := runDoctor(nil, &out)
-	if err == nil || err.Error() != "doctor: 1 error" {
+	if err == nil || err.Error() != "doctor: 1 blocking" {
 		t.Fatalf("err = %v; want one error", err)
 	}
 	want := "  fail  nvidia driver: nvidia-smi cannot use the driver: the driver and its libraries are two versions " +

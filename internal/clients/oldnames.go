@@ -14,7 +14,7 @@ import (
 	"github.com/vestahq/vesta/internal/atomicfile"
 )
 
-// The names this package wrote while Vesta was called llamOS (kata pm3z). Sync removes the sections, profiles and
+// The names this package wrote while Vesta was called llamOS. Sync removes the sections, profiles and
 // extension that carry them, and Check warns about the lines a user wrote that still name the old provider. This file
 // goes with `vesta migrate` once every Host has moved.
 const (

@@ -290,7 +290,7 @@ func runDown(args []string, out io.Writer) error {
 // freeFlags defines the flags of free.
 func freeFlags() (fs *flag.FlagSet, release *bool) {
 	fs = newFlagSet("free")
-	release = fs.Bool("release", false, "return the cards to vesta, which vesta free held")
+	release = fs.Bool("release", false, "release the cards that vesta free is holding")
 	return fs, release
 }
 

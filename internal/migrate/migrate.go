@@ -1,5 +1,4 @@
-// Package migrate moves a Host's files from the names llamOS used to Vesta's (kata pm3z, spec
-// 2026-12-09-rename-to-vesta-design): the config, data and state directories, the markers in run and store
+// Package migrate moves a Host's files from the names llamOS used to Vesta's: the config, data and state directories, the markers in run and store
 // directories, the absolute paths that files and symlinks hold, and the audition records that name the provider. Each
 // old directory is left as a symlink to the new one, so paths written by programs this package does not know (Python
 // virtualenvs, Nix's indirect roots, wrapper scripts) still resolve. Every step is written to a journal as it is done,

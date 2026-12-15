@@ -20,7 +20,8 @@ import (
 )
 
 func init() {
-	commands["try"] = command{usage: "try [RECIPE]", json: true, run: runTry}
+	commands["try"] = command{usage: "try [RECIPE]", json: true, run: runTry,
+		about: "Installs RECIPE (default: the first recipe vesta suggest lists), gives it an alias, starts it, sends one request through the endpoint and prints the answer and its speed."}
 }
 
 // tryClient is the Client whose key `vesta try` sends its one request with, so telemetry marks it.

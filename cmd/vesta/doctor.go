@@ -19,7 +19,7 @@ func init() {
 // doctorFlags defines the flags of doctor and of host check, its alias.
 func doctorFlags() (fs *flag.FlagSet, deep *bool) {
 	fs = newFlagSet("doctor")
-	deep = fs.Bool("deep", false, "run a tiny container with `--gpus all` to prove docker, the NVIDIA toolkit and the driver work together (pulls an image the first time)")
+	deep = fs.Bool("deep", false, "run a tiny container with --gpus all to prove docker, the NVIDIA toolkit and the driver work together (pulls an image the first time)")
 	return fs, deep
 }
 

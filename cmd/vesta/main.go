@@ -28,6 +28,9 @@ var hostName string
 // subcommand's, when it has some); the listing indents them and help prints them.
 type command struct {
 	usage string
+	// about is a sentence or two on what the command does, printed by `vesta help COMMAND` above the usage; empty for a
+	// command whose name and usage say enough.
+	about string
 	// json says the command honors --json; run refuses the flag for the others.
 	json bool
 	// host says the command honors --host NAME; run refuses the flag for the others.
@@ -376,6 +379,9 @@ func printHelp(w io.Writer, name string, args []string) error {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		sub = args[0]
 	}
+	if about := commands[name].about; about != "" {
+		fmt.Fprintln(w, wrap(about, "", "", helpWidth)+"\n")
+	}
 	fmt.Fprintln(w, usageMessage(forms(name, sub))+flagsText(name, sub, true))
 	return nil
 }
@@ -408,16 +414,17 @@ func printUsage(w io.Writer) {
 	}
 }
 
-// printStart is what `vesta` with no arguments prints: the five commands of a first run, in order.
+// printStart is what `vesta` with no arguments prints: the commands of a first run, in order.
 func printStart(w io.Writer) {
-	fmt.Fprint(w, `vesta puts the models on your GPUs behind one OpenAI-compatible endpoint.
+	fmt.Fprint(w, `vesta puts the models on your GPUs behind one OpenAI- and Anthropic-compatible endpoint.
 
 Getting started, in this order:
-  vesta doctor                       check this machine and say what to fix
-  vesta models                       list the recipes this Host's card can run
-  vesta install MODEL                download one
-  vesta up MODEL                     load it on the card
-  vesta clients add NAME --harness H point a coding tool at the endpoint (H: omp, claude-code, opencode, pi, codex, hermes)
+  vesta init                set up this Host and start vesta serve (asks at most three questions)
+  vesta doctor              check this Host and say what to fix; run it again until it reports 0 blocking
+  vesta models              list the recipes this Host's card can run (vesta try runs a small one at once)
+  vesta install MODEL       download one
+  vesta up MODEL            load it on the card
+  vesta connect HARNESS     point a coding tool at the endpoint (HARNESS: omp, claude-code, opencode, pi, codex, hermes)
 
 vesta help lists every command and vesta help COMMAND describes one. Documentation: https://getvesta.app/docs
 `)

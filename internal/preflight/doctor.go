@@ -160,7 +160,7 @@ func gpuChecks(ctx context.Context, h config.Host, cat *cookbook.Catalog, env En
 	case len(nv) > 0:
 		out = append(out, cardVsMachine(h, cat, nv)...)
 	default:
-		out = append(out, Finding{Level: OK, Check: "gpu", Message: fmt.Sprintf("%s found; Berth runs on RDNA3 and RDNA4 cards and the Phoenix APU only, and tells at start if this one is not", plural(len(amd), "AMD GPU"))})
+		out = append(out, Finding{Level: OK, Check: "gpu", Message: fmt.Sprintf("%s found; Vesta does not support AMD yet (Berth runs RDNA3 and RDNA4 cards and the Phoenix APU only, and tells at start if this one is not)", plural(len(amd), "AMD GPU"))})
 	}
 	if kind == config.ExecutorBerth && env.BerthLog != nil && env.DialSocket != nil && env.DialSocket(berth.SocketPath(h.Berth)) != nil {
 		if f, ok := berthInventory(env.BerthLog(ctx)); ok {
@@ -194,8 +194,8 @@ func noGPU(h config.Host, cat *cookbook.Catalog, env Env, kind string, nvErr err
 	}
 	switch {
 	case kind == config.ExecutorBerth:
-		return []Finding{{Error, "gpu", fmt.Sprintf("this card is not supported by Berth: %s and no AMD GPU is present. Vesta runs on NVIDIA and AMD RDNA3/RDNA4 cards on Linux, "+
-			"and on Apple Silicon on macOS, and cannot start a model here", why),
+		return []Finding{{Error, "gpu", fmt.Sprintf("this card is not supported by Berth: %s and no AMD GPU is present. Vesta supports NVIDIA cards on Linux and Apple Silicon on macOS (AMD RDNA3 and RDNA4 is not supported yet), "+
+			"and cannot start a model here", why),
 			"run Vesta on a machine with a supported card, or install its driver if it has one (nvidia-smi must work)"}}
 	case expects:
 		return []Finding{{Error, "gpu", fmt.Sprintf("no GPU can be read here (%s), so vesta up and vesta fit cannot judge the card's memory", why),

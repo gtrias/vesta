@@ -31,9 +31,9 @@ func examReportFlags() (*flag.FlagSet, *examReportOptions) {
 	fs.StringVar(&o.attempts, "attempts", "", "the `FILE` of Attempts that `vesta exam attempt --json` wrote (required)")
 	fs.StringVar(&o.grades, "grades", "", "the `FILE` that `vesta exam grade --json` wrote (required)")
 	fs.StringVar(&o.probe, "probe", "", "the `FILE` that `vesta exam probe --json` wrote")
-	fs.StringVar(&o.harness, "harness", "", "the Harness version to record (default: the one the Attempts ran in)")
+	fs.StringVar(&o.harness, "harness", "", "the Harness `VERSION` to record (default: the one the Attempts ran in)")
 	fs.BoolVar(&o.remote, "remote", false, "the candidate is a Provider model: cost per solved task is quota/API $, with no GPU time")
-	fs.BoolVar(&o.save, "save", false, "also commit the report to the Cookbook, as `vesta exam save` would")
+	fs.BoolVar(&o.save, "save", false, "also commit the report to the Cookbook, as vesta exam save would")
 	return fs, o
 }
 
