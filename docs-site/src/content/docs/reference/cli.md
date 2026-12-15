@@ -602,7 +602,7 @@ Without a `host.json` (or with one that does not load) the machine's checks stil
 vesta init [--yes] [--dry-run] [--card ID] [--name NAME] [--cookbook DIR] [--executor berth|local] [--cpu] [--no-service]
 ```
 
-Does what [Set up a Host by hand](/docs/start/set-up-a-host/) does, for this machine, in one run, and never uses `sudo`:
+Does what [Set up a Host by hand](/docs/start/set-up-a-host-by-hand/) does, for this machine, in one run, and never uses `sudo`:
 
 1. detects the card (`nvidia-smi` against the Registry's `match.names`, sysfs for AMD, `sysctl` for Apple Silicon);
 2. checks the prerequisites the way [`vesta doctor`](#vesta-doctor) does; a blocking one stops `init` before it writes
