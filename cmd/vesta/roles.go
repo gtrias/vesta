@@ -76,4 +76,24 @@ func printRole(out io.Writer, c roles.Choice) {
 	for _, s := range c.Skipped {
 		printWrapped(out, indent+"dropped "+s.Member+": ", indent+"  ", s.Why)
 	}
+	printExam(out, indent, c.Exam)
+}
+
+// printExam writes what the Exam that covers a Role says of its Pool's members, then its advice: a line per member and
+// per candidate outside the Pool that has a report, with the reference the others are compared with.
+func printExam(out io.Writer, indent string, x *roles.RoleExam) {
+	if x == nil {
+		return
+	}
+	printWrapped(out, indent+"exam "+x.Exam+": ", indent+"  ", "reference "+x.Reference+", the one the others are compared with")
+	for _, m := range x.Members {
+		who := m.Member
+		if !m.InPool {
+			who = m.Candidate + " (not in the Pool)"
+		}
+		printWrapped(out, indent+"  "+who+": "+m.Status+": ", indent+"    ", m.Why)
+	}
+	for _, a := range x.Advice {
+		printWrapped(out, indent+"advice: ", indent+"  ", a)
+	}
 }
