@@ -464,6 +464,8 @@ vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quot
 vesta exam report --role ROLE --candidate MODEL --attempts FILE --grades FILE [--exam main] [--probe FILE]
                   [--reference MODEL] [--harness VERSION] [--remote] [--save]
 vesta exam reports [EXAM]
+vesta exam calibrate [--exam main] [--since 7d] [--pass 0.5] [--min-steps 20] [--kept 0.6]
+vesta exam propose [--exam main] [--since 7d]
 vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
                [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
 vesta exam rm EXAM ID...
@@ -480,6 +482,8 @@ Cookbook; `probe` and `attempt` call the Host's endpoint.
 | `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
 | `attempt` | runs the Attempts of an Exam's Exercises through omp headless, in a clean shallow clone each, with wall and turn caps, in strict and forgiving mode; prints how each ended and, with `--json`, the diff it left. It does not grade |
 | `grade` | grades the Attempts `attempt --json` wrote: by running each Exercise's check in a clean clone with the merge's tests, or by a judge of another family (`accept`, `partial`, `fail`); lists the disagreements, the ungraded Attempts and 3 random judge-graded ones for a human |
+| `calibrate` | sets each saved Exam report beside the share of Steps the owner kept of its candidate over `--since` (through the daemon): `contested` when the report passed (`--pass`, Probe passed) but a member with `--min-steps` Steps had under `--kept` of them kept, with the Exercises to look at first and the re-run commands |
+| `propose` | lists the omp sessions that struggled in a repo of the Exam over `--since` (through the daemon), and whether `vesta exam add --session` can make an Exercise of each now; adds nothing |
 | `add` | adds one Exercise you choose to an Exam, from a commit, a merged pull request, an omp session or a task you write; verifies it like `build` does, prints what it verified, and saves the Exam as its next version (a new Exam starts at version 1), committed when the Cookbook is a git repository |
 | `rm` | takes Exercises out of an Exam, which becomes its next version; an Exam keeps at least one |
 | `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts, or with an Exam's name the Exercises of that Exam; an Exercise file edited after the freeze is an error |

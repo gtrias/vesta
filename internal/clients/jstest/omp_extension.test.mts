@@ -50,7 +50,7 @@ async function load(delay = 0) {
 	// now may be a function, for a model that changes after the handler returns (omp restoring a resumed session's).
 	const ctx = (kind: string, used = 100_000, now: string | (() => string) = "anthropic/claude-sonnet-5-5", branch: any[] = []) => ({
 		agent: { kind },
-		sessionManager: { getBranch: () => branch },
+		sessionManager: { getBranch: () => branch, getSessionId: () => "s-1", getCwd: () => "/work/repo" },
 		ui: { setStatus: (_: string, v: string | undefined) => omp.status.push(v), notify: (m: string) => omp.notes.push(m) },
 		models: {
 			resolve: (s: string) => ({ provider: s.split("/")[0], id: s.split("/")[1] }),
@@ -133,7 +133,7 @@ test("Provider calls are reported with their Pool member, Vesta's own are not", 
 		assert.equal(reports.length, 3);
 		assert.deepEqual(reports[0], { model: "anthropic/claude-opus-5-5", pool: "default", member: "max:claude-opus-5-5",
 			why: "behind Pace", role: "default", status: 200, outcome: "ok", prompt_tokens: 1015, cached_tokens: 1000, output_tokens: 40,
-			ttft_ms: 800, duration_ms: 3000, effort: "high" });
+			ttft_ms: 800, duration_ms: 3000, effort: "high", session: "s-1", cwd: "/work/repo" });
 		assert.equal(reports[1].pool, "task", "a subagent's call is matched to its spawn");
 		assert.equal(reports[1].role, "task", "and reported for its Role");
 		assert.equal(reports[1].outcome, "cancelled");
