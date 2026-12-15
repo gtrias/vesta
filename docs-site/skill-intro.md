@@ -13,7 +13,7 @@ It covers:
 
 - the rules that keep an agent from taking the GPU away from a running session (`down`, `free` and `up` stop things; look
   with `ps` and `metrics` first);
-- the conventions every command shares: `--json` anywhere, `--host NAME`, the exit statuses, errors that end with the next
+- the conventions every command shares: `--json` anywhere, `--host NAME`, the exit statuses, errors that name the next
   command to run;
 - a task table (what is running, will it fit, install, start, stop, keep the card for a game, check Harness config);
 - how to read a refused start (`not-installed`, `no-room`, `held`, `kept`, `gpu-lost`, …) and what each one asks for;
@@ -38,8 +38,8 @@ Any agent that reads the `SKILL.md` format (a `name` and a `description` in the 
 the same way. The agent needs `vesta` on its `PATH` and to run as the user whose `vesta serve` it should drive: the control
 socket is owner-only. For a Fleet, run it on any Host and use `--host NAME` for the others.
 
-The skill is a copy: update it whenever you update `vesta`, since it names commands and flags. The text is on
-[its own page](/docs/agents/skill-source/) so you can read it before installing.
+The skill is a copy: update it whenever you update `vesta`, since it names commands and flags. The text is at the foot of
+this page, so you can read it before installing.
 
 ## What it deliberately does not do
 

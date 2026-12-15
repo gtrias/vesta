@@ -1,0 +1,45 @@
+---
+title: "Quick start"
+description: "What Vesta runs on, and the commands from nothing to a model answering your coding tool."
+sidebar:
+  order: 2
+editUrl: false
+---
+What Vesta runs on. This table is the one statement of support; the landing page and the other pages point here.
+
+| Host | Status | Needs |
+|---|---|---|
+| Linux, NVIDIA | Supported (daily-driven) | Docker with the [NVIDIA container toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html); Nix only for recipes built from Nix |
+| macOS, Apple Silicon | Experimental | Nothing else for llama.cpp (an archive); [`uv`](https://docs.astral.sh/uv/) or `python3.12` and macOS 14 or later for MLX. There is no Berth or Docker |
+| Linux, AMD RDNA3 or RDNA4 | Not supported yet | Berth supports the card; Vesta has not been tried on it |
+| Linux x86-64 with no supported GPU (Intel, older AMD, none) | Evaluation only | Docker. `vesta init --cpu` runs small models on the CPU, slowly; `vesta try` answers with LFM3 1.7B |
+| Windows | Not supported | |
+
+Not built yet: image and speech Deployments.
+
+## Install and run
+
+On Linux with an NVIDIA GPU, Docker and the NVIDIA container toolkit:
+
+```sh
+curl -fsSL https://getvesta.app/install.sh | sh   # into ~/.local/bin, sha256 checked, no sudo
+vesta init                                        # sets up this Host, three questions at most
+vesta doctor                                      # repeat until it reports 0 blocking
+vesta models                                      # what this Host's GPU can run
+vesta install MODEL && vesta up MODEL             # MODEL is a name from `vesta models`
+vesta alias add MODEL                             # a short name; the first one is the default
+vesta connect claude-code                         # or omp, opencode, pi, codex, hermes, --all
+```
+
+`vesta init` installs Berth, creates your Cookbook, fetches the Registry, writes `host.json` and starts the user service,
+without `sudo`. A second run changes nothing. `vesta init --dry-run` prints every file it would write and command it
+would run first. To do the steps yourself, follow [Set up a Host by hand](/docs/start/set-up-a-host-by-hand/); on a Mac,
+`vesta init` makes the Host with the local Executor and a LaunchAgent.
+
+When it works, the endpoint answers on `http://127.0.0.1:7700/v1`, the web UI is at `http://127.0.0.1:7700/ui/`, and your
+tool calls the model you started. If a step fails, `vesta doctor` names a fix for each finding; the
+[Troubleshooting](/docs/guides/troubleshooting/) page lists what it can say.
+
+Next: [Overview](/docs/start/overview/) for the words, [Run models](/docs/guides/run-models/), the
+[web UI](/docs/guides/web-ui/), and a second machine ([Join a Fleet](/docs/guides/join-a-fleet/)). Questions about
+Docker, Windows or AMD are in the [FAQ](/docs/start/faq/).

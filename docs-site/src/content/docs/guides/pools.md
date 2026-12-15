@@ -1,0 +1,88 @@
+---
+title: "Pools"
+description: "A model name that stands for an ordered list of members, resolved at each request."
+sidebar:
+  order: 5
+editUrl: false
+---
+A Pool is a model name that stands for an ordered list of members: Aliases, or a Provider's models through a Plan (see
+[Plans](/docs/guides/plans-and-roles/#plans)). The Cookbook keeps it in `vesta/pools.json`, e.g. `{"auto": ["inkling", "caveling", "qwen"]}`; ADRs [0011](/docs/adr/0011-pools-prefer-the-deployment-that-holds-the-card/)
+and [0012](/docs/adr/0012-pools-resolve-across-the-fleet/) have the why. A request to a Pool goes to one of its
+members, on whichever Host of the Fleet serves it:
+
+- Members that cannot take the request drop out: a request with an image needs vision, and its prompt and reply budget,
+  estimated high from the body, must fit the member's context.
+- If the Deployment that holds this Host's card, Ready or still loading, is one of the members left, it answers.
+- Otherwise, if one of them is Ready on a peer, the request goes there; one still loading on a peer does not count,
+  since vLLM may take minutes where a load here takes seconds. The Host asks the peer's `GET /ps` at that moment (1 s
+  at most), and the peer serves it only if the member still holds its card, else answers 409 and loads nothing. A peer
+  that does not answer is not asked again for 30 s.
+- Otherwise the first member left in list order loads on this Host, or on a peer when no member here takes the
+  request. A member a Host cannot start (not installed, no room) is skipped for the next.
+- An image with no member that has vision is a 400. A prompt no member's context seems to fit goes to the members with
+  the most context, chosen among them by the rules above, and the engine decides.
+
+A Pool is offered on every Host where some member runs on some Host of the Fleet, and Harness sections list it with
+vision if any member has it, the largest context and every effort level of its members. `vesta cookbook check` refuses a
+Pool named like an Alias or recipe, a string member that is not an Alias, and chat models mixed with others. An older
+`vesta` on a peer would ignore the "only if it holds the card" header and load the member.
+
+A member may also be a Provider's model through a Plan (see [Plans](/docs/guides/plans-and-roles/#plans)), written as an object; such members are for
+the Roles of the Harnesses that hold the Plan, never served by the endpoint, so a Pool of only those is not offered:
+
+```json
+{
+  "default": [{"plan": "max", "model": "claude-opus-5-5", "surplus": true}, {"plan": "max", "model": "claude-sonnet-5-5"}],
+  "plan": {"members": [{"plan": "max", "model": "claude-opus-5-5"}], "reserve": true}
+}
+```
+
+`surplus` keeps a member only while its Plan has a Surplus, and `reserve` lets the Pool spend the last 10 % of a Plan's
+week, which every other Pool leaves to it until the last day. A Provider member whose Plan has a key is refused for
+now: Vesta serves no keyed Plan yet. A Cookbook with Provider members needs this `vesta` on every Host, since an older
+one cannot read them.
+
+The Pools view (`#view=pools`, and `&pool=NAME` for one Pool, which the Pool tag of a request in Recent requests links to)
+shows what each Pool decides, over the last 7 days and across the Fleet. All of it is what Vesta already records or
+computes from the Cookbook, the Plans' readings and the Fit; `GET /pools` carries it. Per Pool it shows:
+
+- where the next request goes: the member holding a card, else the first that fits;
+- its members in order, each with where it runs (the Host, or the Plan) and whether it holds the card;
+- what every Strategy says of each member now, kept or dropped with the reason: *Served* (some Host of the Fleet serves
+  the Alias), *Fits* (the Fit verdict on that Host), and for a Provider member *Plan held* (which Harnesses hold the Plan),
+  *Ceiling*, *Quota*, *Pace*, *Surplus* and *Reserve*;
+- how many requests each member answered, and why (`ready`, `first`, `context`);
+- who sends to the Pool: each claimed Role that points at it, with the member the Strategies keep for that Harness and the
+  share of its steps over 7 days that Vesta chose and you kept, and the Clients that asked, with the Host that
+  forwarded them;
+- what the Harnesses' steps said of each member (see below);
+- its newest requests, with the reason recorded.
+
+
+<figure class="vesta-shot"><a href="/docs/shots/pools.png"><img class="shot" src="/docs/shots/pools.png" width="1084" height="919" alt="The Pools view: the auto Pool says where its next request goes, lists its members in order with where each runs and what every Strategy says of it, then who sends to it and its newest requests" loading="lazy" decoding="async"></a></figure>
+
+`vesta pools` shows each Pool across the Fleet over the last 30 days (`--since 7d` or `--since 12h` for another
+window), asking each peer: its members in order with the Host that serves each, their speed, how many of the Pool's
+requests each answered and why (`ready` without a switch, `first` or `context` with a load), how many times each
+loaded on its Host whoever asked, the switches the Pool would have avoided per client (requests that named a member's
+Alias and switched a card away from another member that takes what they needed), advice such as a later member on the
+same Host that is faster and takes everything the first does, and the peers it could not reach.
+
+## Was Vesta's choice right?
+
+Vesta's purpose is that you stop choosing models by hand, so it measures how often its choice stood. omp's
+extension reports every call as a **Step** (never its content): the Role it was made for, the Pool member Vesta chose for
+it and what happened. `vesta pools` (and `GET /pools`, with `--json`) show, per Pool member over the window:
+
+- `STEPS`: the calls the member answered;
+- `OVERRIDES`: steps where you put another model in its place (omp's `/model`, `--model`, or `/vesta off`; the call
+  is then no use of the member, and counts only here);
+- `CANCELS` and `ERRORS`: of its steps, those that ended cancelled or failed;
+- `RETRIES`: of its steps, those cancelled or failed that the same Client tried again, for the same Role, within a
+  minute (a step that began before the first ended, a parallel subagent's, is not a retry).
+
+Per Role that points at the Pool, `kept` is the headline: of the Role's steps over the last 7 days (whatever the
+window), the share that Vesta chose and you kept, that is not overridden, cancelled or retried. Steps Vesta made no
+choice for (it did not answer) count in the total and not as kept. The Pools view shows the same beside each Role and
+under each member. Only calls an omp session reports are steps, so a Client that just sends to a Pool (Claude Code,
+OpenWebUI) has none; the Fleet's numbers are the Hosts' summed.
