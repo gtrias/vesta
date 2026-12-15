@@ -16,6 +16,7 @@ import (
 	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/peerapi"
+	"github.com/vestahq/vesta/internal/roles"
 )
 
 // Why a Pool chose the member that answered, as the Request record keeps it (ADR 0011).
@@ -56,13 +57,14 @@ type candidate struct {
 // needs is what a request asks of the model that answers it, read from its body.
 type needs struct {
 	image  bool // it carries an image
+	tools  bool // it offers tools
 	tokens int  // its prompt and reply budget, estimated high
 }
 
 // resolve returns where model's request goes, best first, and the Pool it named ("" for an Alias or recipe). A Pool
 // resolves on the Fleet's members (ADR 0012), except for a peer's request, which resolves on this Host alone and is
 // never forwarded again; anything else goes to the Host fleet.Route picks.
-func (s *Server) resolve(ctx context.Context, client clients.Client, model string, rb *reqBody) ([]candidate, string, error) {
+func (s *Server) resolve(ctx context.Context, client clients.Client, model string, rb *reqBody) ([]candidate, string, *roles.StepDecision, error) {
 	cat := s.deps.Catalog.Current()
 	var peers []fleet.Peer
 	if client.Harness != "peer" {
@@ -70,24 +72,28 @@ func (s *Server) resolve(ctx context.Context, client clients.Client, model strin
 	}
 	members, isPool, err := fleet.PoolMembers(cat, s.deps.Host.Cards, peers, model)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	if !isPool {
 		target, err := fleet.Route(cat, s.deps.Host.Cards, peers, model)
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 		// An Alias pinned to a peer's lost card fails here with the cause, instead of the peer's engine failing
 		// after a wait. Only a Pool may fall back to another member.
 		if p := target.Peer; p != nil {
 			if err := s.peerCards(ctx, *p).err(); err != nil {
-				return nil, "", fmt.Errorf("%q runs on %s: %w", model, p.Name, err)
+				return nil, "", nil, fmt.Errorf("%q runs on %s: %w", model, p.Name, err)
 			}
 		}
-		return []candidate{{target: target}}, "", nil
+		return []candidate{{target: target}}, "", nil, nil
 	}
 	if len(members) == 0 {
-		return nil, "", fmt.Errorf("%w %q: no member of the Pool runs on a Host of the Fleet", cookbook.ErrNoRecipe, model)
+		return nil, "", nil, fmt.Errorf("%w %q: no member of the Pool runs on a Host of the Fleet", cookbook.ErrNoRecipe, model)
+	}
+	var step *roles.StepDecision
+	if on, _ := cat.Pools[model].Step(); on && client.Harness != "peer" {
+		members, step = s.stepFilter(cat, model, members, rb)
 	}
 	active := ""
 	if st, ok := s.deps.Manager.Active(); ok {
@@ -105,7 +111,7 @@ func (s *Server) resolve(ctx context.Context, client clients.Client, model strin
 	cands, err := choose(model, members, active, fitFor, func(ps []fleet.Peer) map[string]map[string]bool {
 		return s.peerActive(ctx, ps)
 	}, func(ms []fleet.Target) ([]fleet.Target, error) { return s.dropDownPeers(ctx, ms) }, needsOf(rb.object()))
-	return cands, model, err
+	return cands, model, step, err
 }
 
 // choose orders the members of pool a request with needs n may go to (ADR 0012). Members without vision drop out of
@@ -434,6 +440,9 @@ func needsOf(body map[string]any) needs {
 		}
 	}
 	walk(body)
+	if t, ok := body["tools"].([]any); ok && len(t) > 0 {
+		n.tools = true
+	}
 	n.tokens = chars / charsPerToken
 	for _, k := range replyKeys {
 		if v, ok := body[k].(json.Number); ok {
@@ -444,4 +453,41 @@ func needsOf(body map[string]any) needs {
 		}
 	}
 	return n
+}
+
+// stepFilter applies the Pool's step Strategy to a request: it classifies the request's shape and drops the members the
+// Cookbook's evidence says are unfit for the class, or, for a Pool in shadow, drops none. It returns the members left
+// and what it did, for the Request record.
+func (s *Server) stepFilter(cat *cookbook.Catalog, pool string, members []fleet.Target, rb *reqBody) ([]fleet.Target, *roles.StepDecision) {
+	n := needsOf(rb.object())
+	names := make([]string, len(members))
+	for i, m := range members {
+		names[i] = m.Offer.Alias
+	}
+	keep, d := roles.Step(cat.Pools[pool], names, s.stepEvidence(cat, pool), roles.Shape{Tools: n.tools, Tokens: n.tokens})
+	kept := make([]fleet.Target, 0, len(members))
+	for i, m := range members {
+		if keep[i] {
+			kept = append(kept, m)
+		}
+	}
+	return kept, &d
+}
+
+// stepEvidence is the evidence for pool's members, read from the Cookbook once per Catalog: a save of an Audition or
+// an Exam is a Cookbook commit, which swaps the Catalog.
+func (s *Server) stepEvidence(cat *cookbook.Catalog, pool string) map[string]roles.MemberEvidence {
+	s.evMu.Lock()
+	defer s.evMu.Unlock()
+	if s.evCat != cat {
+		s.evCat, s.ev = cat, map[string]map[string]roles.MemberEvidence{}
+	}
+	ev, ok := s.ev[pool]
+	if !ok {
+		if s.deps.CookbookDir != "" {
+			ev = roles.StepEvidence(cat, s.deps.CookbookDir, pool)
+		}
+		s.ev[pool] = ev
+	}
+	return ev
 }

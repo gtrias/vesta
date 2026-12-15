@@ -87,3 +87,31 @@ func TestPoolJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestPoolStepSettingsRoundTripAndAreChecked(t *testing.T) {
+	const in = `{"auto":{"members":["a","b"],"strategies":["step?"],"min_verdicts":3,"unknown":"drop"}}`
+	var pools map[string]Pool
+	if err := json.Unmarshal([]byte(in), &pools); err != nil {
+		t.Fatal(err)
+	}
+	p := pools["auto"]
+	if on, shadow := p.Step(); !on || !shadow || p.MinVerdictsOrDefault() != 3 || p.Unknown != UnknownDrop {
+		t.Fatalf("pool = %+v", p)
+	}
+	if out, err := json.Marshal(pools); err != nil || string(out) != in {
+		t.Fatalf("marshal = %s, %v; want %s", out, err, in)
+	}
+	if on, _ := (Pool{}).Step(); on || (Pool{}).MinVerdictsOrDefault() != DefaultMinVerdicts {
+		t.Fatal("a plain Pool applies the step Strategy or has no default")
+	}
+	for bad, want := range map[string]string{
+		`{"auto": {"members": ["a"], "strategies": ["route"]}}`: `names strategy "route"`,
+		`{"auto": {"members": ["a"], "min_verdicts": -1}}`:      "min_verdicts",
+		`{"auto": {"members": ["a"], "unknown": "maybe"}}`:      `unknown "maybe"`,
+	} {
+		errs := poolCatalog(t, bad).checkPools(map[string]Recipe{"x/a.chat": {ID: "x/a.chat"}})
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), want) {
+			t.Errorf("%s: errors %v, want one with %q", bad, errs, want)
+		}
+	}
+}

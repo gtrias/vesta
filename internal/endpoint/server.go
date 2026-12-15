@@ -22,6 +22,7 @@ import (
 	"github.com/vestahq/vesta/internal/httpjson"
 	"github.com/vestahq/vesta/internal/peerapi"
 	"github.com/vestahq/vesta/internal/quota"
+	"github.com/vestahq/vesta/internal/roles"
 	"github.com/vestahq/vesta/internal/telemetry"
 )
 
@@ -60,13 +61,16 @@ type Speeds interface {
 type Deps struct {
 	Host    config.Host
 	Catalog *cookbook.Live
-	Manager Manager
-	Keys    Keys
-	Store   Recorder
-	Fleet   Fleet             // peers to forward to; nil means none
-	Speeds  Speeds            // serves /v1/vesta/measured to peers; nil answers 404
-	Room    func() fit.Report // what this Host says of its recipes: room verdict and install state; nil sends none
-	Control http.Handler      // the control API, for peers' /v1/vesta/control/ calls; nil answers 404
+	// CookbookDir is where the Cookbook's saved Auditions and Exams are, for the Pools' step Strategy; "" means no
+	// evidence, so that Strategy drops nothing (or, with "unknown": "drop", everything it may).
+	CookbookDir string
+	Manager     Manager
+	Keys        Keys
+	Store       Recorder
+	Fleet       Fleet             // peers to forward to; nil means none
+	Speeds      Speeds            // serves /v1/vesta/measured to peers; nil answers 404
+	Room        func() fit.Report // what this Host says of its recipes: room verdict and install state; nil sends none
+	Control     http.Handler      // the control API, for peers' /v1/vesta/control/ calls; nil answers 404
 	// RecipeFit reports whether a recipe can start on this Host's card right now, for the Pool's member choice;
 	// nil means every recipe passes.
 	RecipeFit func(r cookbook.Recipe) bool
@@ -98,6 +102,10 @@ type Server struct {
 
 	psMu sync.Mutex
 	ps   map[string]*psEntry // peer name -> its Ready recipes as last read (peerPS), guarded by psMu
+
+	evMu  sync.Mutex
+	evCat *cookbook.Catalog                          // the Catalog ev was read for
+	ev    map[string]map[string]roles.MemberEvidence // Pool -> member -> its evidence (stepEvidence), guarded by evMu
 }
 
 // New returns a Server for d.
@@ -107,7 +115,7 @@ func New(d Deps) *Server {
 		peers = peerapi.New()
 	}
 	return &Server{deps: d, upstream: http.DefaultClient, peers: peers, bodyLimit: maxBody,
-		bodyTimeout: d.Host.BodyTimeout(), cards: map[string]cardsCache{}, ps: map[string]*psEntry{}}
+		bodyTimeout: d.Host.BodyTimeout(), cards: map[string]cardsCache{}, ps: map[string]*psEntry{}, ev: map[string]map[string]roles.MemberEvidence{}}
 }
 
 // Handler returns the routes behind API-key auth.

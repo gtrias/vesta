@@ -42,6 +42,34 @@ week, which every other Pool leaves to it until the last day. A Provider member 
 now: Vesta serves no keyed Plan yet. A Cookbook with Provider members needs this `vesta` on every Host, since an older
 one cannot read them.
 
+### Choosing by what the step asks
+
+A Pool may carry the *step* Strategy, which keeps the members fit for what each request asks. The endpoint classifies a
+request by its shape, never its words: `tool` when it offers tools, else `reply`, and `short` below 100,000 tokens
+of context, else `long`: `tool-short`, `tool-long`, `reply-short`, `reply-long`, the groups an Audition samples. A member is
+*unfit* for a class when its saved Audition has at least `min_verdicts` judged pairs in that group and tied or won
+under 70 % of them; *fit* when it tied or won at least 70 %, or when a passing Exam covers it (an Exam judges whole tasks,
+so it fits every class). With less evidence a member is *unknown*. The Strategy drops only unfit members, and unknown
+ones too when `unknown` is `"drop"`. The Pool's own order still decides among those left, and a Pool never ends up
+empty: if every member would be dropped, all stay and the request's record says `none-fit`.
+
+```json
+{
+  "auto": {"members": ["inkling", "coder-3d"], "strategies": ["step"], "min_verdicts": 5, "unknown": "keep"}
+}
+```
+
+`strategies` is `["step"]`, or `["step?"]` for *shadow*: it classifies and records what it would drop, and drops
+nothing. Start in shadow, read `vesta pools`, then switch it on. `min_verdicts` defaults to 5 and `unknown` to `"keep"`. The
+omp extension asks `POST /v1/vesta/choose` with the step's shape too, so a Role's Choice (Provider members included)
+goes through the same test. Each request's record keeps its class and the members dropped (`?` before them in
+shadow), and `vesta pools` and the Pools view show, per member and class, what the evidence says, and per class
+the requests seen, those rerouted and how both ended (ok, error, cancelled).
+
+When the saved Auditions and Exams favour another order of a Pool's members (those fit for the most classes first, ties
+in your order), `vesta pools` adds an advice line and the Pools view offers *Apply proposed order*, which shows the
+change and, once confirmed, rewrites `vesta/pools.json` in the Cookbook and commits it. Nothing edits a Pool otherwise.
+
 The Pools view (`#view=pools`, and `&pool=NAME` for one Pool, which the Pool tag of a request in Recent requests links to)
 shows what each Pool decides, over the last 7 days and across the Fleet. All of it is what Vesta already records or
 computes from the Cookbook, the Plans' readings and the Fit; `GET /pools` carries it. Per Pool it shows:
