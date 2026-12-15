@@ -59,7 +59,8 @@ type StatusReply struct {
 	Evaluation bool `json:"evaluation"`
 	// CatalogError is the Cookbook or Registry commit serve refused to load, and what it uses instead, until a good one
 	// is swapped in; null when the Catalog in use is the current one.
-	CatalogError *cookbook.Refusal `json:"catalog_error"`
+	CatalogError *cookbook.Refusal     `json:"catalog_error"`
+	CookbookPull *cookbook.PullProblem `json:"cookbook_pull"`
 }
 
 // EventView is one telemetry event with the alias of its recipe.
@@ -222,6 +223,7 @@ func Status(d Deps) (StatusReply, error) {
 		Evaluation:  cookbook.Evaluation(d.Host.Cards, cat.Cards),
 
 		CatalogError: d.Catalog.Refusal(),
+		CookbookPull: d.Catalog.PullProblem(),
 	}
 	if reply.Claims == nil {
 		reply.Claims = []string{}

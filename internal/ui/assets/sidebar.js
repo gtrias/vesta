@@ -222,7 +222,18 @@ export function catalogNotice(refused) {
   };
 }
 
-function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDown) {
+// pullNotice is what the banner says when the Cookbook could not be pulled ({diverged, error, at}, as cookbook_pull).
+export function pullNotice(p) {
+  if (!p) return null;
+  return {
+    title: p.diverged ? "Cookbook diverged" : "Cookbook pull failed",
+    detail: p.diverged
+      ? "This Host's Cookbook has commits its upstream lacks, so it was not pulled. Rebase or merge it by hand."
+      : `${p.error || "git failed"}. The Cookbook is not updated from its upstream.`,
+  };
+}
+
+function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDown, pull) {
   const banner = $("banner");
   const lines = [];
   const notice = catalogNotice(refused);
@@ -234,6 +245,11 @@ function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDo
     lines.push(`<div class="t">Berth is stopped</div>
     <div class="s">Models cannot start until berthd runs again. ${esc(berthDown)}</div>
     <button type="button" class="btn" data-act="berth-start">Start Berth</button>`);
+  }
+  const pn = pullNotice(pull);
+  if (pn) {
+    lines.push(`<div class="t">${esc(pn.title)}</div>
+    <div class="s">${esc(pn.detail)}</div>`);
   }
   if (gpuUnusable) {
     lines.push(`<div class="t">GPU unusable</div>
@@ -301,7 +317,7 @@ export function renderState(state) {
     : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta doctor</code> on it to see what is missing.</p></div>`;
   if (keep) refocusCard($("models"), "alias", keep);
   renderUnits(state.units || []);
-  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept, state.berth_down || "");
+  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept, state.berth_down || "", state.cookbook_pull);
   refreshFree();
 }
 

@@ -11,7 +11,23 @@ import (
 type Live struct {
 	p       atomic.Pointer[Catalog]
 	refused atomic.Pointer[Refusal]
+	pull    atomic.Pointer[PullProblem]
 }
+
+// PullProblem is why the Cookbook's last automatic pull did not bring its upstream in (host.json's pull_cookbook):
+// the checkout has commits the upstream lacks (Diverged) or git failed (credentials, network). It is shown by the
+// metrics and the web UI until a pull succeeds.
+type PullProblem struct {
+	Diverged bool      `json:"diverged"`
+	Error    string    `json:"error"`
+	At       time.Time `json:"at"`
+}
+
+// SetPull records the outcome of a pull: a problem, or nil when it succeeded.
+func (l *Live) SetPull(p *PullProblem) { l.pull.Store(p) }
+
+// PullProblem returns the last pull's problem, or nil.
+func (l *Live) PullProblem() *PullProblem { return l.pull.Load() }
 
 // Refusal is a Catalog serve declined to use: the Cookbook and Registry commits that failed to load or to pass Check,
 // and what serve uses instead. The status, the metrics and the web UI show it until a good Catalog is swapped in.

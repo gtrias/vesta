@@ -130,7 +130,7 @@ On this Host's recipes on an engine profile, Edit opens the Draft editor (contex
 …); the launch they render shows as you type. "Save Draft" writes a Draft into the Cookbook, commits that one file and
 pushes it; "Save and Start" also starts it. A Draft without an alias answers on the endpoint to its recipe id
 (`rtx-5090-32gb/inkling-2-mini.basalt.256k.kv-int8`). Delete removes a Draft no alias points at, the same way. The
-other Host sees a Draft after `git pull` in its Cookbook.
+other Host sees a Draft after `git pull` in its Cookbook, or by itself within a minute when its `host.json` sets `pull_cookbook`.
 
 <figure class="vesta-shot"><a href="/docs/shots/drafts.png"><img class="shot" src="/docs/shots/drafts.png" width="1084" height="523" alt="The Draft editor on the inkling template: the context changed from its default, the launch preview highlighting the new argument, the Cookbook file the Draft will be, and Save Draft and Save and Start" loading="lazy" decoding="async"></a></figure>
 

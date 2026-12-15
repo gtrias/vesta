@@ -441,6 +441,9 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 	if o.WatchEvery > 0 {
 		g.run(func() { watcher.run(ctx, o.WatchEvery) })
 	}
+	if o.Host.PullCookbook {
+		g.run(func() { pullCookbook(ctx, o.Host.Cookbook, pullEvery, o.Catalog, watcher.check) })
+	}
 
 	go func() {
 		defer close(watchDone)
