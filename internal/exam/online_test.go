@@ -72,7 +72,10 @@ func TestProposeGroupsStrugglesBySessionInsideAnExamRepo(t *testing.T) {
 }
 
 func TestProposeMatchesASessionDirectoryThroughASymlink(t *testing.T) {
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir()) // as git prints a repo's path: no symlinks
+	if err != nil {
+		t.Fatal(err)
+	}
 	real := filepath.Join(root, "real")
 	if err := os.Mkdir(real, 0o755); err != nil {
 		t.Fatal(err)
