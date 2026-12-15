@@ -90,6 +90,9 @@ func (c *Catalog) CheckRecipe(r Recipe) []string {
 		msgs = append(msgs, checkArchive(l)...)
 	}
 	if l, ok := c.Launches[r.LaunchID()]; ok {
+		msgs = append(msgs, checkPythonReady(l)...)
+	}
+	if l, ok := c.Launches[r.LaunchID()]; ok {
 		if err := l.unsupported(); err != nil {
 			msgs = append(msgs, err.Error())
 		}
@@ -148,6 +151,7 @@ func (c *Catalog) checkTemplate(p Profile, r Recipe) []string {
 	if l.Archive != nil {
 		msgs = append(msgs, checkArchive(l)...)
 	}
+	msgs = append(msgs, checkPythonReady(l)...)
 	if len(p.Weights) == 0 {
 		msgs = append(msgs, fmt.Sprintf("native engine profile %s has no weights", p.ID))
 	} else if w := p.Weights[0].Repo + "@" + p.Weights[0].Revision; r.Weights != w {

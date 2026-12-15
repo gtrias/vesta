@@ -31,6 +31,9 @@ var browserRoutes = map[string]bool{
 	"POST /auditions/verdicts": true,
 	"POST /auditions/save":     true,
 
+	"GET /exams":            true,
+	"POST /exams/exercises": true,
+
 	"GET /install": true,
 }
 

@@ -291,6 +291,36 @@ vesta clients rename-roles
 
 `add` flags: `--harness HARNESS` (required). See [Connect a Harness](/docs/start/connect-a-harness/).
 
+### `vesta connect`
+
+```
+vesta connect [HARNESS...|--all] [--test] [--force]
+```
+
+Connects coding tools to this Host in one step: for each Harness it registers its Client when it has none (named after
+the Harness, or the one it already has), writes every Harness config (`clients sync`), checks them (`clients check`) and
+prints the command that starts the Harness with Vesta. HARNESS is `omp`, `claude-code` (or `claude`), `opencode`, `pi`,
+`codex`, `hermes` or `other`. Without names it takes the Harnesses found on `PATH`.
+
+| Start line | Harness |
+| --- | --- |
+| `omp --model vesta/ALIAS` | omp |
+| `claude --settings ~/.config/vesta/claude-code.settings.json` | Claude Code |
+| `opencode --model vesta/ALIAS` | OpenCode |
+| `pi --model vesta/ALIAS` | Pi |
+| `codex --profile vesta` | Codex |
+| `hermes`, then `/model custom:vesta:ALIAS` | Hermes Agent |
+
+ALIAS is the Cookbook's default alias, else its first. Flags: `--all` connects all six; `--test` sends one request to
+ALIAS with each connected Harness's own key and prints the answer, which starts the model when it is not running;
+`--force` writes the config of a Harness that is not on `PATH`, which is otherwise skipped with its install link.
+`connect other` makes a key-only Client named `other` and prints the base URL, the key file and a `curl` that uses it.
+
+It needs one alias: without one it fails and names `vesta try` and `vesta alias add`, and changes nothing. It exits 1
+when a Harness's check has an error, when a `--test` request does not answer, or when no Harness is found. `--json`
+prints a list of `{harness, status, client, added, start, then, install, base_url, key_path, curl, findings, test}`,
+`status` being `connected`, `skipped` or `failed`. See [Connect a Harness](/docs/start/connect-a-harness/).
+
 ### `vesta alias`
 
 ```
@@ -427,18 +457,29 @@ sign-in.
 vesta exam build --repo PATH [--repo PATH...] [--name main] [--since 90d] [--n 20] [--build CMD] [--test CMD]
                  [--timeout 600] [--replace]
 vesta exam probe --candidate MODEL [--client exam] [--url URL] [--timeout 120]
-vesta exam ls
+vesta exam attempt --candidate MODEL [--exam main] [--exercise ID...] [--attempts 3] [--mode both] [--wall 1200]
+                   [--turns 60] [--network] [--client exam] [--url URL] [--omp omp]
+vesta exam grade [--exam main] [--attempts FILE] [--judge MODEL] [--confirm-quota] [--force] [--check-timeout 600]
+                 [--judge-timeout 600] [--seed N]
+vesta exam add EXAM (--commit COMMIT | --pr N | --session ID | --base COMMIT --task TEXT) [--repo PATH]
+               [--reference COMMIT] [--task TEXT] [--check COMMAND] [--build COMMAND] [--kind KIND] [--timeout 600]
+vesta exam rm EXAM ID...
+vesta exam ls [EXAM]
 ```
 
-Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far only the builder
-and the Probe exist. `build` and `ls` run locally, not through the daemon, and read and write the Cookbook; `probe` calls the
-Host's endpoint.
+Exams decide whether a model may join a Role's Pool by whole tasks rather than single steps. So far the builder, the
+Probe, the Attempt runner, the grader and your own Exercises exist. `build`, `add`, `rm`, `ls` and `grade` run locally, not through the daemon, and read and write the
+Cookbook; `probe` and `attempt` call the Host's endpoint.
 
 | Subcommand | What it does |
 | --- | --- |
 | `build` | mines the merges of each repo, keeps those that pass the size, goal and kind filters, verifies each in a throwaway clone and writes the Exam to the Cookbook as `vesta/exams/<name>/`, committed when the Cookbook is a git repository |
 | `probe` | asks a model 20 scripted single turns with tools through the endpoint and reports tool-call accuracy and silent stops; exits 1 below the floor (90 % right, no silent stop), so no Exercise should run |
-| `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts; an Exercise file edited after the freeze is an error |
+| `attempt` | runs the Attempts of an Exam's Exercises through omp headless, in a clean shallow clone each, with wall and turn caps, in strict and forgiving mode; prints how each ended and, with `--json`, the diff it left. It does not grade |
+| `grade` | grades the Attempts `attempt --json` wrote: by running each Exercise's check in a clean clone with the merge's tests, or by a judge of another family (`accept`, `partial`, `fail`); lists the disagreements, the ungraded Attempts and 3 random judge-graded ones for a human |
+| `add` | adds one Exercise you choose to an Exam, from a commit, a merged pull request, an omp session or a task you write; verifies it like `build` does, prints what it verified, and saves the Exam as its next version (a new Exam starts at version 1), committed when the Cookbook is a git repository |
+| `rm` | takes Exercises out of an Exam, which becomes its next version; an Exam keeps at least one |
+| `ls` | lists the Exams of the Cookbook with their version, hash and Exercise counts, or with an Exam's name the Exercises of that Exam; an Exercise file edited after the freeze is an error |
 
 An Exercise is test-graded when its check fails at the parent with the merge's tests applied and passes at the merge,
 and judge-graded otherwise. A second `build` of the same set changes nothing; another set under the same name is refused
@@ -449,9 +490,37 @@ duration), `--n EXERCISES` (20), `--build COMMAND` (must pass at each parent; de
 `--test COMMAND` (the check; `{files}` stands for the merge's test files; default `go test` of the merge's test packages for a Go module, else the Exercise is
 judge-graded), `--timeout SECONDS` (600), `--replace`.
 
+`grade` flags: `--exam NAME` (`main`), `--attempts FILE` (the JSON array of `attempt --json`; `-` or none reads standard
+input), `--judge MODEL` (`provider/model` or `vesta/ALIAS`; required when an Exercise is judge-graded; refused when it shares a
+family or Provider with a candidate), `--confirm-quota` (a judge that is a Plan model spends that Plan's quota, so it is never
+used without this), `--force` (grade although the judge's Plan is ahead of Pace or out), `--check-timeout SECONDS` (600),
+`--judge-timeout SECONDS` (600), `--seed N` (the sample of the human-check list; default the time, and the output names it).
+An Attempt that changed nothing fails without a judge call; an invalid judge answer is asked for once more, then the Attempt is
+ungraded and counts as failed. A judge's accept on a failed check is a disagreement and goes on the list; the check decides.
+
+`add` takes exactly one entry point. `--commit COMMIT` makes the Exercise of a commit: its first parent is the start, its message the
+instructions and its diff, without the test files, the reference. `--pr N` is the same for merged pull request N, found with `gh`
+(its title and body are the instructions). `--session ID` takes an omp session (a unique part of its id, or the path of its file): its
+first message is the task, the last commit before it started the start and the last commit made while it ran the reference.
+`--base COMMIT --task TEXT` is a task you write, starting at that commit. None of them applies the size, goal and kind
+filters of `build`. Flags: `--repo PATH` (the current directory; for `--session`, the directory it ran in), `--reference COMMIT` (the
+commit that does a task you wrote, or replaces a session's fix), `--task TEXT` (the instructions; replaces the commit's or the
+session's), `--check COMMAND` (the check: it must fail at the start, with the reference's test files applied, and pass at the
+reference, which a task you wrote must name with `--reference`; `{files}` stands for those test files; if it does not hold, or there
+is no check and the reference changed no test, a judge grades the Exercise and the output says why), `--build COMMAND` (must pass at
+the start; default `go build ./...` for a Go module), `--kind fix|feature|refactor|docs` (default: guessed), `--timeout SECONDS`
+(600 for each build or check). An Exercise already in the Exam changes nothing; another under the same id is refused.
+`--json` prints `{exam, version, hash, exercises, id, kind, source, graded, verified, note, unchanged, commit}`.
+
 `probe` flags: `--candidate MODEL` (required; an alias or Pool the endpoint serves), `--client NAME` (`exam`; the Client whose
 key file `~/.config/vesta/keys/NAME.key` is sent, made by `vesta clients add NAME --harness other`), `--url URL` (default:
 this Host's listen address with `/v1`), `--timeout SECONDS` (120 per request; a model may need that long to load).
+
+`attempt` flags: `--candidate MODEL` (required), `--exam NAME` (`main`), `--exercise ID` (repeatable; default every Exercise),
+`--attempts N` (3 per Exercise and mode), `--mode strict|forgiving|both` (`both`; forgiving repairs the slips of local
+models' tool calls before omp's parser sees them), `--wall SECONDS` (1200) and `--turns N` (60) per Attempt, `--network`
+(let the tools reach the network; by default only the endpoint, through proxy variables), `--client`, `--url` and `--omp`
+(the Harness binary). Ctrl-C cancels and removes the running Attempt's directory and processes.
 
 ### `vesta audition`
 
@@ -536,7 +605,7 @@ vesta serve
 Runs the daemon: the endpoint on port 7700 (and every `listen` address), the control socket
 `~/.local/state/vesta/control.sock`, the web UI at `/ui/`. It takes no flags, refuses `--json`, and holds a lock so only
 one runs per user. It runs as the systemd user unit `vesta.service`, or on a Mac as the LaunchAgent `app.getvesta.vesta`; see
-[Set up a Host](/docs/start/set-up-a-host/).
+[Set up a Host](/docs/start/set-up-a-host-by-hand/).
 A Cookbook or Registry commit that fails to load does not stop it; the failure shows in `vesta ps` and `vesta metrics`.
 
 ### `vesta berth`

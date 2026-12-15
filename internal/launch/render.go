@@ -87,29 +87,39 @@ func renderHost(h config.Host, l cookbook.Launch, r cookbook.Recipe) (executor.S
 	if err := weights.Link(h, l, dir); err != nil {
 		return executor.Spec{}, err
 	}
-	engineDir, err := archiveDir(l)
+	engineDir, err := engineDirOf(l)
 	if err != nil {
 		return executor.Spec{}, err
 	}
-	argv := append([]string(nil), l.Command...)
-	for i, a := range argv {
+	expand := func(a string) string {
 		if nixOut != "" {
 			a = strings.ReplaceAll(a, "${nix}", nixOut)
 		}
 		if engineDir != "" {
 			a = strings.ReplaceAll(a, "${engine}", engineDir)
 		}
-		argv[i] = a
+		return a
+	}
+	argv := append([]string(nil), l.Command...)
+	for i, a := range argv {
+		argv[i] = expand(a)
 	}
 	// A bare Command[0] is resolved under Dir, not PATH, by design.
 	if !filepath.IsAbs(argv[0]) {
 		argv[0] = filepath.Join(dir, argv[0])
 	}
+	env := make(map[string]string, len(l.Env))
+	for k, v := range l.Env {
+		env[k] = expand(v)
+	}
 	spec := executor.Spec{
 		Name: r.Short(),
 		Argv: argv,
 		Dir:  dir,
-		Env:  envList(l.Env),
+		Env:  envList(env),
+	}
+	if l.Ready != nil {
+		spec.Ready = &executor.Ready{Health: l.Ready.Health, Model: l.Ready.Model, Warm: l.Ready.Warm}
 	}
 	if l.APIKey != nil {
 		if spec.APIKey, err = newKey(); err != nil {
@@ -169,17 +179,24 @@ func nixPath(l cookbook.Launch) (string, error) {
 	return out, nil
 }
 
-// archiveDir is the directory an archive launch's engine is unpacked in, or "" for a launch that is not one. Whether
-// vesta install unpacked it is the Host's Fit, which a start asks first.
-func archiveDir(l cookbook.Launch) (string, error) {
-	if l.Archive == nil {
-		return "", nil
+// engineDirOf is the directory an archive launch's engine is unpacked in, or a Python launch's environment is built
+// in, or "" for a launch that is neither. Whether vesta install made it is the Host's Fit, which a start asks first.
+func engineDirOf(l cookbook.Launch) (string, error) {
+	switch {
+	case l.Archive != nil:
+		_, sha, ok := l.ArchivePin()
+		if !ok {
+			return "", fmt.Errorf("%s: install %q pins no archive", l.ID, l.Install)
+		}
+		return mark.EngineDir(l.ID, sha), nil
+	case l.Python != nil:
+		sha, ok := l.PythonLock()
+		if !ok {
+			return "", fmt.Errorf("%s: python has no valid lock", l.ID)
+		}
+		return mark.EngineDir(l.ID, sha), nil
 	}
-	_, sha, ok := l.ArchivePin()
-	if !ok {
-		return "", fmt.Errorf("%s: install %q pins no archive", l.ID, l.Install)
-	}
-	return mark.EngineDir(l.ID, sha), nil
+	return "", nil
 }
 
 func renderContainer(h config.Host, l cookbook.Launch, r cookbook.Recipe) (executor.Spec, error) {

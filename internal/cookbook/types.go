@@ -78,6 +78,8 @@ type Launch struct {
 	Config     *LaunchConfig     `json:"config"`    // a file a container launch has mounted at config.at; a host launch with one is refused
 	Nix        *NixInstall       `json:"nix"`       // Vesta's own: the engine is a package of the Cookbook's flake
 	Archive    *ArchiveInstall   `json:"archive"`   // Vesta's own: the engine is a release archive pinned by sha256 in Install
+	Python     *PythonInstall    `json:"python"`    // Vesta's own: the engine is a Python environment built from a hash-locked requirements list
+	Ready      *ReadyProbe       `json:"ready"`     // Vesta's own: how Vesta tells the engine serves its model, when GET /v1/models does not say
 	APIKey     *APIKey           `json:"api_key"`   // Vesta's own: how the engine is told to require a key; nil starts it open
 	Resources  map[string]any    `json:"resources"` // the Registry's container limits (memory, memlock); Vesta applies none, so Catalog.Launch refuses one
 	Companion  map[string]any    `json:"companion"` // the Registry's second container; Vesta starts none, so Catalog.Launch refuses one
@@ -127,16 +129,47 @@ func (l Launch) ArchivePin() (url, sha string, ok bool) {
 	return url, sha, true
 }
 
+// adoptRegistryArchive makes a Registry Metal launch's plain `install: https://....tar.gz#sha256=<hex>` the archive kind,
+// as if it said `archive:` (the Registry is shared and read-only, ADR 0016, so Vesta adapts). Raw keeps the file as it
+// is, so the launch's pin does not change.
+func (l *Launch) adoptRegistryArchive() {
+	if l.Archive != nil || l.Nix != nil || l.Backend != "metal" || l.Kind != "host" {
+		return
+	}
+	url, frag, ok := strings.Cut(l.Install, "#")
+	if !ok || !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") || !strings.HasSuffix(url, ".tar.gz") ||
+		!sha256RE.MatchString(strings.TrimPrefix(frag, "sha256=")) || !strings.HasPrefix(frag, "sha256=") {
+		return
+	}
+	l.Install, l.Archive = "archive:"+l.Install, &ArchiveInstall{}
+}
+
+// ManualInstall is the command or note a host launch's install gives that Vesta does not run (a pip or shell hint), and
+// whether l is such a launch. vesta install refuses it and says to run the hint.
+func (l Launch) ManualInstall() (string, bool) {
+	if l.Kind != "host" || l.Nix != nil || l.Archive != nil || strings.TrimSpace(l.Install) == "" {
+		return "", false
+	}
+	for _, p := range []string{"file://", "http://", "https://", "nix:", "archive:"} {
+		if strings.HasPrefix(l.Install, p) {
+			return "", false
+		}
+	}
+	return strings.TrimSpace(l.Install), true
+}
+
 var sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// PrepareArgs is the preparation vesta install runs after the engine is in place: the Nix launch's or the archive
-// launch's, nil for neither.
+// PrepareArgs is the preparation vesta install runs after the engine is in place: the Nix, archive or Python launch's,
+// nil for none.
 func (l Launch) PrepareArgs() []string {
 	switch {
 	case l.Nix != nil:
 		return l.Nix.Prepare
 	case l.Archive != nil:
 		return l.Archive.Prepare
+	case l.Python != nil:
+		return l.Python.Prepare
 	}
 	return nil
 }

@@ -111,6 +111,7 @@ func Handler(d Deps) http.Handler {
 	plansRoutes(mux, d)
 	rolesRoutes(mux, d)
 	auditionRoutes(mux, d)
+	examRoutes(mux, d)
 	forwardRoutes(mux, d)
 	mux.HandleFunc("GET /stream", streamRoute(d))
 	pairRoutes(mux, d)

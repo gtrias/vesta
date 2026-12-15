@@ -160,11 +160,13 @@ const trim = (lines) => {
 
 /** Which README sections make which page. `from` is [heading level, heading]; `order` is the sidebar's. */
 export const readmePages = [
-  { dir: "start", slug: "overview", title: "Overview", order: 1, from: [[2, "How it fits together"]],
+  { dir: "start", slug: "quick-start", title: "Quick start", order: 1, from: [[2, "Quick start"]],
+    description: "What Vesta runs on, and the commands from nothing to a model answering your coding tool." },
+  { dir: "start", slug: "overview", title: "Overview", order: 2, from: [[2, "How it fits together"]],
     description: "What vesta serve does on a Host, and how Hosts, the Cookbook, the Registry and Berth fit together." },
-  { dir: "start", slug: "set-up-a-host", title: "Set up a Host", order: 2, from: [[2, "Set up a Host"]],
-    description: "Install vesta and Berth, write host.json, check the Host and start the service." },
-  { dir: "start", slug: "connect-a-harness", title: "Connect a Harness", order: 3, from: [[2, "Connect a Harness"]],
+  { dir: "start", slug: "set-up-a-host-by-hand", title: "Set up a Host by hand", order: 3, from: [[2, "Set up a Host by hand"]],
+    description: "Install vesta and Berth, write host.json, check the Host and start the service, one step at a time." },
+  { dir: "start", slug: "connect-a-harness", title: "Connect a Harness", order: 4, from: [[2, "Connect a Harness"]],
     description: "Register omp, Claude Code, OpenCode, Pi, Codex or Hermes as Clients and let Vesta write their config." },
   { dir: "guides", slug: "web-ui", title: "Web UI", order: 1, from: [[2, "Web UI"]],
     description: "Pair a device, read the Host's VRAM and Deployments, free the GPU." },
@@ -179,6 +181,8 @@ export const readmePages = [
     description: "Cloud Plans and their Pace, the Roles Harnesses ask for, and blind Auditions of candidate models." },
   { dir: "guides", slug: "operate", title: "Operate", order: 6, from: [[2, "Operate"]],
     description: "Metrics, measuring speed, a failing Cookbook commit, updating and moving a Host, retention." },
+  { dir: "guides", slug: "troubleshooting", title: "Troubleshooting", order: 7, from: [[2, "Troubleshooting"]],
+    description: "What each vesta doctor finding means and the command that fixes it." },
   { dir: "reference", slug: "settings", title: "Settings", order: 3, from: [[3, "Settings"]],
     description: "Every key of host.json and pace.json: default, range and what it sets." },
   { dir: "reference", slug: "cookbook-files", title: "Cookbook files and engine profiles", label: "Cookbook files", order: 4,

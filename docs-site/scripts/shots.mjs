@@ -226,6 +226,23 @@ export const shots = {
       return around(page, ["#view-roles"], 12);
     },
   },
+  // Plans, Roles and Auditions: the Exams view after adding a commit with a check to the Exam main.
+  exams: {
+    async run(page) {
+      await view(page, "exams");
+      await page.locator('.exam[data-exam="main"]').waitFor({ timeout: 15_000 });
+      await page.click("#view-exams button[data-add]");
+      await page.locator("#exam-add-form").waitFor({ timeout: 10_000 });
+      await page.fill("#ex-commit", "HEAD~1");
+      await page.fill("#ex-check", "grep -q fixed src.txt");
+      await page.click("#exam-add-go");
+      await page.locator("#exam-added").getByText("now version 3").waitFor({ timeout: 30_000 });
+      await page.locator("#toast.show").waitFor({ state: "hidden", timeout: 15_000 });
+      await settle(page);
+      return around(page, ["#view-exams"], 12);
+    },
+    after: (page) => page.click('[data-view="telemetry"]'),
+  },
   // Web UI: nvidia-smi cannot start NVML (the dev server's -gpu unusable): the banner says no card can be used and
   // why, with the two versions and the fix.
   unusable: {

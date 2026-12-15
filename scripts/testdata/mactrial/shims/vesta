@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# A fake vesta for scripts/mactrial_test.go: serve, one engine process (named llama-server) that dies with serve,
+# and canned answers for the commands the trial script runs. State is in $MT_FAKE.
+F=$MT_FAKE
+mkdir -p "$F"
+args=()
+for a in "$@"; do
+	[ "$a" = --json ] || args+=("$a")
+done
+set -- "${args[@]}"
+cmd=${1:-}
+shift || true
+echo "vesta $cmd $*" >>"$F/vesta.calls"
+
+serve_alive() { [ -f "$F/serve.pid" ] && kill -0 "$(cat "$F/serve.pid")" 2>/dev/null; }
+engine_alive() { [ -f "$F/engine.pid" ] && kill -0 "$(cat "$F/engine.pid")" 2>/dev/null; }
+need_serve() { serve_alive || { echo "vesta: cannot reach the control socket" >&2; exit 1; }; }
+
+case $cmd in
+serve)
+	echo $$ >"$F/serve.pid"
+	mkdir -p "$XDG_STATE_HOME/vesta"
+	: >"$XDG_STATE_HOME/vesta/control.sock"
+	{
+		echo "COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME"
+		for l in $(grep -o '"[0-9.]*:7700"' "$XDG_CONFIG_HOME/vesta/host.json" | tr -d '"'); do
+			echo "vesta $$ u 3u IPv4 0 0t0 TCP $l (LISTEN)"
+		done
+	} >"$F/lsof.out"
+	echo "vesta serve: up"
+	drain() {
+		echo "vesta serve: draining" 
+		[ ! -f "$F/engine.pid" ] || kill "$(cat "$F/engine.pid")" 2>/dev/null || true
+		rm -f "$F/serve.pid" "$F/lsof.out"
+		exit 0
+	}
+	trap drain TERM INT
+	while :; do sleep 0.1; done
+	;;
+ps)
+	need_serve
+	echo "NAME STATE"
+	;;
+clients)
+	mkdir -p "$XDG_CONFIG_HOME/vesta/keys"
+	echo "token" >"$XDG_CONFIG_HOME/vesta/keys/trial.key"
+	;;
+install)
+	echo "installed $1"
+	;;
+up)
+	need_serve
+	if grep -q 'app.getvesta.trial.dummy' "$XDG_CONFIG_HOME/vesta/host.json" 2>/dev/null && [ -f "$F/launchd/app.getvesta.trial.dummy.pid" ]; then
+		kill "$(cat "$F/launchd/app.getvesta.trial.dummy.pid")" 2>/dev/null || true
+		rm -f "$F/launchd/app.getvesta.trial.dummy.pid"
+	fi
+	if ! engine_alive; then
+		( exec -a "$XDG_DATA_HOME/vesta/engines/llama-server" sleep 600 ) >/dev/null 2>&1 </dev/null &
+		echo $! >"$F/engine.pid"
+		spid=$(cat "$F/serve.pid")
+		epid=$!
+		if [ -z "${MT_NO_GUARD:-}" ]; then
+			( while kill -0 "$spid" 2>/dev/null; do sleep 0.05; done; kill "$epid" 2>/dev/null ) >/dev/null 2>&1 </dev/null &
+		fi
+		cp "$MT_RAW/engine.log" "$F/engine.log"
+	fi
+	echo ready >"$F/deployment"
+	echo "up $1: ready"
+	;;
+down)
+	[ ! -f "$F/engine.pid" ] || kill "$(cat "$F/engine.pid")" 2>/dev/null || true
+	rm -f "$F/deployment"
+	;;
+metrics)
+	need_serve
+	state=stopped
+	cause=""
+	if [ -f "$F/deployment" ]; then
+		if engine_alive; then
+			state=ready
+		else
+			state=failed
+			cause="the engine exited: killed"
+		fi
+	fi
+	cat <<JSON
+{"host":"trial-mac","deployment":{"name":"d","state":"$state","cause":"$cause","log":"$F/engine.log"},
+ "sample":{"vram_used":2190000000,"vram_total":${MT_LIMIT:-11453246122},"deployment_vram":600000000,"util_pct":41,"power_w":3.2,"temp_c":45,"ram_used":9000000000,"ram_total":17179869184},
+ "memory":{"kind":"unified","label":"GPU memory","limit":${MT_LIMIT:-11453246122},"ram":17179869184}}
+JSON
+	;;
+fit)
+	need_serve
+	if [ "$1" = "${MT_BIG:-big-model}" ]; then
+		echo '{"recipe":"big","fits":"no","detail":"needs 40 GiB; the GPU memory limit is 10.7 GiB and the reserve 4 GiB of RAM"}'
+	else
+		echo '{"recipe":"small","fits":"yes","detail":"0.6 GiB of the 10.7 GiB GPU memory limit"}'
+	fi
+	;;
+host)
+	sub=${1:-}
+	shift || true
+	case $sub in
+	check)
+		echo "ok    host.json            read"
+		echo "ok    apple card           apple-m2-16gb (Apple M2, 16.0 GiB of memory)"
+		echo "ok    berth                not applicable on a local executor"
+		echo "warn  macmon               not found"
+		echo "ok    docker               not needed on this Host"
+		echo "host check: 4 ok, 1 warn, 0 error"
+		;;
+	add)
+		need_serve
+		echo "$1" >"$F/peer.add"
+		echo "added $1"
+		;;
+	rm)
+		need_serve
+		echo "$1" >"$F/peer.rm"
+		echo "removed $1"
+		;;
+	ls) echo "NAME STATE" ;;
+	esac
+	;;
+*)
+	echo "fake vesta: unknown command $cmd" >&2
+	exit 2
+	;;
+esac

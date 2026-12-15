@@ -1,5 +1,6 @@
-// Package mark is what vesta install leaves in a launch's run directory when it finishes: the Nix store path it built
-// or the archive it unpacked and the preparation it ran, or the container image it pulled. Install writes it last; a Host's Fit reads it to tell whether the launch is installed.
+// Package mark is what vesta install leaves in a launch's run directory when it finishes: the Nix store path it built,
+// the archive it unpacked or the Python environment it built from a lock, and the preparation it ran, or the container
+// image it pulled. Install writes it last; a Host's Fit reads it to tell whether the launch is installed.
 package mark
 
 import (
@@ -24,8 +25,9 @@ func RunDir(launchID string) string { return filepath.Join(config.StateDir(), "r
 // OutLink is the link to a launch's built package; it is the package's Nix gcroot.
 func OutLink(launchID string) string { return filepath.Join(config.StateDir(), "nix", launchID) }
 
-// EngineDir is where vesta install unpacks the archive a launch pins by sha256 (hex): one directory per pin, so an
-// engine of another build never overwrites the one a running Deployment uses.
+// EngineDir is where vesta install unpacks the archive a launch pins by sha256 (hex), or builds the Python environment
+// of the lock with that sha256: one directory per pin, so an engine of another build never overwrites the one a running
+// Deployment uses.
 func EngineDir(launchID, sha string) string {
 	return filepath.Join(config.DataDir(), "engines", launchID, sha[:12])
 }
@@ -35,6 +37,7 @@ func EngineDir(launchID, sha string) string {
 type Mark struct {
 	Out     string    `json:"out,omitempty"`
 	Archive string    `json:"archive,omitempty"` // an archive launch: the sha256 of the archive unpacked
+	Python  string    `json:"python,omitempty"`  // a Python launch: the sha256 of the lock its environment was built from
 	Prepare []string  `json:"prepare,omitempty"`
 	Image   string    `json:"image,omitempty"`
 	At      time.Time `json:"at"`

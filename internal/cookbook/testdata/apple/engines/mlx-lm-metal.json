@@ -1,0 +1,101 @@
+{
+  "id": "mlx-lm-metal",
+  "kind": "host",
+  "engine": "mlx-lm",
+  "backend": "metal",
+  "about": "mlx-lm 0.32.2 (mlx_lm server) on Apple Silicon (Metal), in a Python 3.12 environment built from the hash-locked requirements below, so a Mac needs no Nix and no Homebrew (macOS 14 or later: the mlx wheels). Serves MLX-format weights. Settings: ctx = context per slot (informational: mlx-lm has no context flag), seqs = parallel requests it decodes at once, extra = additional mlx_lm server arguments. Lock made with `uv lock` and `uv export --format requirements-txt --hashes` for sys_platform darwin and arm64 from mlx-lm==0.32.2; every line is one requirement.",
+  "python": {
+    "version": "3.12",
+    "lock": [
+      "annotated-doc==0.0.7 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0a30ef8f5322a4173720ae6712dc9a5e58f5a19868f3f167b4b5778db066c2b5 --hash=sha256:6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6",
+      "annotated-types==0.8.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7 --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+      "anyio==4.16.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+      "click==8.5.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 --hash=sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4",
+      "filelock==4.6.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091 --hash=sha256:b72b07931ad7e6033dd8c056d539727a97ada691de0b78cdc4c6cdc917fcc5c0",
+      "fsspec==2026.9.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0f08147951c8cb31d844c3547d631053b127863b60be04cf06e121333ee0e2fe --hash=sha256:8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+      "h11==0.16.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1 --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "hf-xet==1.8.2 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:64917f32e5e92494afec745d5cdaddf0cd9a3dbb7939eeb1b223c5a5e108457e --hash=sha256:bc5440eace7757dd6353bc93e55f8b22e3c3903f26373440fb70032758f0887f",
+      "httpcore2==2.18.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:102fedc5041ea203b7776445c5a3a41566d8225b030a4bb33cd9c7486645cd5e --hash=sha256:7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252",
+      "httpx2==2.18.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372 --hash=sha256:f88c9d269efd0b6ee4a8e646a58d2729e91deca8573c99b735de5c9623cb58d6",
+      "huggingface-hub==2.7.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6 --hash=sha256:b26eb4d291078cb7dfa29f7673e58c9656e2f6cdefb6af7ea409b2e372e52e4c",
+      "idna==3.22 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+      "jinja2==3.1.6 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d --hash=sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+      "kernels==0.19.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:86950bdaead9890c68e9e87aed507167590f46e55994d08e9061db9150b2c173 --hash=sha256:9b81d33859cd62c9a0f5686df4df8185da8f3d34e33d310a5f21dd2a0fe83ef7 --hash=sha256:a57a93e16cd04bc3c74f36713ad869e71c61fa47b7a246913171a3394419ce54",
+      "markdown-it-py==4.3.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa --hash=sha256:91a58fa5b72c71a40cf7177250fd767480d7a2bb3ac426ccfb76fb90305fdaaa",
+      "markupsafe==3.0.4 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0930db9bdc62d22944e10b066448bb65dc9abe9112880c7cab8da54db4284d5f --hash=sha256:2e9ad7dd851bf45fab9f75cbff4cb493fee9979e8d8c7c9c3ee119022518edd6",
+      "mdurl==0.1.2 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8 --hash=sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba",
+      "mlx==0.32.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:098dd442a2a60b5709cbbcce041d879af7cabcc6c1332dffbfb39685c4f787a4 --hash=sha256:2d6eb9f9253459670177caada380e6ff7bada9fadd86344ed02465d1d0fc6cef --hash=sha256:6f0173bd5e58f71f8067d9784a9e9f0fcff797bc7820d698afc07482fd4674e1 --hash=sha256:d3564cd8286642ce93d74f7a303899c15a45705278766a09c34fa155da4489c4",
+      "mlx-lm==0.32.2 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:1af8a92f6a141c3e2bf5b0369ac4464203a8e2189c47b9e40d3e921e5b3a1fe9 --hash=sha256:5c0991248cfff5872503d74f466d2532dd8cb7fb3670cb9be7a06d7305dadc04",
+      "mlx-metal==0.32.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:4d1803083d1d04092ebb0fdbc1e204bbc6c4c1ddce3732a2409b33ff3b04e26c --hash=sha256:4dc95a2960b5431ceb8f6a1bd7621449c09b71c43a4b864c92dbbf7ec8e01570 --hash=sha256:b63657c86bcdce634536717b2415464da7b944ef09134cb96e90b3dc8ad043eb --hash=sha256:c662c3543b9c5da2cbe121269cdf099d14447a48dac2d4d3e96965df3629c787",
+      "numpy==2.5.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf --hash=sha256:a3856a97e48ed8371c680fb04120b99fbcc29f2076ebe6dc3deb34f77947c5ca --hash=sha256:b96e9ee49ccbdb5676359f852a4497f7a9c5df6c377d8877f5330d6fd3ff42e4",
+      "packaging==26.4 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a",
+      "protobuf==7.37.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0d80590cc4d9a7b0ef96537fe9e4dcb5abc9219eea11c8f1db59156940a8ea68 --hash=sha256:34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f --hash=sha256:707d3e47a92fa0756dba406fef964afd19b43983dbeb95fda408c9915b78cd18",
+      "pydantic==2.14.4 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba",
+      "pydantic-core==2.50.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:1e740886083ff95530d694e6a3f09ed914bcf92a496d16acd307c6c3484fc36d --hash=sha256:851a78a30265bb203186fd0e19712c1a4431083eb5a1e1715f758a029cd8aa6e --hash=sha256:a9bcf23628860d5a90cacdc188ee3b7d0547a38eb985214f03e7002a6ca0e558",
+      "pygments==2.21.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9 --hash=sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c",
+      "pyyaml==6.0.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:0a4ff1cc504d5eb9d6b29df2b701379809d9a98a6d30c09a0ae135feb9b3b5f4 --hash=sha256:33484b3c959ab405a3b120f664b0d8eb6aeae302b4e3fe3eab0e558d9eac7b5c",
+      "regex==2026.12.10 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:3c9f1356cb41aa133e8975280eef9405223967ffd55d0f7601436f8768fa7b69 --hash=sha256:85c33bab61df950b78b0084d72bd1ef636da68aaab453bd7a9852d3cbdb98c0f --hash=sha256:a1a22e5105fe789e4046465a19eabbc1e78b6ee1a8ee9bf9fd92bbd59ab85ef9",
+      "rich==15.0.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb --hash=sha256:edd07a4824c6b40189fb7ac9bc4c52536e9780fbbfbddf6f1e2502c31b068c36",
+      "safetensors==0.8.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:c80201d22cbf405b80647a60ada77bba06c8fba2da2743ba1e89cdcc39a81f25 --hash=sha256:fabaf3e0f18a6618d9b36560682562157f77c2b71fcffc7b432be2baed9d753d",
+      "sentencepiece==0.2.3 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:21618ad31f0453a1ebf5ec58defed99758d54af0b670546ecac639ddd8b86fbd --hash=sha256:9b39b16b889c9d3be4f00f1a0a4283ee81ad8af745d48023e5ab18c724019c08",
+      "shellingham==1.5.4 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686 --hash=sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de",
+      "tokenizers==0.23.3 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:68649e97d5b43c44c031d8d848874a6eecae8f8fe40ea989aa777a5a83aca716 --hash=sha256:cded33237c77caeef62944d32aa9a7ef42bdce2b3497e18d137e072a8c4be438",
+      "tomlkit==0.15.3 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1 --hash=sha256:b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81",
+      "tqdm==4.70.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73 --hash=sha256:cefd0eca11b2a37a3aee776544d4f4ae913f02688135b5556b8788dfa474afc4",
+      "transformers==5.27.1 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:856be8089a0902c0f5e4fdeadd1b45ce214d91b1a4ade4fb7ad99d262e4e0c4f --hash=sha256:fa82934c056b7cbec8f5db14b2a9ed6ea80ca9e61594f35e434ce208ed5f3ca8",
+      "truststore==0.10.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
+      "typer==0.29.3 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:1fd37275046faecc86caa2e0e313978c10db71533fc0fe1a48f4e03a60efc23c --hash=sha256:8189a53bb9684dc551e0b61e71904b323214884f2eb14bfe71aa859ae980d10a",
+      "typing-extensions==4.16.0 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5",
+      "typing-inspection==0.4.5 ; platform_machine == 'arm64' and sys_platform == 'darwin' --hash=sha256:7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7 --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+    ],
+    "prepare": [
+      "mkdir",
+      "-p",
+      "${engine}/hf-hub"
+    ]
+  },
+  "ready": {
+    "health": "/health",
+    "model": "default_model",
+    "warm": true
+  },
+  "command": [
+    "${engine}/bin/python",
+    "-m",
+    "mlx_lm",
+    "server",
+    "--model",
+    "model",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18111",
+    "--decode-concurrency",
+    "${seqs}",
+    "--prompt-concurrency",
+    "${seqs}",
+    "--max-tokens",
+    "4096",
+    "${extra}"
+  ],
+  "env": {
+    "HF_HUB_OFFLINE": "1",
+    "HF_HUB_CACHE": "${engine}/hf-hub",
+    "PYTHONNOUSERSITE": "1"
+  },
+  "port": 18111,
+  "weights": [
+    {
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "at": "model",
+      "layout": "dir"
+    }
+  ],
+  "defaults": {
+    "ctx": 8192,
+    "seqs": 1,
+    "vision": false,
+    "extra": ""
+  }
+}

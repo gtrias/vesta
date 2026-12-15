@@ -140,7 +140,7 @@ func answer(h config.Host, cat *cookbook.Catalog, st *telemetry.Store, v Verdict
 		base.RAM = uint64(ramGiB * units.GiB)
 		base.Source, base.Registry = "registry", proof.Source
 		base.Detail = fmt.Sprintf("proven on this card by %s; launch needs %s RAM, %s disk",
-			proof.ID, units.GiBs(ramGiB), units.GiBs(diskGiB))
+			proof.ID, needText(ramGiB), needText(diskGiB))
 		if why := shortfall(h.Name, pl, v.room, v.here); why != "" {
 			base.Fits = "no"
 			base.Detail += "; " + why
@@ -221,6 +221,14 @@ func needGiB(l cookbook.Launch, key string) float64 {
 	n, _ := needs[key].(json.Number)
 	f, _ := n.Float64()
 	return f
+}
+
+// needText is a need the Cookbook states in GiB, "unknown" when it states none (never 0.0 GiB).
+func needText(g float64) string {
+	if g <= 0 {
+		return "unknown"
+	}
+	return units.GiBs(g)
 }
 
 func yesNo(b bool) string {
