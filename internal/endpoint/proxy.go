@@ -44,6 +44,14 @@ type applyFunc func(dialect.Dialect, map[string]any) (dialect.Edit, string, erro
 // proxy returns the handler for one API route. apply, when non-nil, returns the changes the model's dialect makes to
 // the request and the applied level; api labels the telemetry request.
 func (s *Server) proxy(api string, apply applyFunc) http.HandlerFunc {
+	return s.proxyFor(api, "", apply)
+}
+
+// proxyFor is proxy for a route that serves one Capability: want is cookbook.CapabilityImage or CapabilityTranscribe,
+// or "" for the routes of chat and the models the Catalog cannot tell apart, which refuse a model that declares
+// another. A transcription request is multipart/form-data, not JSON; its model is the form's "model" field.
+func (s *Server) proxyFor(api, want string, apply applyFunc) http.HandlerFunc {
+	multipart := want == cookbook.CapabilityTranscribe
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.stopping() {
 			notStarted(w, r)
@@ -54,7 +62,7 @@ func (s *Server) proxy(api string, apply applyFunc) http.HandlerFunc {
 		started := time.Now()
 		client := clientFrom(r.Context())
 
-		rb, ok := s.readRequest(w, r)
+		rb, ok := s.readRequest(w, r, multipart)
 		if !ok {
 			return
 		}
@@ -67,6 +75,10 @@ func (s *Server) proxy(api string, apply applyFunc) http.HandlerFunc {
 		cands, pool, step, err := s.resolve(r.Context(), client, model, rb)
 		if err != nil {
 			s.writeResolveError(w, r, err, client, model)
+			return
+		}
+		if err := checkCapability(cands, want, model); err != nil {
+			writeError(w, r, http.StatusBadRequest, err.Error())
 			return
 		}
 		label := clientLabel(client, r)
@@ -101,9 +113,29 @@ func (s *Server) proxy(api string, apply applyFunc) http.HandlerFunc {
 	}
 }
 
+// checkCapability refuses a request to a route that serves want for a model that serves something else: a chat or
+// embeddings route for an image or transcription model, or an image or transcription route for any other. A Pool's
+// members share one Capability (vesta cookbook check), so its first candidate speaks for all.
+func checkCapability(cands []candidate, want, model string) error {
+	have := cands[0].target.Offer.Capability()
+	switch {
+	case want == "" && (have == cookbook.CapabilityImage || have == cookbook.CapabilityTranscribe):
+		return fmt.Errorf("%q serves %s, not this API: use %s", model, have, capabilityRoute[have])
+	case want != "" && have != want:
+		return fmt.Errorf("%q does not serve %s: this route is for %s models", model, want, want)
+	}
+	return nil
+}
+
+// capabilityRoute is the route a Capability is served on.
+var capabilityRoute = map[string]string{
+	cookbook.CapabilityImage:      "POST /v1/images/generations",
+	cookbook.CapabilityTranscribe: "POST /v1/audio/transcriptions",
+}
+
 // readRequest reads the request body as a JSON object. It answers the error itself and reports false when the body is
 // too big, unreadable or not an object.
-func (s *Server) readRequest(w http.ResponseWriter, r *http.Request) (*reqBody, bool) {
+func (s *Server) readRequest(w http.ResponseWriter, r *http.Request, multipart bool) (*reqBody, bool) {
 	raw, err := s.readBody(w, r)
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -113,6 +145,14 @@ func (s *Server) readRequest(w http.ResponseWriter, r *http.Request) (*reqBody, 
 		}
 		writeError(w, r, http.StatusBadRequest, "read body: "+err.Error())
 		return nil, false
+	}
+	if multipart {
+		rb, err := parseMultipart(raw, r.Header.Get("Content-Type"))
+		if err != nil {
+			writeError(w, r, http.StatusBadRequest, "body must be multipart/form-data: "+err.Error())
+			return nil, false
+		}
+		return rb, true
 	}
 	rb, err := parseRequest(raw)
 	if err != nil {
@@ -310,7 +350,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request, client clients.
 	up.Header.Del("x-api-key")
 	up.Header.Del("Content-Length")
 	up.Header.Del("Accept-Encoding")
-	up.Header.Set("Content-Type", "application/json")
+	setBodyType(up.Header, r.URL.Path)
 	setRequestID(up.Header, q.RequestID)
 	if st.Key != "" {
 		up.Header.Set("Authorization", "Bearer "+st.Key)

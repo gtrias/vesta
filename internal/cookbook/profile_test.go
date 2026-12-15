@@ -305,3 +305,37 @@ func TestRenderRefusesConfigOnNativeProfile(t *testing.T) {
 		t.Fatalf("Render err = %v, want the config refused", err)
 	}
 }
+
+// A native engine profile that declares a Capability and a ready probe (an engine with no /v1/models) renders a launch
+// that carries both, and its Offer serves that Capability, not chat; an unknown Capability fails the check.
+func TestProfileCapabilityReachesTheOffer(t *testing.T) {
+	for capability, wantErr := range map[string]string{CapabilityTranscribe: "", "speech": `capability "speech"`} {
+		profile := strings.Replace(nativeProfileJSON, `"engine": "basalt",`,
+			`"engine": "whisper.cpp", "capability": "`+capability+`", "ready": {"health": "/health", "model": "whisper"},`, 1)
+		c, err := Load(writeTree(t, map[string]string{
+			"cards/nvidia/rtx-5090-32gb.json": cardJSON,
+			"engines/basalt-tpl.json":         profile,
+			"drafts/nvidia/rtx-5090-32gb/w.whisper.json": `{"model":"w","weights":"ccore/Model@` + testRev +
+				`","engine":"basalt-tpl@abc","set":{},"card":"rtx-5090-32gb","proof":[]}`,
+			"vesta/aliases.json":  `{"w": "rtx-5090-32gb/w.whisper"}`,
+			"vesta/dialects.json": `{"basalt-tpl": "basalt"}`,
+		}), "cookbook")
+		if err != nil {
+			t.Fatal(err)
+		}
+		msgs := c.CheckRecipe(c.Recipes[0])
+		if wantErr != "" {
+			if !strings.Contains(strings.Join(msgs, "\n"), wantErr) { // the draft's pin is also off; not what is tested
+				t.Errorf("check = %v, want one saying %q", msgs, wantErr)
+			}
+			continue
+		}
+		o, err := c.Offer("w", []string{"rtx-5090-32gb"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.Capability() != CapabilityTranscribe || o.Chats() || o.Launch.Ready == nil || o.Launch.Ready.Health != "/health" {
+			t.Errorf("offer: Capability %q, Chats %v, Ready %+v", o.Capability(), o.Chats(), o.Launch.Ready)
+		}
+	}
+}

@@ -127,6 +127,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/completions", s.proxy("completions", nil))
 	mux.HandleFunc("POST /v1/embeddings", s.proxy("embeddings", nil))
 	mux.HandleFunc("POST /v1/classify", s.proxy("classify", nil))
+	mux.HandleFunc("POST /v1/images/generations", s.proxyFor("images", cookbook.CapabilityImage, nil))
+	mux.HandleFunc("POST "+transcriptionsPath, s.proxyFor(apiTranscriptions, cookbook.CapabilityTranscribe, nil))
 	mux.HandleFunc("POST /v1/messages", s.proxy("messages", dialect.Dialect.Messages))
 	mux.HandleFunc("POST /v1/responses", s.proxy("responses", dialect.Dialect.Responses))
 	mux.HandleFunc("POST /v1/messages/count_tokens", s.proxy("count_tokens", nil))

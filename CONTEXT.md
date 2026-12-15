@@ -147,7 +147,7 @@ _Avoid_: cluster, swarm
 
 **Deployment**:
 One model in one engine process that Vesta runs on one Host through the Executor, with its state and its telemetry: a
-recipe, or a launch with no recipe behind it (an image or speech server).
+recipe, or a launch with no recipe behind it. An image or transcription model is a Deployment like any other: a Host runs one.
 _Avoid_: instance, running model, service
 
 **Engine key**:
@@ -257,7 +257,9 @@ _Avoid_: leftover, spare quota, excess
 
 **Capability**:
 A kind of work a Deployment serves: chat, embeddings, rerank, classification, image, speech-to-text or text-to-speech.
-Recipes and proofs exist for chat, embeddings and rerank only.
+A launch or engine profile declares `image` or `transcribe` (`capability`) and its model is served only on that route;
+a chat model is told by its Dialect and the rest are not classified. Recipes and proofs exist for chat, embeddings and
+rerank only; text-to-speech is not served.
 _Avoid_: modality, model type
 
 **Executor**:

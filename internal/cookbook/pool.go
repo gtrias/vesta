@@ -129,12 +129,40 @@ func (m PoolMember) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(m))
 }
 
-// Chats reports whether o is a chat model: its Dialect honours an effort level. Chat is the one Capability the
-// Catalog can tell apart from the others.
-func (o Offer) Chats() bool { return len(o.Dialect.Levels()) > 0 }
+// The Capabilities a launch or engine profile may declare. A launch that declares none serves chat when its Dialect
+// honours an effort level and is otherwise left unclassified (embeddings, rerank, classification).
+const (
+	CapabilityImage      = "image"      // POST /v1/images/generations
+	CapabilityTranscribe = "transcribe" // POST /v1/audio/transcriptions
+)
+
+// Chats reports whether o is a chat model: its Dialect honours an effort level, and its launch does not declare
+// another Capability.
+func (o Offer) Chats() bool { return o.Launch.Capability == "" && len(o.Dialect.Levels()) > 0 }
+
+// Capability is what o serves: its launch's declared Capability, else "chat" for a chat model, else "" for the
+// models the Catalog cannot tell apart.
+func (o Offer) Capability() string {
+	switch {
+	case o.Launch.Capability != "":
+		return o.Launch.Capability
+	case o.Chats():
+		return "chat"
+	}
+	return ""
+}
+
+// checkCapability says what is wrong with a launch's or profile's declared Capability, "" for nothing.
+func checkCapability(id, capability string) string {
+	switch capability {
+	case "", CapabilityImage, CapabilityTranscribe:
+		return ""
+	}
+	return fmt.Sprintf("launch %s: capability %q is not %q or %q", id, capability, CapabilityImage, CapabilityTranscribe)
+}
 
 // checkPools reports, per Pool in pools.json: a name that is also an Alias or names a recipe, no members, a member
-// listed twice, an Alias member that is not an Alias, Alias members that mix chat models with others, and a Provider
+// listed twice, an Alias member that is not an Alias, Alias members that mix Capabilities (chat, image, transcribe, other), and a Provider
 // member without a plan and a model, whose Plan plans.json does not declare or does not pay for its model, or whose
 // Plan has a key (Vesta serves no keyed Plan yet). byID holds every recipe; a member whose alias points at no recipe,
 // or at one it cannot offer, is the alias check's to report.
@@ -165,7 +193,7 @@ func (c *Catalog) checkPools(byID map[string]Recipe) []error {
 		if pool.Unknown != "" && pool.Unknown != UnknownKeep && pool.Unknown != UnknownDrop {
 			bad("has unknown %q: it is %q or %q", pool.Unknown, UnknownKeep, UnknownDrop)
 		}
-		var chat, other []string
+		byCap := map[string][]string{} // Capability -> the Alias members that serve it
 		seen := map[string]bool{}
 		for _, m := range c.Pools[name].Members {
 			if seen[m.String()] {
@@ -192,14 +220,21 @@ func (c *Catalog) checkPools(byID map[string]Recipe) []error {
 			if err != nil {
 				continue
 			}
-			if o.Chats() {
-				chat = append(chat, m.Alias)
-			} else {
-				other = append(other, m.Alias)
-			}
+			byCap[o.Capability()] = append(byCap[o.Capability()], m.Alias)
 		}
-		if len(chat) > 0 && len(other) > 0 {
-			bad("mixes chat models (%s) with others (%s)", strings.Join(chat, ", "), strings.Join(other, ", "))
+		if len(byCap) > 1 {
+			var kinds []string
+			for _, k := range []string{"chat", CapabilityImage, CapabilityTranscribe, ""} {
+				if len(byCap[k]) == 0 {
+					continue
+				}
+				name := k
+				if name == "" {
+					name = "other"
+				}
+				kinds = append(kinds, fmt.Sprintf("%s models (%s)", name, strings.Join(byCap[k], ", ")))
+			}
+			bad("mixes %s", strings.Join(kinds, " with "))
 		}
 	}
 	return errs

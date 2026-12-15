@@ -312,10 +312,13 @@ or `x-api-key: KEY`.
 | --- | --- |
 | `GET /v1/models`, `GET /v1/models/{id}` | the models this Host serves: its aliases that resolve on its cards, and its Pools |
 | `POST /v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/classify` | OpenAI-style inference |
+| `POST /v1/images/generations` | an image model: the engine profile declares `capability: "image"` |
+| `POST /v1/audio/transcriptions` | a speech-to-text model (`capability: "transcribe"`); the request is `multipart/form-data` and its `model` field names the model |
 | `POST /v1/messages`, `/v1/messages/count_tokens` | Anthropic-style inference |
 | `POST /v1/responses` | the OpenAI Responses API |
 
-A request names a model: an alias, a Pool or a full recipe id. The endpoint starts that model if it is not running,
+A model that declares a `capability` answers only its own route, and every other route refuses it with a 400 that names
+the right one (as these two refuse a chat model). A request names a model: an alias, a Pool or a full recipe id. The endpoint starts that model if it is not running,
 forwards the request to the Host that runs it, and translates reasoning effort into the engine's
 [Dialect](/docs/concepts/glossary/#dialect). Every reply carries the request's id in `X-Request-Id` and `Request-Id`; an
 engine's own id is kept as `X-Engine-Request-Id`. A refused start is a 409 with `x-should-retry: false`, so the OpenAI and
