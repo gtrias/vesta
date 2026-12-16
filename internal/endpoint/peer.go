@@ -156,12 +156,7 @@ func (s *Server) peerRequest(r *http.Request, p fleet.Peer, client clients.Clien
 	if err != nil {
 		return nil, fmt.Errorf("build peer request: %w", err)
 	}
-	up.Header = r.Header.Clone()
-	stripHop(up.Header)
-	for _, name := range []string{"Authorization", "x-api-key", "Content-Length", "Accept-Encoding", originHeader,
-		poolHeader, poolReasonHeader, ifActiveHeader} {
-		up.Header.Del(name)
-	}
+	up.Header = upstreamHeader(r, originHeader, poolHeader, poolReasonHeader, ifActiveHeader)
 	up.Header.Set("Authorization", "Bearer "+token)
 	up.Header.Set(originHeader, client.Name)
 	setForwardedFor(up.Header, r, client)
