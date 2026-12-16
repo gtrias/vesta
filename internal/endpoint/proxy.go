@@ -344,12 +344,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request, client clients.
 		writeError(w, r, http.StatusInternalServerError, "build upstream request: "+err.Error())
 		return
 	}
-	up.Header = r.Header.Clone()
-	stripHop(up.Header)
-	up.Header.Del("Authorization")
-	up.Header.Del("x-api-key")
-	up.Header.Del("Content-Length")
-	up.Header.Del("Accept-Encoding")
+	up.Header = upstreamHeader(r)
 	setBodyType(up.Header, r.URL.Path)
 	setRequestID(up.Header, q.RequestID)
 	if st.Key != "" {
@@ -482,6 +477,20 @@ func setForwardedFor(h http.Header, r *http.Request, c clients.Client) {
 // answered it.
 var hopHeaders = []string{"Connection", "Keep-Alive", "Proxy-Authorization", "Proxy-Connection", "Te", "Trailer",
 	"Transfer-Encoding", "Upgrade", "Expect"}
+
+// upstreamHeader copies r's headers for a request to an engine or peer, less the hop-by-hop headers, the caller's
+// credentials, the body length and encoding (both are set again by the transport), and any header in drop.
+func upstreamHeader(r *http.Request, drop ...string) http.Header {
+	h := r.Header.Clone()
+	stripHop(h)
+	for _, name := range []string{"Authorization", "x-api-key", "Content-Length", "Accept-Encoding"} {
+		h.Del(name)
+	}
+	for _, name := range drop {
+		h.Del(name)
+	}
+	return h
+}
 
 // stripHop removes the hop-by-hop headers from h, including any that its Connection header names.
 func stripHop(h http.Header) {
