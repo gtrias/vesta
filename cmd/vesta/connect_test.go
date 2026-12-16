@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/vestahq/vesta/internal/clients"
 	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
 )
 
 // connectFixture is a Host with the alias m, a control socket that keeps Clients in the real registry and answers
@@ -299,6 +301,47 @@ func TestConnectRefusesWhatItDoesNotKnow(t *testing.T) {
 	for _, args := range [][]string{{"vim"}, {"--all", "omp"}, {"--nope"}} {
 		if _, err := runConnectOut(args...); !errors.Is(err, errUsage) {
 			t.Errorf("connect %v: err = %v, want a usage error", args, err)
+		}
+	}
+}
+
+// The Get started card lists every Harness of connect and `other`: found when its program is on PATH, connected when a
+// Client of that Harness holds a key.
+func TestStartTools(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	keys, err := clients.OpenKeys(config.ConfigDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := keys.Add("omp", "omp"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := keys.Add("other", "other"); err != nil {
+		t.Fatal(err)
+	}
+	prev := lookPath
+	t.Cleanup(func() { lookPath = prev })
+	lookPath = func(bin string) (string, error) {
+		if bin == "omp" || bin == "claude" {
+			return "/bin/" + bin, nil
+		}
+		return "", exec.ErrNotFound
+	}
+	got := map[string]control.StartTool{}
+	for _, tool := range startTools() {
+		got[tool.Harness] = tool
+	}
+	if len(got) != len(connectHarnesses)+1 {
+		t.Fatalf("%d tools, want every Harness and other: %v", len(got), got)
+	}
+	for name, want := range map[string]control.StartTool{
+		"omp":         {Harness: "omp", Found: true, Connected: true, Command: "vesta connect omp"},
+		"claude-code": {Harness: "claude-code", Found: true, Command: "vesta connect claude-code"},
+		"codex":       {Harness: "codex", Command: "vesta connect codex"},
+		"other":       {Harness: "other", Found: true, Connected: true, Command: "vesta connect other"},
+	} {
+		if got[name] != want {
+			t.Errorf("%s = %+v, want %+v", name, got[name], want)
 		}
 	}
 }

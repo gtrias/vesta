@@ -13,8 +13,11 @@ import (
 const (
 	KindUnified   = "unified"
 	KindDedicated = "dedicated"
-	LabelUnified  = "GPU memory"
-	LabelVRAM     = "VRAM"
+	// KindNone is a Host with no GPU to count memory of: no card in host.json, or only CPU cards.
+	KindNone     = "none"
+	LabelUnified = "GPU memory"
+	LabelVRAM    = "VRAM"
+	LabelNone    = "memory"
 )
 
 // Memory is what a Host's memory comes to. Limit and Reserve are 0 on a Host that is not Unified.
@@ -127,4 +130,23 @@ func Unified(h config.Host, cards map[string]cookbook.Card) bool {
 		}
 	}
 	return false
+}
+
+// NoGPU reports whether h has no GPU: host.json names no card, or every card it names that the Catalog knows has the
+// cpu backend. A card the Catalog does not know counts as a GPU, so a typo is not read as a CPU Host.
+func NoGPU(h config.Host, cards map[string]cookbook.Card) bool {
+	for _, id := range h.Cards {
+		if c, ok := cards[id]; !ok || (c.Backend != "cpu" && c.Vendor != "cpu") {
+			return false
+		}
+	}
+	return true
+}
+
+// ViewOf is the "memory" object of /status for h: kind "none" when h has no GPU, else m's.
+func ViewOf(m Memory, noGPU bool) View {
+	if noGPU {
+		return View{Kind: KindNone, Label: LabelNone}
+	}
+	return m.View()
 }

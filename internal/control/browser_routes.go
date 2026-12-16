@@ -42,14 +42,15 @@ var browserRoutes = map[string]bool{
 	"GET /exams/runs/review": true,
 	"POST /exams/runs/save":  true,
 
-	"GET /install": true,
+	"GET /install":  true,
+	"POST /install": true,
+	"GET /start":    true,
 }
 
 // peerOnlyRoutes are the control routes the CLI calls and the web UI does not: they run on this Host (the CLI's
 // socket) and on a peer (vesta --host, through /forward), but no browser reaches them.
 var peerOnlyRoutes = map[string]bool{
 	"POST /auditions/import": true,
-	"POST /install":          true,
 	"DELETE /install":        true,
 }
 

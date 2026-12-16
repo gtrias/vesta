@@ -39,6 +39,7 @@ import (
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/fleet"
 	"github.com/vestahq/vesta/internal/gpumem"
+	"github.com/vestahq/vesta/internal/install"
 	"github.com/vestahq/vesta/internal/nvml"
 	"github.com/vestahq/vesta/internal/pairing"
 	"github.com/vestahq/vesta/internal/quota"
@@ -154,13 +155,15 @@ var fixtureModels = map[string]any{
 
 // A fixture is the state the dev server starts in. full is the Fleet of three peers with models and a day of history;
 // trio is the Fleet of two peers, one of them down (dev, dev-peer, dev-down), as a three-Host home Fleet looks;
-// single is one Host that runs its models and knows no peer; empty is one Host with no recipe, no history and no
-// peer: the first run of a Host before its Cookbook holds anything that fits its cards.
+// single is one Host that runs its models and knows no peer; empty is one Host with one recipe it never installed (the
+// first model to try), no history and no peer: the first run of a Host. nogpu is that Host without a GPU.
 const (
 	fixtureFull   = "full"
 	fixtureTrio   = "trio"
 	fixtureSingle = "single"
 	fixtureEmpty  = "empty"
+	// fixtureNoGPU is empty on a Host with no GPU: host.json names no card, and the Cookbook has recipes for other cards.
+	fixtureNoGPU = "nogpu"
 	// fixtureMac is single on an Apple Silicon Mac: a unified-memory card, 32 GiB of RAM and a 21.3 GiB GPU memory limit.
 	fixtureMac = "mac"
 	// fixtureCPU is single on a CPU evaluation Host: the card is the machine's CPU (backend cpu, no memory of its own).
@@ -185,7 +188,7 @@ func recipesOf(fixture string) []fleetRecipe {
 	switch fixture {
 	case fixtureEmpty:
 		return nil
-	case fixtureSingle, fixtureMac, fixtureCPU:
+	case fixtureSingle, fixtureMac, fixtureCPU, fixtureNoGPU:
 		var own []fleetRecipe
 		for _, r := range fleetRecipes {
 			if r.card == cardID {
@@ -199,7 +202,7 @@ func recipesOf(fixture string) []fleetRecipe {
 
 var (
 	listen   = flag.String("addr", listenAddr, "listen address")
-	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory), cpu (single on a CPU evaluation Host) or empty (one Host, nothing to run)")
+	fixture  = flag.String("fixture", fixtureFull, "starting state: full, trio (this Host, one peer, one down), single (one Host, no peers), mac (single on an Apple Silicon Mac: unified memory), cpu (single on a CPU evaluation Host), empty (one Host, one model to install, no history) or nogpu (empty on a Host without a GPU)")
 	claimAt  = flag.Duration("claim-at", 0, "start a fake claim this long after boot; 0 never starts one")
 	claimFor = flag.Duration("claim-for", 20*time.Second, "how long a fake claim holds the cards")
 	berth    = flag.String("berth", "ok", "state of berthd: ok or down (the Host-level \"Berth is stopped\" banner, until its Start button is pressed)")
@@ -263,8 +266,8 @@ func main() {
 	if !slices.Contains([]string{gpuOK, gpuUnusable}, *gpu) {
 		log.Fatalf("-gpu %q: want %s or %s", *gpu, gpuOK, gpuUnusable)
 	}
-	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty, fixtureMac, fixtureCPU}, *fixture) {
-		log.Fatalf("-fixture %q: want %s, %s, %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureMac, fixtureCPU, fixtureEmpty)
+	if !slices.Contains([]string{fixtureFull, fixtureTrio, fixtureSingle, fixtureEmpty, fixtureMac, fixtureCPU, fixtureNoGPU}, *fixture) {
+		log.Fatalf("-fixture %q: want %s, %s, %s, %s, %s, %s or %s", *fixture, fixtureFull, fixtureTrio, fixtureSingle, fixtureMac, fixtureCPU, fixtureEmpty, fixtureNoGPU)
 	}
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -315,10 +318,13 @@ func engineHandler(name string, ready *atomic.Bool) http.Handler {
 // fixture says how much of that to write: the empty fixture has the card and nothing to run on it, the single one
 // leaves out the peers' cards, recipes and alias.
 func writeFixtures(root, exe string, portBase int, fixture string) error {
+	if fixture == fixtureNoGPU {
+		fixture = fixtureSingle // the Cookbook of a Host with no card is the Registry's: recipes for the cards it knows
+	}
 	aliases, dialects := map[string]string{}, map[string]string{}
 	known := fixtureModels
 	if fixture == fixtureEmpty {
-		known = map[string]any{}
+		known = map[string]any{starterModel.model: starterMeta}
 	}
 	files := map[string]any{
 		filepath.Join("cards", cardID+".json"): map[string]any{
@@ -377,6 +383,10 @@ func writeFixtures(root, exe string, portBase int, fixture string) error {
 			"proof":   []map[string]any{{"at": "2026-11-20", "tps": r.tps, "prefill": r.tps * 12, "reported": r.reported}},
 		}
 		dialects[r.launchID()] = "basalt"
+	}
+	if fixture == fixtureEmpty {
+		writeStarter(files, exe, portBase)
+		dialects[starterModel.launchID()] = "basalt"
 	}
 	for _, m := range fakeModels {
 		if fixture == fixtureEmpty {
@@ -510,7 +520,7 @@ func run() error {
 	if err := writeFixtures(cookbookDir, exe, portBase, *fixture); err != nil {
 		return err
 	}
-	if *fixture != fixtureEmpty {
+	if !firstRun(*fixture) {
 		if _, err := seedExams(dir, cookbookDir); err != nil {
 			return err
 		}
@@ -552,7 +562,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if *fixture != fixtureEmpty {
+	if !firstRun(*fixture) {
 		if err := seed(st, time.Now()); err != nil {
 			return err
 		}
@@ -563,17 +573,22 @@ func run() error {
 		}
 	}
 
-	h := config.Host{Name: host, Cookbook: cookbookDir, Cards: []string{cardID}, Store: filepath.Join(dir, "store"), Yield: []string{"idol-demo.service"}}
+	cards := []string{cardID}
+	if *fixture == fixtureNoGPU {
+		cards = nil
+	}
+	h := config.Host{Name: host, Cookbook: cookbookDir, Cards: cards, Store: filepath.Join(dir, "store"), Yield: []string{"idol-demo.service"}}
 	if err := writeStore(h.Store); err != nil {
 		return err
 	}
-	var machine fit.Machine
+	var machine fit.Machine = fakeNixMachine{fit.Real}
 	if macFixture {
-		machine = macMachine{fit.Real}
+		machine = macMachine{machine}
 	}
 	ex := newFakeExec(*claimAt, *claimFor)
 	ex.berthDown.Store(*berth == "down")
 	mgr := deploy.New(h, liveCat, ex, st)
+	mgr.SetMachine(machine)
 	mgr.SetYielder(newFakeYielder(*fixture))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -613,7 +628,8 @@ func run() error {
 	}
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
-		Usage: usage, Sampler: sampler, Machine: machine, Daemon: ex,
+		Usage: usage, Sampler: sampler, Machine: machine, Daemon: ex, Installer: install.New(ctx, h, liveCat, fakeNix{}),
+		Start:    startFake(h, liveCat, machine, st, keys, *fixture),
 		ExamRuns: exam.NewRunner(ctx, cookbookDir, fakeExamEnv{delay: 120 * time.Millisecond, cat: liveCat.Current})})
 	if err != nil {
 		return err

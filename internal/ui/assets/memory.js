@@ -13,6 +13,8 @@ export function memoryOf(reply) {
 }
 
 export const isUnified = (mem) => mem.kind === "unified";
+// isNone says the Host has no GPU (no card, or only CPU cards): it has no memory to meter.
+export const isNone = (mem) => mem.kind === "none";
 
 let current = DEDICATED;
 // hostMemory is the memory of the Host on screen (the Host view; the Fleet view reads each Host's own).

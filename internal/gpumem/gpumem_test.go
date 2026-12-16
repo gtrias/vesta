@@ -65,3 +65,32 @@ func TestLimitIsClampedToRAM(t *testing.T) {
 		t.Errorf("sysctl: %d", got)
 	}
 }
+
+// A Host has no GPU when it names no card or only CPU cards; a card the Catalog does not know counts as a GPU, so a
+// misspelt card is not read as a CPU Host. The view says kind "none" then, else the memory's own.
+func TestNoGPU(t *testing.T) {
+	cards := map[string]cookbook.Card{
+		"cpu":     {Backend: "cpu"},
+		"cpu2":    {Vendor: "cpu"},
+		"rtx":     {Backend: "nvidia", VRAMGB: 24},
+		"m3-24gb": {Backend: "metal", Match: cookbook.CardMatch{UnifiedMemory: true}},
+	}
+	for _, c := range []struct {
+		cards []string
+		want  bool
+	}{
+		{nil, true}, {[]string{"cpu"}, true}, {[]string{"cpu", "cpu2"}, true},
+		{[]string{"rtx"}, false}, {[]string{"cpu", "rtx"}, false}, {[]string{"m3-24gb"}, false}, {[]string{"typo"}, false},
+	} {
+		if got := NoGPU(config.Host{Cards: c.cards}, cards); got != c.want {
+			t.Errorf("NoGPU(%v) = %v, want %v", c.cards, got, c.want)
+		}
+	}
+	mem := Of(config.Host{}, false, 0, 0)
+	if v := ViewOf(mem, true); v.Kind != KindNone || v.Label != LabelNone {
+		t.Errorf("view of a Host with no GPU = %+v", v)
+	}
+	if v := ViewOf(mem, false); v.Kind != KindDedicated || v.Label != LabelVRAM {
+		t.Errorf("view of a Host with a card = %+v", v)
+	}
+}

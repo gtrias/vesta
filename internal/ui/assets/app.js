@@ -3,7 +3,7 @@
 import { ApiError, describeFailure, get, post, openStream, setHost, setUnauthorizedHandler } from "./api.js";
 import { setAliases } from "./colors.js";
 import { esc } from "./format.js";
-import { memoryOf, setHostMemory } from "./memory.js";
+import { isNone, memoryOf, setHostMemory } from "./memory.js";
 import { initSidebar, renderState, renderSample, setHostLabel, clearRail, showFleetRail } from "./sidebar.js";
 import { initCharts, fetchWindow, applyWindow, failWindow, setModels, addSample, addEvent, addRequest, restyleCharts } from "./charts.js";
 import { REQUEST_CAP, initRequests, renderRequests, renderRequestsFailure, prependRequest, setRequestAliases } from "./requests.js";
@@ -14,6 +14,7 @@ import { initExams, showExams, hideExams, setExamsHost } from "./exams.js";
 import { FLEET, buildHash, hostNote, messageHTML, openList, pageHead, parseHash, renderHostNote, renderSwitcher, titleOf, unknownHostNote } from "./hosts.js";
 import { initFleet, showFleet, hideFleet, pauseFleet, resumeFleet, setFleetWindow, restyleFleet } from "./fleet.js";
 import { STALE_SECONDS, createHold, mergeCursor, quietSeconds, resumeFrom, rowsCursor, staleStep } from "./liveness.js";
+import { initStart, loadStart, setStartHost, startModels } from "./getstarted.js";
 import { initContours } from "./contours.js";
 import { initTheme } from "./theme.js";
 
@@ -275,6 +276,7 @@ function applyState(state) {
   setModels(state.models);
   setRequestAliases(state.models);
   setModelsKept(state.units);
+  startModels(state.models);
   modelsStateChanged();
 }
 
@@ -290,10 +292,19 @@ function paintRequests(requests, error) {
 // paintMemoryWords says "GPU memory" for a unified Host and "VRAM" for any other, in the headings the page prints once.
 function paintMemoryWords(mem) {
   setHostMemory(mem);
+  paintHostKind(mem);
   const h = $("vram-h");
   h.firstChild.textContent = `${mem.label} over time `;
   $("vram-chart").setAttribute("aria-label", `${mem.label} over time`);
   $("meter-k").textContent = `${mem.label} now`;
+}
+
+// paintHostKind shows a Host with no GPU as one: no memory meter, no Free the GPU, no VRAM chart, and a note saying why.
+function paintHostKind(mem) {
+  const none = isNone(mem);
+  for (const id of ["meter-panel", "free-wrap", "vram-panel"]) $(id).hidden = none;
+  $("host-kind").hidden = !none;
+  $("rail-vram").hidden = none;
 }
 
 function applyStatus(status) {
@@ -621,6 +632,7 @@ async function loadHost() {
   setRolesHost();
   setExamsHost();
   setPoolsHost();
+  setStartHost();
   clearRail();
   showMessage("");
   setLive("info", "Connecting…");
@@ -645,6 +657,7 @@ async function loadHost() {
   if (gen !== app.gen) return;
   // A newer stream that already showed its own snapshot is not overwritten with this older one.
   if (!app.loaded || seq === app.streamSeq) showSnapshot(snap);
+  loadStart().catch(() => {});
   if (app.view === "models") app.viewLoad = showModels();
   if (app.view === "pools") app.viewLoad = showPools();
   if (app.view === "roles") app.viewLoad = showRoles();
@@ -660,6 +673,7 @@ async function loadFleet(gen) {
   setRolesHost();
   setExamsHost();
   setPoolsHost();
+  setStartHost();
   showMessage("");
   paintHost();
   const status = await get("/status"); // this Host's: the colour map and its name
@@ -818,6 +832,7 @@ async function start() {
   initPools({ notify, fail });
   initRoles({ notify, fail });
   initExams({ notify, fail });
+  initStart({ notify, fail });
   setUnauthorizedHandler(onUnauthorized);
   paintWindow();
   paintView();

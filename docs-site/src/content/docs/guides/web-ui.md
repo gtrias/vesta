@@ -14,13 +14,28 @@ vesta ui pair deck
 
 The command prints a URL and a QR code. Open the URL on the device within 10 minutes; the code works once. The device
 then holds a `web` client cookie, valid for a year. Pairing the same name again replaces its cookie. Remove a device with
-`vesta clients rm deck`; it loses access within about 2 seconds.
+`vesta clients rm deck`; it loses access within about 2 seconds. The URL names an address the device can reach: a tailnet
+or LAN address of `listen` comes before a loopback one. When `listen` holds only loopback addresses the command says so:
+open the link on the Host itself, or from another machine through `ssh -L 7700:127.0.0.1:7700 HOST`.
 
 **Telemetry.** The page shows the Host's VRAM with GPU power, temperature, load and host RAM, its Deployments with Start and
 Stop, the speed and first-token charts, and the recent requests. The table filters by Local or Provider, Host and Pool,
 shows the newest 20 and 20 more on request, and opens a row to its detail: the request id, the Client and the Host that
 forwarded it, the Pool's decision, tokens and speeds. The Pool in a row links to the Pools view. A run of repeated failed
 starts is one marker with its count.
+
+**Get started.** A Host that has served no request starts its Telemetry with a **Get started** card of four steps, each with
+its state: the Host healthy (`vesta doctor`'s summary, and each blocking finding with its fix), a model installed (the recipe
+`vesta suggest` picks, an **Install and start** button that installs it with its progress and starts it, and the same as a
+command to copy), a tool connected (the Harnesses `vesta connect` found, and the command) and the first request (a `curl`
+with the key). The card goes away with the first request the Host answers, or when you press Dismiss, and does not come
+back in that browser.
+
+<figure class="vesta-shot"><a href="/docs/shots/get-started.png"><img class="shot" src="/docs/shots/get-started.png" width="1440" height="900" alt="The Get started card on a Host that has served nothing: the Host is healthy, the second step suggests a model with its download and proven speed and an Install and start button, then the steps to connect a tool and send the first request" loading="lazy" decoding="async"></a></figure>
+
+**A Host with no GPU.** With no card in `host.json`, or only CPU cards, the page shows no memory meter, no VRAM chart and no
+Free the GPU, and says it has no GPU in their place. Its Models view, when no recipe of the Registry is proven on its cards,
+names them and the closest cards that have recipes.
 
 **Fleet.** The first entry of the Host switcher shows every Host at once: a card per Host in the rail, a VRAM chart per Host,
 the speed charts and one requests table. Local answers get the speed tiles and the charts. Calls to a Provider that the

@@ -88,6 +88,26 @@ export async function postOn(peer, path, body = {}) {
 }
 export const del = (path) => request("DELETE", path);
 
+// currentHost is the peer on screen ("" for this Host), where a call made now goes.
+export const currentHost = () => host;
+
+const INSTALL_RUNNING = new Set(["fetching", "pulling", "building", "preparing"]);
+const INSTALL_POLL_MS = 1000;
+
+// installOn installs recipe on peer ("" for this Host) and resolves with the install's final status ("done" or
+// "failed"), asking for its phase every second; onStatus sees each status, the first one included. A call that fails
+// (the install is refused, the Host stops answering) rejects.
+export async function installOn(peer, recipe, onStatus = () => {}) {
+  let st = await postOn(peer, "/install", { model: recipe });
+  onStatus(st);
+  while (INSTALL_RUNNING.has(st.phase)) {
+    await new Promise((resolve) => setTimeout(resolve, INSTALL_POLL_MS));
+    st = (await send("GET", hostPath(peer, `/install?model=${encodeURIComponent(recipe)}`))).data;
+    onStatus(st);
+  }
+  return st;
+}
+
 // clockOffset estimates how far a Host's clock is ahead of this browser's, in seconds, from the Date header of its
 // reply and when the call was sent and answered (ms). Date has whole seconds, so half a second is added. No header: 0.
 export function clockOffset(date, sentMs, receivedMs) {

@@ -13,13 +13,15 @@ The commands, in order: `vesta models` lists what this Host's card can run, `ves
 
 `vesta install MODEL` makes a recipe ready to start on this Host, and follows the install's log; Ctrl-C stops
 following, `vesta install --cancel MODEL` stops the install. Until it has run, the recipe does not start (`vesta up
---force` included) and the Models view tags it "Not installed".
+--force` included) and the Models view tags it "Not installed" and puts an **Install** button on its row, which does the same and follows it in toasts. A start
+the Host refuses because the recipe is not installed offers "Install and start"; a start refused because the card's memory
+cannot be read says so in the words of `vesta doctor` instead of judging a card of 0.0 GiB.
 
 It fetches the recipe's weights into the store, checks every file against the hash of the pinned commit, and then pulls
 or builds the engine. Where the files come from, how a Nix, archive or Python engine is installed, and what the install
 checks on the disk are in [Engines and weights](/docs/guides/engines-and-weights/).
 
-<figure class="vesta-shot"><a href="/docs/shots/not-installed.png"><img class="shot" src="/docs/shots/not-installed.png" width="1060" height="297" alt="A recipe this Host never installed in the Models view: its row is tagged Not installed, has no Start, and its launch says to run vesta install there" loading="lazy" decoding="async"></a></figure>
+<figure class="vesta-shot"><a href="/docs/shots/not-installed.png"><img class="shot" src="/docs/shots/not-installed.png" width="1060" height="297" alt="A recipe this Host never installed in the Models view: its row is tagged Not installed, has an Install button and no Start, and its launch says to run vesta install there" loading="lazy" decoding="async"></a></figure>
 
 ## Start and stop
 

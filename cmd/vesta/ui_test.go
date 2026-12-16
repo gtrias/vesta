@@ -176,3 +176,30 @@ func TestUIPairWithoutURLsIsError(t *testing.T) {
 		t.Fatalf("err %v, want a no-pairing-URL error", err)
 	}
 }
+
+// A Host that listens on loopback only says so, with the tunnel to the port the URL names; one with a reachable
+// address does not.
+func TestUIPairSaysWhenLoopbackOnly(t *testing.T) {
+	pair := func(loopback bool, url string) string {
+		fakeControl(t, map[string]http.HandlerFunc{
+			"POST /ui/pair": func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewEncoder(w).Encode(control.PairReply{Name: "deck", URLs: []string{url},
+					Expires: time.Now().Add(time.Minute), LoopbackOnly: loopback})
+			},
+		})
+		var out bytes.Buffer
+		if err := uiPair([]string{"deck"}, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	s := pair(true, "http://127.0.0.1:7711/ui/pair#code=abc")
+	for _, want := range []string{"loopback only", "ssh -L 7711:127.0.0.1:7711 HOST"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("loopback output lacks %q:\n%s", want, s)
+		}
+	}
+	if s := pair(false, "http://100.64.0.1:7700/ui/pair#code=abc"); strings.Contains(s, "loopback") {
+		t.Errorf("a reachable Host is called loopback only:\n%s", s)
+	}
+}

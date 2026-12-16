@@ -79,7 +79,7 @@ func metrics(ctx context.Context, d Deps, window string, since time.Time) (Metri
 		GPULost:     gpuLost(d),
 		GPUUnusable: gpuUnusable(d),
 		Aliases:     []string{},
-		Memory:      hostMemory(d).View(),
+		Memory:      memoryView(d),
 		Speeds:      map[string]telemetry.Speed{},
 		Window:      window,
 

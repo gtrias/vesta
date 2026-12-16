@@ -392,6 +392,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		Drafts:    drafts,
 		Reload:    watcher.reload,
 		Installer: install.New(ctx, o.Host, o.Catalog, install.NixRunner{}),
+		Start:     (&startReader{}).Read,
 
 		Harnesses:    o.Harnesses,
 		FleetChanged: syncHarnesses,

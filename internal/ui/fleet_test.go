@@ -141,7 +141,7 @@ func TestHostAPIForwardsToThePeer(t *testing.T) {
 	mustStatus(t, u.do(http.MethodGet, "/ui/api/hosts/vicuna/status", "", nil), http.StatusUnauthorized)
 	mustStatus(t, u.do(http.MethodPost, "/ui/api/hosts/vicuna/hosts", "{}", csrf, c), http.StatusNotFound)
 	mustStatus(t, u.do(http.MethodPost, "/ui/api/hosts/vicuna/auditions/import", "{}", csrf, c), http.StatusNotFound)
-	mustStatus(t, u.do(http.MethodPost, "/ui/api/hosts/vicuna/install", "{}", csrf, c), http.StatusNotFound)
+	mustStatus(t, u.do(http.MethodDelete, "/ui/api/hosts/vicuna/install", "", csrf, c), http.StatusNotFound)
 	mustStatus(t, u.do(http.MethodGet, "/ui/api/hosts/nobody/status", "", nil, c), http.StatusNotFound)
 	// This Host's own name serves locally.
 	rec = u.do(http.MethodGet, "/ui/api/hosts/alpaca/status", "", nil, c)

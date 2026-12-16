@@ -128,3 +128,25 @@ func TestPairRouteRejectsNameOwnedByOtherHarness(t *testing.T) {
 		t.Fatalf("web client re-pair: status %d, want 200", rec.Code)
 	}
 }
+
+// A Host that listens on loopback only says so; one with a tailnet or LAN address does not.
+func TestPairRouteSaysWhenLoopbackOnly(t *testing.T) {
+	for _, c := range []struct {
+		listen   []string
+		loopback bool
+	}{
+		{[]string{"127.0.0.1:7700"}, true},
+		{[]string{"127.0.0.1:7700", "0.0.0.0:7701"}, true},
+		{[]string{"127.0.0.1:7700", "100.64.0.1:7700"}, false},
+	} {
+		mux, _, _ := pairMux(t, c.listen...)
+		rec := postPair(t, mux, `{"name":"deck"}`)
+		var reply PairReply
+		if err := json.Unmarshal(rec.Body.Bytes(), &reply); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%v: %d %s", c.listen, rec.Code, rec.Body)
+		}
+		if reply.LoopbackOnly != c.loopback {
+			t.Errorf("%v: loopback_only = %v, want %v", c.listen, reply.LoopbackOnly, c.loopback)
+		}
+	}
+}

@@ -12,11 +12,13 @@ import (
 )
 
 // PairReply is what POST /ui/pair returns: the client name the code is for, one pairing URL per reachable
-// listen address (non-loopback first), and when the code expires.
+// listen address (non-loopback first), when the code expires, and whether the Host listens on loopback only.
 type PairReply struct {
 	Name    string    `json:"name"`
 	URLs    []string  `json:"urls"`
 	Expires time.Time `json:"expires"`
+	// LoopbackOnly is true when every URL is a loopback address: no other device reaches them.
+	LoopbackOnly bool `json:"loopback_only"`
 }
 
 // pairRoutes registers POST /ui/pair. It is reached only over the control socket: the UI's allowlist does not
@@ -44,7 +46,7 @@ func pairRoutes(mux *http.ServeMux, d Deps) {
 				return
 			}
 		}
-		addrs, err := reachableListen(d.Host.Listen)
+		addrs, loopbackOnly, err := reachableListen(d.Host.Listen)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err)
 			return
@@ -54,13 +56,14 @@ func pairRoutes(mux *http.ServeMux, d Deps) {
 		for _, a := range addrs {
 			urls = append(urls, "http://"+a+"/ui/pair#code="+code)
 		}
-		httpjson.Write(w, http.StatusOK, PairReply{Name: req.Name, URLs: urls, Expires: expires})
+		httpjson.Write(w, http.StatusOK, PairReply{Name: req.Name, URLs: urls, Expires: expires, LoopbackOnly: loopbackOnly})
 	})
 }
 
-// reachableListen returns the concrete listen addresses, non-loopback first. Wildcards (empty host, 0.0.0.0, ::)
-// are skipped because no other device can reach them by that address.
-func reachableListen(listen []string) ([]string, error) {
+// reachableListen returns the concrete listen addresses, non-loopback first (a tailnet or LAN address is the one
+// another device reaches), and whether only loopback ones are left. Wildcards (empty host, 0.0.0.0, ::) are skipped
+// because no other device can reach them by that address.
+func reachableListen(listen []string) (addrs []string, loopbackOnly bool, err error) {
 	var lan, loop []string
 	for _, a := range listen {
 		host, _, err := net.SplitHostPort(a)
@@ -77,9 +80,9 @@ func reachableListen(listen []string) ([]string, error) {
 			lan = append(lan, a)
 		}
 	}
-	addrs := append(lan, loop...)
+	addrs = append(lan, loop...)
 	if len(addrs) == 0 {
-		return nil, errors.New("no listen address to pair with: every configured address is a wildcard")
+		return nil, false, errors.New("no listen address to pair with: every configured address is a wildcard")
 	}
-	return addrs, nil
+	return addrs, len(lan) == 0, nil
 }

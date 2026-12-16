@@ -377,9 +377,10 @@ the endpoint as the Client `try` and prints the answer and its speed. It needs t
 vesta ui pair NAME
 ```
 
-Prints a pairing URL (one per reachable listen address) and a QR code for a browser. Open the URL within 10 minutes; the
-code works once. The device then holds a `web` Client cookie, valid for a year. Pairing the same name replaces its
-cookie; `vesta clients rm NAME` revokes it within about 2 seconds. `--json` prints `{name, urls, expires}`. See
+Prints a pairing URL (one per reachable listen address, a tailnet or LAN address before a loopback one) and a QR code for
+a browser. When `listen` holds no address another device reaches, it says so and names the `ssh -L` tunnel. Open the URL
+within 10 minutes; the code works once. The device then holds a `web` Client cookie, valid for a year. Pairing the same name replaces its
+cookie; `vesta clients rm NAME` revokes it within about 2 seconds. `--json` prints `{name, urls, expires, loopback_only}`. See
 [Web UI](/docs/guides/web-ui/).
 
 ### `vesta peer`

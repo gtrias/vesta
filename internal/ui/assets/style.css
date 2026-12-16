@@ -1347,3 +1347,27 @@ tr.open { background: var(--tint); }
   #views button { padding: 0 4px; font-size: 11px; letter-spacing: .04em; min-width: 0; }
 }
 #pools-body > .panel { padding: 22px 0 28px; border-top: 1px solid var(--border); }
+
+/* Get started: the first-run card on top of Telemetry. Four steps; the first open one is the one to do. */
+.view > .getstarted { padding: 20px 22px 22px; margin-bottom: 22px; border: 1px solid color-mix(in oklch, var(--accent) 45%, var(--border)); border-radius: var(--radius-md); }
+.getstarted .panel-head { margin-bottom: 4px; }
+.gs-lead { margin: 0 0 14px; }
+.gs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.gs-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; opacity: .72; }
+.gs-step.now, .gs-step.done { opacity: 1; }
+.gs-mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-xs); font-weight: 700; border: 1px solid var(--border); color: var(--muted); }
+.gs-step.now .gs-mark { border-color: var(--accent); color: var(--accent); }
+.gs-step.done .gs-mark { background: var(--success); border-color: var(--success); color: var(--bg); }
+.gs-title { margin: 3px 0 4px; font-size: var(--text-sm); font-weight: 600; }
+.gs-p { margin: 0 0 8px; font-size: var(--text-xs); color: var(--fg-2); text-wrap: pretty; overflow-wrap: anywhere; }
+.gs-p code { color: var(--fg); }
+.gs-findings { margin: 0 0 8px; padding-left: 18px; font-size: var(--text-xs); color: var(--fg-2); display: grid; gap: 6px; }
+.gs-fix { color: var(--warn); }
+.gs-error { color: var(--danger); }
+.gs-act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
+.gs-cmd { display: flex; align-items: center; gap: 8px; max-width: 100%; margin: 0 0 8px; padding: 4px 4px 4px 10px; background: var(--tint); border-radius: var(--radius-sm); }
+.gs-cmd code { flex: 1; min-width: 0; font-size: var(--text-xs); color: var(--fg); overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 560px) { .view > .getstarted { padding: 16px; } }
+
+/* A Host without a GPU says so where the memory meter would be. */
+.hostkind .fine { margin: 6px 0 0; text-wrap: pretty; }
