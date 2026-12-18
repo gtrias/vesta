@@ -9,6 +9,7 @@ import (
 
 	"github.com/vestahq/vesta/internal/config"
 	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/executor"
 	"github.com/vestahq/vesta/internal/fit"
 	"github.com/vestahq/vesta/internal/telemetry"
 )
@@ -185,27 +186,40 @@ func TestRequestsOnASharedCardAreFlagged(t *testing.T) {
 
 func TestSharedCardRecordsNoPeakAtReady(t *testing.T) {
 	m, ex := groupManager(t, 30, map[string]uint64{coder: 10})
-	ex.usage[coder], ex.usage[inkl] = 10*gib, 7*gib
+	ex.usage[coder] = 10 * gib
+	// inkling's engine holds memory once it starts (not before, or Reconcile would take it for an orphan).
+	render := m.render
+	m.render = func(h config.Host, c *cookbook.Catalog, r cookbook.Recipe) (executor.Spec, string, error) {
+		if r.Short() == inkl {
+			ex.mu.Lock()
+			ex.usage[inkl] = 7 * gib
+			ex.mu.Unlock()
+		}
+		return render(h, c, r)
+	}
 	ensure(t, m, "coder-3d")
 	// inkling has no peak: seed one so it may share, then check the ready event it records beside coder has no VRAM.
 	if err := m.st.AddEvent(telemetry.Event{At: time.Now(), Host: m.host.Name, Deployment: inkl, Recipe: cardGB + inkl, Kind: telemetry.KindRequested}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.st.AddEvent(telemetry.Event{At: time.Now(), Host: m.host.Name, Deployment: inkl, Recipe: cardGB + inkl, Kind: telemetry.KindReady, VRAM: 12 * gib}); err != nil {
+	if err := m.st.AddSample(telemetry.Sample{At: time.Now(), Host: m.host.Name, Deployment: inkl, DeploymentVRAM: 12 * gib, Holders: 1}); err != nil {
 		t.Fatal(err)
 	}
 	ensure(t, m, "inkling")
-	evs, err := m.st.EventsBetween(m.host.Name, time.Time{}, time.Now().Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var last telemetry.StoredEvent
-	for _, e := range evs {
-		if e.Deployment == inkl && e.Kind == telemetry.KindReady && e.At.After(last.At) {
-			last = e
+	var ready *telemetry.StoredEvent
+	waitFor(t, "inkling's ready event", func() bool {
+		evs, err := m.st.EventsBetween(m.host.Name, time.Time{}, time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if last.VRAM != 0 {
-		t.Fatalf("ready event beside another Deployment recorded VRAM %d, want 0 (unknown)", last.VRAM)
+		for _, e := range evs {
+			if e.Deployment == inkl && e.Kind == telemetry.KindReady {
+				ready = &e
+			}
+		}
+		return ready != nil
+	})
+	if ready.VRAM != 0 {
+		t.Fatalf("ready event beside another Deployment recorded VRAM %d, want 0 (unknown)", ready.VRAM)
 	}
 }
