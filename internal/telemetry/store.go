@@ -340,3 +340,18 @@ func (s *Store) LeastOther(host string, since time.Time) (uint64, error) {
 	}
 	return uint64(other), nil
 }
+
+// OtherBetween returns the least VRAM other processes held on host's card in the samples, of either resolution, taken
+// from at or after from and before to: each sample's usage less its deployment's, 0 when they hold it all. ok is false
+// when there is no such sample. A Deployment's own bytes are not the shared card's (ADR 0021) here, so on a shared card
+// the figure runs high; it is a trend, not a fit.
+func (s *Store) OtherBetween(host string, from, to time.Time) (other uint64, ok bool, err error) {
+	var n int
+	var least sql.NullInt64
+	err = s.read.QueryRow(`SELECT COUNT(*), MIN(MAX(vram_used - deployment_vram, 0)) FROM samples
+		WHERE host = ? AND at >= ? AND at < ?`, host, from.UnixMilli(), to.UnixMilli()).Scan(&n, &least)
+	if err != nil {
+		return 0, false, fmt.Errorf("telemetry: other between: %w", err)
+	}
+	return uint64(least.Int64), n > 0, nil
+}

@@ -51,6 +51,7 @@ var errNoVision = errors.New("takes no images")
 type candidate struct {
 	target   fleet.Target
 	reason   string
+	why      string // for a poolFallback member, why this Host could not start its own
 	ifActive bool
 }
 

@@ -170,7 +170,7 @@ func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cook
 		if len(yielded) > 0 {
 			why += " (stopped " + strings.Join(yielded, ", ") + ", which was not enough)"
 		}
-		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "card", cardContestedError{key: key, why: why})
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "card", NewCardContested(key, why))
 	}
 	if err := m.ensureLogDir(); err != nil {
 		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "logdir", fmt.Errorf("create log dir: %w", err))

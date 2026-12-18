@@ -89,6 +89,9 @@ func (s *Server) forwardPool(w http.ResponseWriter, r *http.Request, c candidate
 	if c.ifActive {
 		set[ifActiveHeader] = "1"
 	}
+	if c.why != "" {
+		set[poolWhyHeader] = c.why
+	}
 	up, err := s.peerRequest(r, p, client, out, set)
 	if err != nil {
 		return false, nil

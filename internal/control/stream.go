@@ -47,6 +47,7 @@ type streamState struct {
 	GPUUnusable  string            `json:"gpu_unusable"`
 	BerthDown    string            `json:"berth_down"`
 	CatalogError *cookbook.Refusal `json:"catalog_error"`
+	Foreign      *ForeignVRAM      `json:"foreign"`
 }
 
 // streamCursor is the pair of ids a stream has sent up to: the newest event and the newest request. Every message of
@@ -187,7 +188,7 @@ func (s *streamConn) sendRows() error {
 
 // sendState sends the state message when its JSON differs from the last one sent.
 func (s *streamConn) sendState(reply StatusReply) error {
-	payload, err := json.Marshal(streamState{Models: reply.Models, Claims: reply.Claims, Held: reply.Held, Units: reply.Units, GPULost: reply.GPULost, GPUUnusable: reply.GPUUnusable, BerthDown: reply.BerthDown, CatalogError: reply.CatalogError})
+	payload, err := json.Marshal(streamState{Models: reply.Models, Claims: reply.Claims, Held: reply.Held, Units: reply.Units, GPULost: reply.GPULost, GPUUnusable: reply.GPUUnusable, BerthDown: reply.BerthDown, CatalogError: reply.CatalogError, Foreign: reply.Foreign})
 	if err != nil {
 		return err
 	}

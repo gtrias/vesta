@@ -12,13 +12,16 @@ import (
 	"testing"
 
 	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
 	"github.com/vestahq/vesta/internal/preflight"
+	"github.com/vestahq/vesta/internal/telemetry"
 )
 
 func hostCheckFake(t *testing.T, missing string) {
 	t.Helper()
-	old := hostCheckEnv
-	t.Cleanup(func() { hostCheckEnv = old; jsonOut = false })
+	old, oldForeign := hostCheckEnv, foreignVRAM
+	foreignVRAM = func() *control.ForeignVRAM { return nil } // no daemon answers: never the real socket
+	t.Cleanup(func() { hostCheckEnv, foreignVRAM = old, oldForeign; jsonOut = false })
 	hostCheckEnv = func() preflight.Env {
 		return preflight.Env{
 			LookPath: func(f string) (string, error) {
@@ -200,5 +203,22 @@ func TestHostCheckReportsTheDriverLibraryMismatch(t *testing.T) {
 	// The line is longer than a terminal, so it wraps: compare the words.
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), strings.Join(strings.Fields(want), " ")) {
 		t.Fatalf("output:\n%s\nwant the line %q", out.String(), want)
+	}
+}
+
+// Card memory that processes outside Vesta hold, and that keeps growing, is a warning that names the holders.
+func TestDoctorWarnsAboutForeignCardMemory(t *testing.T) {
+	fixture(t, `{"l": "basalt"}`)
+	hostCheckFake(t, "")
+	foreignVRAM = func() *control.ForeignVRAM {
+		return &control.ForeignVRAM{Held: 16 << 30, Grew: 10 << 30, Window: "24h", Holders: []telemetry.Holder{{PID: 1, Name: "gnome-shell", Bytes: 16 << 30}}}
+	}
+	var out bytes.Buffer
+	_ = runDoctor(nil, &out)
+	got := strings.Join(strings.Fields(out.String()), " ")
+	for _, want := range []string{"warn card memory: processes outside Vesta hold 16.0 GiB of card memory, 10.0 GiB more than 24h ago; the largest: gnome-shell 16.0 GiB"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output %q lacks %q", got, want)
+		}
 	}
 }

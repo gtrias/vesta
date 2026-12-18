@@ -233,7 +233,20 @@ export function pullNotice(p) {
   };
 }
 
-function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDown, pull) {
+// foreignNotice is what the banner says about card memory held outside Vesta ({held, grew, window, blocked, holders}, as
+// GET /status carries it as foreign): a title and a detail naming the largest holders, or null when there is no warning.
+export function foreignNotice(f, word = "VRAM") {
+  if (!f) return null;
+  const holders = (f.holders || []).map((h) => `${h.name} ${gib(h.bytes)} GiB`).join(", ");
+  const grew = f.grew > 0 ? `, ${gib(f.grew)} GiB more than ${f.window} ago` : "";
+  const blocked = (f.blocked || []).length ? ` Refused for a contested card in the last ${f.window}: ${f.blocked.join(", ")}.` : "";
+  return {
+    title: `Other applications hold ${gib(f.held)} GiB of ${word}`,
+    detail: `${word} held outside Vesta${grew}.${holders ? ` Largest: ${holders}.` : ""}${blocked} Restart the largest holder to give it back.`,
+  };
+}
+
+function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDown, pull, foreign) {
   const banner = $("banner");
   const lines = [];
   const notice = catalogNotice(refused);
@@ -258,6 +271,11 @@ function renderBanner(claims, held, gpuLost, gpuUnusable, refused, kept, berthDo
   if (gpuLost.length) {
     lines.push(`<div class="t">GPU lost: ${esc(gpuLost.join(", "))}</div>
     <div class="s">A card fell off the bus; this Host needs a reboot to bring it back.</div>`);
+  }
+  const fn = foreignNotice(foreign, hostMemory().label);
+  if (fn) {
+    lines.push(`<div class="t">${esc(fn.title)}</div>
+    <div class="s">${esc(fn.detail)}</div>`);
   }
   if (claims.length) {
     lines.push(`<div class="t">GPU held by ${esc(claims.join(", "))}</div>
@@ -317,7 +335,7 @@ export function renderState(state) {
     : `<div class="empty"><p class="empty-h">Nothing is configured</p><p class="empty-p">This Host has no models to run. Run <code class="mono">vesta doctor</code> on it to see what is missing.</p></div>`;
   if (keep) refocusCard($("models"), "alias", keep);
   renderUnits(state.units || []);
-  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept, state.berth_down || "", state.cookbook_pull);
+  renderBanner(state.claims || [], lastHeld, state.gpu_lost || [], state.gpu_unusable || "", state.catalog_error, lastKept, state.berth_down || "", state.cookbook_pull, state.foreign);
   refreshFree();
 }
 

@@ -44,6 +44,13 @@ func IsCardDown(err error) bool {
 	return errors.Is(err, ErrGPULost) || errors.Is(err, ErrGPUUnusable)
 }
 
+// IsCardContested reports whether err is a start refused because other applications hold the card's memory: another
+// Host that serves the model may take the request, and the same start fails again until what they hold drops.
+func IsCardContested(err error) bool {
+	_, ok := errors.AsType[cardContestedError](err)
+	return ok
+}
+
 // ErrNoRoom is wrapped by Ensure's error when the Host lacks the host RAM or disk the recipe's launch needs.
 var ErrNoRoom = errors.New("this Host lacks the RAM or disk it needs")
 

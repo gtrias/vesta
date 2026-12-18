@@ -206,6 +206,7 @@ var (
 	claimAt  = flag.Duration("claim-at", 0, "start a fake claim this long after boot; 0 never starts one")
 	claimFor = flag.Duration("claim-for", 20*time.Second, "how long a fake claim holds the cards")
 	berth    = flag.String("berth", "ok", "state of berthd: ok or down (the Host-level \"Berth is stopped\" banner, until its Start button is pressed)")
+	foreign  = flag.Bool("foreign", false, "another application holds card memory that grew over the day (a leaking desktop shell): the rail warns, naming the holders")
 	gpu      = flag.String("gpu", gpuOK, "state of the cards: ok (no Sampler, as before) or unusable (a Sampler reads an nvidia-smi that fails with the driver/library version mismatch)")
 )
 
@@ -566,6 +567,11 @@ func run() error {
 		if err := seed(st, time.Now()); err != nil {
 			return err
 		}
+		if *foreign {
+			if err := seedForeign(st, time.Now()); err != nil {
+				return err
+			}
+		}
 		if fleeted(*fixture) {
 			if err := seedBusy(st, time.Now(), host, fakeModels[0], "peer-"+peerHost+"/omp"); err != nil {
 				return err
@@ -604,6 +610,9 @@ func run() error {
 		}
 	}()
 	go live(ctx, st, mgr)
+	if *foreign {
+		go liveForeign(ctx, st)
+	}
 
 	codes := pairing.New(time.Now)
 	stopping := make(chan struct{})
@@ -628,7 +637,7 @@ func run() error {
 	}
 	w, err := wire.Build(wire.Adapters{Host: h, Catalog: liveCat, Manager: mgr, Keys: keys, Store: st, Fleet: fl,
 		Pairing: codes, Stopping: stopping, Version: "dev", Drafts: &draft.Store{Dir: cookbookDir}, Reload: reload,
-		Usage: usage, Sampler: sampler, Machine: machine, Daemon: ex, Installer: install.New(ctx, h, liveCat, fakeNix{}),
+		Usage: usage, Sampler: sampler, Foreign: fakeForeign(), Machine: machine, Daemon: ex, Installer: install.New(ctx, h, liveCat, fakeNix{}),
 		Start:    startFake(h, liveCat, machine, st, keys, *fixture),
 		ExamRuns: exam.NewRunner(ctx, cookbookDir, fakeExamEnv{delay: 120 * time.Millisecond, cat: liveCat.Current})})
 	if err != nil {

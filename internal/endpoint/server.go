@@ -81,8 +81,11 @@ type Deps struct {
 	// CardState reports this Host's cards that fell off the bus and why none can be used ("" when they can), for
 	// /v1/vesta/hello; nil means no card problem is known.
 	CardState func() (lost []string, unusable string)
-	Version   string          // vesta's version, for /v1/vesta/hello
-	Stopping  <-chan struct{} // closed when shutdown begins; nil never closes
+	// OtherHolds is the card memory processes outside Vesta hold now, for retrying a contested start once it drops; nil
+	// retries on the backoff alone.
+	OtherHolds func() (bytes uint64, ok bool)
+	Version    string          // vesta's version, for /v1/vesta/hello
+	Stopping   <-chan struct{} // closed when shutdown begins; nil never closes
 	// PlanStates is every Plan's state across the Fleet, for /v1/vesta/choose; nil means no Plan has one. It must not
 	// wait on a peer: the Harness extension gives up on choose after 300 ms (control.PlanCache).
 	PlanStates func(ctx context.Context) []quota.PlanState
@@ -107,6 +110,9 @@ type Server struct {
 	psMu sync.Mutex
 	ps   map[string]*psEntry // peer name -> its Ready recipes as last read (peerPS), guarded by psMu
 
+	contestedMu sync.Mutex
+	contested   map[string]contestedMemo // recipe -> its last start refused for a contested card (noteContested), guarded by contestedMu
+
 	evMu  sync.Mutex
 	evCat *cookbook.Catalog                          // the Catalog ev was read for
 	ev    map[string]map[string]roles.MemberEvidence // Pool -> member -> its evidence (stepEvidence), guarded by evMu
@@ -119,7 +125,7 @@ func New(d Deps) *Server {
 		peers = peerapi.New()
 	}
 	return &Server{deps: d, upstream: http.DefaultClient, peers: peers, bodyLimit: maxBody,
-		bodyTimeout: d.Host.BodyTimeout(), cards: map[string]cardsCache{}, ps: map[string]*psEntry{}, ev: map[string]map[string]roles.MemberEvidence{}}
+		bodyTimeout: d.Host.BodyTimeout(), cards: map[string]cardsCache{}, ps: map[string]*psEntry{}, contested: map[string]contestedMemo{}, ev: map[string]map[string]roles.MemberEvidence{}}
 }
 
 // Handler returns the routes behind API-key auth.

@@ -397,6 +397,7 @@ func serve(ctx context.Context, o serveOpts, lns []net.Listener, deferred []stri
 		Harnesses:    o.Harnesses,
 		FleetChanged: syncHarnesses,
 		Sampler:      sampler,
+		Foreign:      &control.Foreign{Holders: telemetry.NvidiaHolders},
 		Usage: func(ctx context.Context) ([]quota.Reading, error) {
 			path, err := quota.OmpDB()
 			if err != nil {

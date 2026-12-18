@@ -219,7 +219,7 @@ reads `doctor` and `suggest` again at most every 20 seconds. `503` when the daem
 ### `GET /status`, `/series`, `/events`, `/requests`, `/stream`
 
 The reads the web UI polls. `GET /status` is `{host, models, claims, held, sample, units, gpu_lost, gpu_unusable, berth_down, aliases, memory,
-evaluation, catalog_error}`; `evaluation` is `true` on a CPU evaluation Host (every card in `host.json` is a CPU, as
+evaluation, foreign, catalog_error}`; `foreign` is `null`, or, when card memory held by processes outside Vesta grew by 2 GiB over `window` (24 h) or kept a recipe that ran here from starting, `{held, was, grew, window, blocked, holders}`: bytes now, at the start of the window and the growth, the recipes refused for a contested card, and the three largest `{pid, name, bytes}` as `nvidia-smi` reports them; `/stream` and `GET /metrics` carry it too. `evaluation` is `true` on a CPU evaluation Host (every card in `host.json` is a CPU, as
 `vesta init --cpu` writes), which the web UI labels so. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
 lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
 (1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. A Request has `"shared": true` when another
