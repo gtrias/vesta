@@ -233,14 +233,8 @@ func (c *Client) Get(ctx context.Context, p fleet.Peer, token func(name string) 
 		return pe
 	}
 	defer res.Body.Close()
-	switch {
-	case res.StatusCode == http.StatusOK:
-	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
-		return fail(KindBadKey, nil)
-	case res.StatusCode == http.StatusNotFound:
-		return fail(KindOutdated, nil)
-	default:
-		return &Error{Host: p.Name, Path: route, Kind: KindStatus, Status: res.Status}
+	if res.StatusCode != http.StatusOK {
+		return statusError(p.Name, route, res)
 	}
 	if err := json.NewDecoder(res.Body).Decode(v); err != nil {
 		if callerCtx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || isTimeout(err)) {
@@ -281,13 +275,19 @@ func (c *Client) Open(ctx context.Context, p fleet.Peer, token func(name string)
 		return res, nil
 	}
 	res.Body.Close()
+	return nil, statusError(p.Name, path, res)
+}
+
+// statusError is the *Error for an answer from peer host on route that is not a success: a refused key, a missing
+// route or file (KindOutdated), or any other status.
+func statusError(host, route string, res *http.Response) *Error {
 	switch res.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, &Error{Host: p.Name, Path: path, Kind: KindBadKey}
+		return &Error{Host: host, Path: route, Kind: KindBadKey}
 	case http.StatusNotFound:
-		return nil, &Error{Host: p.Name, Path: path, Kind: KindOutdated}
+		return &Error{Host: host, Path: route, Kind: KindOutdated}
 	}
-	return nil, &Error{Host: p.Name, Path: path, Kind: KindStatus, Status: res.Status}
+	return &Error{Host: host, Path: route, Kind: KindStatus, Status: res.Status}
 }
 
 func isTimeout(err error) bool {
