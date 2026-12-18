@@ -272,8 +272,12 @@ func modelViews(offers []cookbook.Offer, statuses []deploy.Status, sample *telem
 			mv.Cause = string(s.Cause)
 			mv.Detail = s.Detail
 			mv.Since = s.Since
-			if isLive(s.State) && sample != nil && sample.Deployment == s.Name {
-				mv.VRAM = sample.DeploymentVRAM
+			if isLive(s.State) && sample != nil {
+				if v, ok := sample.Holdings[s.Name]; ok {
+					mv.VRAM = v // a shared card: this Deployment's own share (ADR 0021)
+				} else if sample.Deployment == s.Name {
+					mv.VRAM = sample.DeploymentVRAM
+				}
 			}
 		}
 		models = append(models, mv)

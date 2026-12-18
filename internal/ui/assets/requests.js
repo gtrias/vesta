@@ -59,7 +59,8 @@ function modelCell(r, model, color) {
     return `<td class="c-model"><i class="sw round hollow" title="A Provider call a Harness reported"></i>${esc(p.model)}${via}</td>`;
   }
   const effort = r.effort ? ` <span class="tag q">${esc(r.effort)}</span>` : "";
-  return `<td class="c-model"><i class="sw round" style="background:${color}"></i>${esc(model)}${effort}</td>`;
+  const shared = r.shared ? ` <span class="tag q" title="Another Deployment held the card while this ran (a Group): the speed is not the model's own and stays out of its baseline">shared</span>` : "";
+  return `<td class="c-model"><i class="sw round" style="background:${color}"></i>${esc(model)}${effort}${shared}</td>`;
 }
 
 // detailRow is the row under a request that is opened: what the table has no column for.
@@ -78,6 +79,7 @@ function detailRow(r, cols) {
     item("Pool", esc(pool)) +
     item("Tokens", `${num0(r.prompt_tokens)} in · ${num0(r.cached_tokens)} cached · ${num0(r.output_tokens)} out`) +
     item("Speed", esc(speeds)) +
+    (r.shared ? item("Card", "shared with another Deployment while this ran; counted apart from the model's solo speed") : "") +
     item("Call", esc(`${r.api || "chat"}${r.status ? `, status ${r.status}` : ""}${r.effort ? `, effort ${r.effort}` : ""}`)) +
     `</dl></td></tr>`;
 }

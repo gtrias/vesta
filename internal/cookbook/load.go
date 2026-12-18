@@ -97,6 +97,9 @@ func Load(dir, source string) (*Catalog, error) {
 		return nil, err
 	}
 	c.Default = def.Alias
+	if err := readVestaFile(dir, "groups.json", &c.Groups); err != nil {
+		return nil, err
+	}
 	if err := readVestaFile(dir, "pools.json", &c.Pools); err != nil {
 		return nil, err
 	}

@@ -39,7 +39,9 @@ export function barParts(sample, mem = DEDICATED) {
   const total = sample?.vram_total || 0;
   if (!total) return null;
   const used = Math.min(sample.vram_used || 0, total);
-  const model = Math.min(sample.deployment_vram || 0, used);
+  // On a shared card (a Group) every holder is a model of this Host; the others are what no Deployment holds.
+  const held = sample.holdings ? Object.values(sample.holdings).reduce((a, b) => a + b, 0) : sample.deployment_vram || 0;
+  const model = Math.min(held, used);
   const other = used - model;
   const whole = isUnified(mem) && mem.ram > total ? mem.ram : total;
   return {

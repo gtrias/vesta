@@ -303,6 +303,7 @@ type Catalog struct {
 	Recipes     []Recipe
 	Aliases     map[string]string            // alias -> recipe ID
 	Default     string                       // the alias clients ask for by default (vesta/default.json); "" for none
+	Groups      map[string]Group             // Group name -> the Deployments that may share a card (vesta/groups.json); nil for none
 	Pools       map[string]Pool              // Pool name -> its members in order (vesta/pools.json); nil for none
 	Roles       map[string]map[string]string // Harness -> Role -> the Pool it points at (vesta/roles.json); nil for none
 	Plans       map[string]Plan              // Plan name -> how it pays a Provider (vesta/plans.json); nil for none

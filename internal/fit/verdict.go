@@ -209,6 +209,11 @@ type Verdict struct {
 	// CardUnread is true when the Host has no card memory to judge against: no sample of the card within the window
 	// and a card file without memory, or a sample that says 0. Card then is NoGPUSample, and Fit says "unknown".
 	CardUnread bool
+	// CardFree is the card memory a start may take on h now: the card's total less what other processes hold, which is
+	// what Card is judged against (cardVRAM); the Deployments of a Group that stay loaded are not others. 0 when
+	// CardFreeKnown is false: a CPU card, no store, or a card whose memory cannot be read.
+	CardFree      uint64
+	CardFreeKnown bool
 
 	host  string
 	room  Room            // the Host's room as measured
@@ -390,6 +395,11 @@ func of(h config.Host, m Machine, room Room, mem gpumem.Memory, cat *cookbook.Ca
 		v.CardUnread = cardUnread(st, h, mem, card)
 	}
 	v.Card = cardBlocked(st, h, cat, v)
+	if card, ok := cat.Cards[r.Card]; ok && st != nil && !card.CPU() && !v.CardUnread {
+		if free, _, _, err := cardVRAM(st, h, mem, card); err == nil {
+			v.CardFree, v.CardFreeKnown = free, true
+		}
+	}
 	if v.Room == "" {
 		// On a unified Host the GPU memory the recipe takes and its RAM are one pool, whether it ran here or not.
 		if need, _ := v.estimate(); need > 0 {

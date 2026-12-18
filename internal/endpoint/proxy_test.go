@@ -70,6 +70,23 @@ func TestChatRewritesModelAppliesEffortAndRecords(t *testing.T) {
 
 // The Deployment stays held while the engine answers, so a switch for another client's model cannot cut the request
 // off, and is released once the response is done, so that switch can go ahead.
+// A request that ran while another Deployment held the card (a Group) is recorded as shared, so its speed stays out of
+// the model's own.
+func TestRequestOnASharedCardIsRecordedAsShared(t *testing.T) {
+	var got map[string]any
+	ts := upstreamEngine(t, oaiReply, &got)
+	for _, shared := range []bool{false, true} {
+		h := newHarness(ts.URL)
+		h.mgr.shared = shared
+		if rr := h.do("POST", "/v1/chat/completions", "Bearer key-omp", `{"model":"inkling","messages":[]}`); rr.Code != http.StatusOK {
+			t.Fatalf("code = %d, body %s", rr.Code, rr.Body.String())
+		}
+		if len(h.rec.reqs) != 1 || h.rec.reqs[0].Shared != shared {
+			t.Fatalf("shared=%v: recorded %+v", shared, h.rec.reqs)
+		}
+	}
+}
+
 func TestDeploymentHeldUntilResponseDone(t *testing.T) {
 	var h *harness
 	var heldUpstream int32

@@ -1,0 +1,211 @@
+package deploy
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/fit"
+	"github.com/vestahq/vesta/internal/telemetry"
+)
+
+const (
+	coder  = "inkling-2-mini-3d-coder.llama.cpp.64k"
+	inkl   = "inkling-2-mini.basalt.256k"
+	loner  = "loner.llama.cpp.8k"
+	gib    = uint64(1) << 30
+	cardGB = "rtx-5090-32gb/"
+)
+
+// groupManager is a Manager whose catalog groups coder and inkling as "pair" (headroom 1 GiB), with a third recipe in
+// no Group, and a card that has free GiB free. peaks are the measured peak GiB by recipe Short; a recipe without one
+// has never run here.
+func groupManager(t *testing.T, free uint64, peaks map[string]uint64) (*Manager, *fakeExec) {
+	t.Helper()
+	ex := newFakeExec()
+	eng := newEngine(t, "x", 0)
+	m, _ := newTestManager(t, ex, eng.URL)
+	cat := testCatalog()
+	cat.Recipes = append(cat.Recipes, cookbook.Recipe{ID: cardGB + loner, Card: "rtx-5090-32gb"})
+	cat.Aliases["loner"] = cardGB + loner
+	cat.Groups = map[string]cookbook.Group{"pair": {Members: []string{"coder-3d", "inkling"}, HeadroomMiB: 1024}}
+	m.cat = cookbook.NewLive(cat)
+	for short, g := range peaks {
+		if err := m.st.AddEvent(telemetry.Event{At: time.Now(), Host: m.host.Name, Deployment: short, Recipe: cardGB + short,
+			Kind: telemetry.KindReady, VRAM: g * gib}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.fit = func(_ config.Host, _ *cookbook.Catalog, _ *telemetry.Store, r cookbook.Recipe) (fit.Verdict, error) {
+		return fit.Verdict{Recipe: r, CardFree: free * gib, CardFreeKnown: true}, nil
+	}
+	return m, ex
+}
+
+func ensure(t *testing.T, m *Manager, name string) Status {
+	t.Helper()
+	st, err := m.Ensure(context.Background(), name, "cli")
+	if err != nil {
+		t.Fatalf("Ensure %s: %v", name, err)
+	}
+	return st
+}
+
+func TestGroupMembersStayLoadedTogetherWhenTheirNeedsFit(t *testing.T) {
+	m, ex := groupManager(t, 30, map[string]uint64{coder: 10, inkl: 12})
+	ensure(t, m, "coder-3d")
+	ensure(t, m, "inkling")
+	if len(ex.stops) != 0 {
+		t.Fatalf("stops = %v: the members of one Group must stay loaded", ex.stops)
+	}
+	// Peak plus the Group's 1 GiB headroom, in MiB: what Berth is told to hold each engine to.
+	if got := []uint64{ex.starts[0].NeedMiB, ex.starts[1].NeedMiB}; got[0] != 11*1024 || got[1] != 13*1024 {
+		t.Fatalf("NeedMiB = %v, want [11264 13312]", got)
+	}
+	if n := len(m.Loaded()); n != 2 {
+		t.Fatalf("Loaded = %d Deployments, want 2", n)
+	}
+}
+
+func TestGroupStopsTheLongestIdleMemberOnlyAsFarAsNeeded(t *testing.T) {
+	// 11 + 13 GiB does not fit in 20: coder, idle since it loaded, goes; inkling then has the card.
+	m, ex := groupManager(t, 20, map[string]uint64{coder: 10, inkl: 12})
+	ensure(t, m, "coder-3d")
+	ensure(t, m, "inkling")
+	if len(ex.stops) != 1 || ex.stops[0] != coder {
+		t.Fatalf("stops = %v, want only %s", ex.stops, coder)
+	}
+	if st := m.statusOf(inkl); st.State != Ready {
+		t.Fatalf("inkling = %+v", st)
+	}
+}
+
+func TestGroupStopsAnIdleMemberBeforeOneServingARequest(t *testing.T) {
+	// 11 + 2 + 13 = 26 GiB do not fit in 25: coder is the oldest but serves a request, so loner, idle, is what stops.
+	m, ex := groupManager(t, 25, map[string]uint64{coder: 10, inkl: 12, loner: 1})
+	m.cat.Current().Groups["pair"] = cookbook.Group{Members: []string{"coder-3d", "inkling", "loner"}, HeadroomMiB: 1024}
+	_, release, err := m.Acquire(context.Background(), "coder-3d", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ensure(t, m, "loner")
+	ensure(t, m, "inkling")
+	if len(ex.stops) != 1 || ex.stops[0] != loner {
+		t.Fatalf("stops = %v, want only %s", ex.stops, loner)
+	}
+}
+
+func TestStartingOutsideTheGroupDrainsEverything(t *testing.T) {
+	m, ex := groupManager(t, 30, map[string]uint64{coder: 10, inkl: 12})
+	ensure(t, m, "coder-3d")
+	ensure(t, m, "inkling")
+	ensure(t, m, "loner")
+	if len(ex.stops) != 2 {
+		t.Fatalf("stops = %v, want both members stopped for a start outside the Group", ex.stops)
+	}
+	if got := ex.starts[2].NeedMiB; got != 0 {
+		t.Fatalf("a Deployment in no Group takes the whole card, NeedMiB = %d", got)
+	}
+	if n := len(m.Loaded()); n != 1 {
+		t.Fatalf("Loaded = %d, want 1", n)
+	}
+}
+
+func TestUnmeasuredMemberCannotJoinLiveMembersAndSaysHowToMeasureIt(t *testing.T) {
+	m, ex := groupManager(t, 30, map[string]uint64{coder: 10})
+	ensure(t, m, "coder-3d")
+	_, err := m.Ensure(context.Background(), "inkling", "cli")
+	var u unmeasuredError
+	if !errors.As(err, &u) || !errors.Is(err, ErrNoRoom) {
+		t.Fatalf("err = %v, want unmeasuredError wrapping ErrNoRoom", err)
+	}
+	h, ok := HintOf(err)
+	if !ok || h.Kind != HintUnmeasured || !h.Force || !strings.Contains(h.Next, "vesta down") || !strings.Contains(h.Next, "vesta up") {
+		t.Fatalf("hint = %+v", h)
+	}
+	if len(ex.stops) != 0 || m.statusOf(coder).State != Ready {
+		t.Fatalf("a refused start left coder alone: stops %v, %+v", ex.stops, m.statusOf(coder))
+	}
+}
+
+func TestUnmeasuredMemberStartsAloneOnTheWholeCardToBeMeasured(t *testing.T) {
+	m, ex := groupManager(t, 30, nil)
+	ensure(t, m, "coder-3d")
+	if got := ex.starts[0].NeedMiB; got != 0 {
+		t.Fatalf("NeedMiB = %d, want 0: with no peak it takes the whole card, and Berth measures it", got)
+	}
+}
+
+func TestForceStartsAMemberAloneAndStopsTheGroup(t *testing.T) {
+	m, ex := groupManager(t, 30, map[string]uint64{coder: 10})
+	ensure(t, m, "coder-3d")
+	if _, err := m.Force(context.Background(), "inkling", "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if len(ex.stops) != 1 || ex.stops[0] != coder || ex.starts[1].NeedMiB != 0 {
+		t.Fatalf("stops %v, NeedMiB %d: Force starts alone on the whole card", ex.stops, ex.starts[1].NeedMiB)
+	}
+}
+
+func TestFreeStopsTheWholeGroup(t *testing.T) {
+	m, ex := groupManager(t, 30, map[string]uint64{coder: 10, inkl: 12})
+	ensure(t, m, "coder-3d")
+	ensure(t, m, "inkling")
+	halted, _, err := m.Free(context.Background())
+	if err != nil || len(halted) != 2 || len(ex.stops) != 2 {
+		t.Fatalf("Free halted %v (%v), stops %v: want both members", halted, err, ex.stops)
+	}
+}
+
+func TestRequestsOnASharedCardAreFlagged(t *testing.T) {
+	m, _ := groupManager(t, 30, map[string]uint64{coder: 10, inkl: 12})
+	ensure(t, m, "coder-3d")
+	before := time.Now()
+	time.Sleep(2 * time.Millisecond)
+	if m.SharedDuring(before, time.Now()) {
+		t.Fatal("one Deployment on the card is not a shared card")
+	}
+	ensure(t, m, "inkling")
+	if !m.SharedDuring(before, time.Now()) {
+		t.Fatal("two Deployments held the card, the request is shared")
+	}
+	if _, _, err := m.Free(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if m.SharedDuring(time.Now(), time.Now().Add(time.Second)) {
+		t.Fatal("a request that began after both stopped is not shared")
+	}
+}
+
+func TestSharedCardRecordsNoPeakAtReady(t *testing.T) {
+	m, ex := groupManager(t, 30, map[string]uint64{coder: 10})
+	ex.usage[coder], ex.usage[inkl] = 10*gib, 7*gib
+	ensure(t, m, "coder-3d")
+	// inkling has no peak: seed one so it may share, then check the ready event it records beside coder has no VRAM.
+	if err := m.st.AddEvent(telemetry.Event{At: time.Now(), Host: m.host.Name, Deployment: inkl, Recipe: cardGB + inkl, Kind: telemetry.KindRequested}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.st.AddEvent(telemetry.Event{At: time.Now(), Host: m.host.Name, Deployment: inkl, Recipe: cardGB + inkl, Kind: telemetry.KindReady, VRAM: 12 * gib}); err != nil {
+		t.Fatal(err)
+	}
+	ensure(t, m, "inkling")
+	evs, err := m.st.EventsBetween(m.host.Name, time.Time{}, time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var last telemetry.StoredEvent
+	for _, e := range evs {
+		if e.Deployment == inkl && e.Kind == telemetry.KindReady && e.At.After(last.At) {
+			last = e
+		}
+	}
+	if last.VRAM != 0 {
+		t.Fatalf("ready event beside another Deployment recorded VRAM %d, want 0 (unknown)", last.VRAM)
+	}
+}

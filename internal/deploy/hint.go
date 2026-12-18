@@ -13,6 +13,7 @@ const (
 	HintNoRoom        = "no-room"        // the Host lacks RAM or disk; a forced start tries anyway
 	HintCardContested = "card-contested" // the card's free memory is short; a forced start tries anyway
 	HintNoGPUSample   = "no-gpu-sample"  // the card's memory cannot be read (no GPU, or its driver does not answer); vesta doctor says why, a forced start tries anyway
+	HintUnmeasured    = "unmeasured"     // a Group member has no measured peak on this Host, so it cannot share the card; running it alone once measures it
 	HintOOM           = "oom"            // the engine ran out of GPU memory; a forced start tries anyway
 	HintImage         = "image"          // a Registry recipe's image is not in images.allow; allowing the image starts it
 	HintHeld          = "held"           // vesta free holds the cards; releasing them is the way out
@@ -74,7 +75,7 @@ var heldNext = `run "` + vesta("free", "--release") + `" first`
 
 // forces reports whether a start with force gets past a Hint of kind.
 func forces(kind string) bool {
-	return kind == HintNoRoom || kind == HintCardContested || kind == HintNoGPUSample || kind == HintOOM
+	return kind == HintNoRoom || kind == HintCardContested || kind == HintNoGPUSample || kind == HintOOM || kind == HintUnmeasured
 }
 
 // hinter is implemented by the errors of a start that carry a Hint.
@@ -117,6 +118,12 @@ func (e noRoomError) hint() Hint {
 func (e cardContestedError) hint() Hint {
 	return Hint{Kind: HintCardContested, Model: e.key, Reason: e.why,
 		Next: "stop what else holds the card or wait for it, or " + vesta("up", "--force", e.key) + " to try anyway"}
+}
+
+func (e unmeasuredError) hint() Hint {
+	return Hint{Kind: HintUnmeasured, Model: e.key, Reason: e.reason(),
+		Next: "measure " + e.member + " by running it alone once: " + vesta("down") + ", " + vesta("up", e.member) + " and send it a request " +
+			"(or " + vesta("up", "--force", e.member) + ", which stops the group's members), then start the group's members again"}
 }
 
 func (e noGPUSampleError) hint() Hint {

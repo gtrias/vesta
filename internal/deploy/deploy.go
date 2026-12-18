@@ -179,6 +179,8 @@ type Manager struct {
 	// names waitKey, as it stops that Deployment anyway.
 	hurry   func()
 	waitKey string
+	// past holds the holding spans of runs a newer start under the same name replaced, newest last, for SharedDuring.
+	past []span
 	// stale holds the executor IDs of starts a newer start under the same name replaced: late events about them are
 	// not about the current run.
 	stale map[string]bool
@@ -272,16 +274,38 @@ func (m *Manager) stalledLocked(r *run, now time.Time) string {
 		"something outside vesta may hold the card, or the card does not answer: check nvidia-smi and berth status"
 }
 
-// Active returns the routable Deployment, if there is one: live, not being stopped, its engine running.
+// Active returns the routable Deployment, if there is one: live, not being stopped, its engine running. When a Group
+// keeps several loaded, it is the one asked for last (the wanted name), else the first by name.
 func (m *Manager) Active() (Status, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if r := m.runs[m.wanted]; r != nil && r.routable() {
+		return r.status, true
+	}
+	var best *run
 	for _, r := range m.runs {
-		if r.routable() {
-			return r.status, true
+		if r.routable() && (best == nil || r.name < best.name) {
+			best = r
 		}
 	}
-	return Status{}, false
+	if best == nil {
+		return Status{}, false
+	}
+	return best.status, true
+}
+
+// Loaded returns every routable Deployment, sorted by name: one, or several when a Group shares the card.
+func (m *Manager) Loaded() []Status {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Status
+	for _, r := range m.runs {
+		if r.routable() {
+			out = append(out, r.status)
+		}
+	}
+	slices.SortFunc(out, func(a, b Status) int { return strings.Compare(a.Name, b.Name) })
+	return out
 }
 
 // Held reports whether vesta free holds the cards.

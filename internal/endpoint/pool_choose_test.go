@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/vestahq/vesta/internal/cookbook"
+	"github.com/vestahq/vesta/internal/deploy"
 	"github.com/vestahq/vesta/internal/fleet"
 )
 
@@ -71,5 +72,23 @@ func TestChooseBeyondEveryContextPrefersTheActiveWidest(t *testing.T) {
 	}
 	if g, want := got(cands), []string{"b@ context", "a@ context"}; !slices.Equal(g, want) {
 		t.Fatalf("candidates = %q, want %q", g, want)
+	}
+}
+
+// A Group keeps several members loaded: the first in Pool order answers, not whichever the Manager lists first, so the
+// Pool never switches while a loaded member can take the request.
+func TestLoadedMemberIsTheFirstLoadedInPoolOrder(t *testing.T) {
+	members := []fleet.Target{member("a", 0, ""), member("b", 0, ""), member("c", 0, "")}
+	none := func() (deploy.Status, bool) { return deploy.Status{}, false }
+	loaded := []deploy.Status{{Recipe: "c"}, {Recipe: "b"}}
+	if g := loadedMember(members, loaded, none); g != "b" {
+		t.Fatalf("loadedMember = %q, want b", g)
+	}
+	if g := loadedMember(members, nil, none); g != "" {
+		t.Fatalf("loadedMember with nothing loaded = %q", g)
+	}
+	// A peer's member of the same recipe is not this Host's card.
+	if g := loadedMember([]fleet.Target{member("b", 0, "alpaca")}, loaded, none); g != "" {
+		t.Fatalf("loadedMember = %q for a peer's member", g)
 	}
 }

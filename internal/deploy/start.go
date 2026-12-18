@@ -35,13 +35,18 @@ func (m *Manager) start(ctx context.Context, name string, cause Cause, opts Star
 	startCtx, endStart := m.beginStart(ctx, key)
 	defer endStart()
 
-	spec, url, err := m.preflight(ctx, cat, rec, opts)
+	spec, url, v, err := m.preflight(ctx, cat, rec, opts)
 	if err != nil {
 		return nil, err
 	}
-	if err := m.drainOthers(ctx, startCtx, key); err != nil {
+	plan, err := m.planShare(cat, rec, v, opts.Force)
+	if err != nil {
 		return nil, err
 	}
+	if err := m.drainOthers(ctx, startCtx, key, plan.keep); err != nil {
+		return nil, err
+	}
+	spec.NeedMiB = plan.need
 	return m.launchEngine(startCtx, rec, url, spec, cause)
 }
 
@@ -108,13 +113,13 @@ func (m *Manager) beginStart(ctx context.Context, key string) (context.Context, 
 // preflight settles what could hold the card unseen, then checks that rec is installed, renders it and checks this
 // Host's room and log dir. It returns the spec (with its log path) and the engine's URL. Nothing running is stopped
 // until it succeeds, so a refused switch leaves the running Deployment alone.
-func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cookbook.Recipe, opts StartOpts) (executor.Spec, string, error) {
+func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cookbook.Recipe, opts StartOpts) (executor.Spec, string, fit.Verdict, error) {
 	key, force := rec.Short(), opts.Force
 	if err := m.checkImage(cat, rec, opts); err != nil {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "image", err)
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "image", err)
 	}
 	if err := m.retryStuck(ctx); err != nil {
-		return executor.Spec{}, "", err
+		return executor.Spec{}, "", fit.Verdict{}, err
 	}
 	// An engine vesta left without a run (see Reconcile) holds the card, and its container's name, unseen: it is stopped
 	// before the card is judged, on a sample taken after it went, and before the new engine starts.
@@ -127,15 +132,15 @@ func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cook
 	// nothing to run. A launch that does not render is left to the render to refuse.
 	v, err := m.fit(m.host, cat, m.st, rec)
 	if err != nil && !errors.Is(err, fit.ErrNoLaunch) {
-		return executor.Spec{}, "", err
+		return executor.Spec{}, "", fit.Verdict{}, err
 	}
 	if why := v.Installed(); err == nil && why != nil {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "install", notInstalledError{key: key, host: m.host.Name,
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "install", notInstalledError{key: key, host: m.host.Name,
 			name: rec.Short(), err: why})
 	}
 	spec, url, err := m.render(m.host, cat, rec)
 	if err != nil {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "render", err)
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "render", err)
 	}
 	// A card that other processes contest first loses the units host.json lets yield, then is judged again on a sample
 	// taken after they went. Forced or not: a forced start that has the card sooner is the better try.
@@ -144,43 +149,47 @@ func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cook
 		if yielded = m.yieldCard(ctx, key); len(yielded) > 0 {
 			v, err = m.fit(m.host, cat, m.st, rec)
 			if err != nil && !errors.Is(err, fit.ErrNoLaunch) {
-				return executor.Spec{}, "", err
+				return executor.Spec{}, "", fit.Verdict{}, err
 			}
 		}
 	}
 	// Like a render failure, a Host short of RAM, disk or free card memory refuses before anything running is stopped.
 	if !force && v.Room != "" {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "room", noRoomError{key: key, why: v.Room})
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "room", noRoomError{key: key, why: v.Room})
 	}
 	if !force && v.CardUnread {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "card", noGPUSampleError{key: key})
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "card", noGPUSampleError{key: key})
 	}
 	if !force && v.Card != "" {
 		why := v.Card
 		if len(yielded) > 0 {
 			why += " (stopped " + strings.Join(yielded, ", ") + ", which was not enough)"
 		}
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "card", cardContestedError{key: key, why: why})
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "card", cardContestedError{key: key, why: why})
 	}
 	if err := m.ensureLogDir(); err != nil {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "logdir", fmt.Errorf("create log dir: %w", err))
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "logdir", fmt.Errorf("create log dir: %w", err))
 	}
 	spec.Log = filepath.Join(m.logDir, key+".log")
 	// Before the run takes its log offset (newRun), or reap would read from past the end of the rotated file.
 	if err := rotateLog(spec.Log); err != nil {
-		return executor.Spec{}, "", m.refuse(key, rec.ID, "logdir", err)
+		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "logdir", err)
 	}
-	return spec, url, nil
+	return spec, url, v, nil
 }
 
-// drainOthers stops every other live Deployment so key's engine gets the card: each waits for its requests to end
+// drainOthers stops every other live Deployment, except those in keep (the members of key's Group that stay loaded, see
+// planShare), so key's engine gets the card: each waits for its requests to end
 // (awaitIdle on startCtx), and one whose engine exited meanwhile is failed instead of stopped. stop runs on ctx; a
 // Down that cancelled startCtx ends the start with errCancelledByDown.
-func (m *Manager) drainOthers(ctx, startCtx context.Context, key string) error {
+func (m *Manager) drainOthers(ctx, startCtx context.Context, key string, keep map[string]bool) error {
 	m.mu.Lock()
 	others := m.liveRunsLocked("")
 	m.mu.Unlock()
 	for _, o := range others {
+		if keep[o.name] {
+			continue
+		}
 		if err := m.awaitIdle(startCtx, o); err != nil {
 			if err == errCancelledByDown {
 				return fmt.Errorf("start %s %w: %w", key, errCancelledByDown, context.Canceled)
@@ -213,11 +222,15 @@ func (m *Manager) launchEngine(startCtx context.Context, rec cookbook.Recipe, ur
 	r := newRun(key, rec.ID, m.alias(rec.ID), url, spec.Log, cause)
 	r.probeAs = spec.Ready
 	r.status.Key = spec.APIKey
+	r.need = spec.NeedMiB
 	m.mu.Lock()
 	m.wanted = key
-	if prev := m.runs[key]; prev != nil && prev.lease != "" {
-		// Events about the start r replaces may still arrive under the same name.
-		m.stale[prev.lease] = true
+	if prev := m.runs[key]; prev != nil {
+		if prev.lease != "" {
+			// Events about the start r replaces may still arrive under the same name.
+			m.stale[prev.lease] = true
+		}
+		m.rememberSpanLocked(prev)
 	}
 	m.runs[key] = r
 	m.mu.Unlock()

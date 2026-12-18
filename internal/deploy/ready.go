@@ -355,9 +355,16 @@ func (m *Manager) markReady(r *run, served string) {
 	}
 	m.mu.Lock()
 	load, ok := r.ready(served)
+	live := len(m.liveRunsLocked(""))
 	m.mu.Unlock()
 	if !ok {
 		return
+	}
+	// Beside others the engine's share is not what it needs alone (a unified Host reads it as growth since its start),
+	// so a shared card records none, as an unknown reading does.
+	vram := usage[r.name]
+	if live > 1 {
+		vram = 0
 	}
 
 	m.record(telemetry.Event{
@@ -366,7 +373,7 @@ func (m *Manager) markReady(r *run, served string) {
 		Deployment: r.name,
 		Recipe:     r.recipe,
 		Kind:       telemetry.KindReady,
-		VRAM:       usage[r.name],
+		VRAM:       vram,
 		LoadMS:     load.Milliseconds(),
 	})
 }

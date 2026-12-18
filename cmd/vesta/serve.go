@@ -499,7 +499,11 @@ func newExecutor(h config.Host, state string) (executor.Executor, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find the vesta binary the guards run from: %w", err)
 	}
-	e := local.New(local.Config{Bin: bin, Dir: filepath.Join(state, "engines")})
+	cfg := local.Config{Bin: bin, Dir: filepath.Join(state, "engines")}
+	if runtime.GOOS == "darwin" {
+		cfg.CardMiB = fit.Real.Memory(h, true).Limit >> 20
+	}
+	e := local.New(cfg)
 	if err := e.Adopt(); err != nil {
 		return nil, fmt.Errorf("adopt running engines: %w", err)
 	}

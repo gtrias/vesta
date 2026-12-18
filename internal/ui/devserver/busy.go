@@ -57,6 +57,7 @@ func seedBusy(st *telemetry.Store, now time.Time, self string, local fakeModel, 
 		base.Client = clients[i%len(clients)]
 		base.Pool, base.PoolReason = []string{"auto", "default", "auto"}[i%3], reasons[i%len(reasons)]
 		base.API = "chat"
+		base.Shared = i%8 == 7 // served while a Group kept another Deployment on the card
 		all = append(all, base)
 	}
 	if err := addRequests(st, all); err != nil {

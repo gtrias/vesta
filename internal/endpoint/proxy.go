@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -188,7 +189,7 @@ func (s *Server) writeResolveError(w http.ResponseWriter, r *http.Request, err e
 func (s *Server) peerPoolOK(w http.ResponseWriter, r *http.Request, q *telemetry.Request, c candidate, model string) bool {
 	q.Pool, q.PoolReason = r.Header.Get(poolHeader), r.Header.Get(poolReasonHeader)
 	if r.Header.Get(ifActiveHeader) == "1" {
-		if st, ok := s.deps.Manager.Active(); !ok || st.Recipe != c.target.Offer.Recipe.ID {
+		if !slices.ContainsFunc(s.deps.Manager.Loaded(), func(st deploy.Status) bool { return st.Recipe == c.target.Offer.Recipe.ID }) {
 			w.Header().Set(notActiveHeader, "1")
 			writeError(w, r, http.StatusConflict, fmt.Sprintf("%s does not hold %s's card", model, s.deps.Host.Name))
 			return false
@@ -430,6 +431,7 @@ func outcome(status int, copyErr error, ctx context.Context) string {
 // record writes q to the store and fills its duration. A store failure is logged; the client already has its answer.
 func (s *Server) record(q telemetry.Request) {
 	q.DurationMS = time.Since(q.At).Milliseconds()
+	q.Shared = s.deps.Manager.SharedDuring(q.At, time.Now())
 	if err := s.deps.Store.AddRequest(q); err != nil {
 		slog.Error("endpoint: record request", "err", err)
 	}

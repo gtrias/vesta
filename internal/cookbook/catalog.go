@@ -12,7 +12,7 @@ import (
 // cookbook wins, then the first registry that has it, also over an entry of the other kind (a Cookbook launch replaces a
 // Registry profile with its id, and the other way round). A model's metadata merges field by field, an earlier
 // catalog's fields over a later one's. Recipes keep that order too: the cookbook's, then each registry's, the first of an
-// id kept, so a recipe's Source names the catalog that won it. Aliases, the default alias, Pools, Pace and dialects come
+// id kept, so a recipe's Source names the catalog that won it. Aliases, the default alias, Groups, Pools, Pace and dialects come
 // from the cookbook only; nothing in vesta/ is ever published, so a Registry has none.
 func Merge(cookbook *Catalog, registries ...*Catalog) *Catalog {
 	m := &Catalog{
@@ -22,6 +22,7 @@ func Merge(cookbook *Catalog, registries ...*Catalog) *Catalog {
 		Models:      map[string]map[string]any{},
 		Aliases:     cookbook.Aliases,
 		Default:     cookbook.Default,
+		Groups:      cookbook.Groups,
 		Pools:       cookbook.Pools,
 		Roles:       cookbook.Roles,
 		Plans:       cookbook.Plans,

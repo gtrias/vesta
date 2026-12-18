@@ -76,6 +76,13 @@ func printMetrics(out io.Writer, m control.MetricsReply) {
 	} else {
 		fmt.Fprintln(out, "deployment none")
 	}
+	if len(m.Loaded) > 1 {
+		var names []string
+		for _, l := range m.Loaded {
+			names = append(names, firstLine(l.Alias, l.Name))
+		}
+		printWrapped(out, "", "  ", "shared card, loaded together: "+strings.Join(names, ", "))
+	}
 	if m.Sample != nil {
 		s := *m.Sample
 		fmt.Fprintf(out, "sample %s: %s %s / %s (%s)  util %.0f%%  %.0f W  %.0f °C  RAM %s / %s\n",
@@ -110,6 +117,9 @@ func printMetrics(out io.Writer, m control.MetricsReply) {
 		fmt.Fprintf(out, "  %s\n", id)
 		fmt.Fprintf(out, "    %d runs  decode %.0f tok/s  prefill %.0f tok/s  ttft %d ms  peak %s  last %s\n",
 			speed.Runs, speed.DecodeTPS, speed.PrefillTPS, speed.TTFTMS, fmtBytes(speed.PeakVRAM), fmtTime(speed.Last))
+		if speed.SharedRuns > 0 {
+			fmt.Fprintf(out, "    %d runs on a shared card  decode %.0f tok/s (not counted above)\n", speed.SharedRuns, speed.SharedDecodeTPS)
+		}
 	}
 }
 

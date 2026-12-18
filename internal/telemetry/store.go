@@ -81,6 +81,13 @@ var schema = []string{
 		ram_total       INTEGER NOT NULL
 	)`,
 	`CREATE INDEX IF NOT EXISTS samples_resolution_at ON samples (resolution, at)`,
+	`CREATE TABLE IF NOT EXISTS holdings (
+		at         INTEGER NOT NULL,
+		host       TEXT NOT NULL,
+		deployment TEXT NOT NULL,
+		vram       INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS holdings_host_at ON holdings (host, at)`,
 	`CREATE TABLE IF NOT EXISTS transcripts (
 		id         INTEGER PRIMARY KEY,
 		request_id INTEGER NOT NULL,
@@ -123,6 +130,8 @@ var columns = []struct{ table, name, decl string }{
 	{"requests", "request_id", "TEXT NOT NULL DEFAULT ''"},
 	{"requests", "pool_class", "TEXT NOT NULL DEFAULT ''"},
 	{"requests", "pool_dropped", "TEXT NOT NULL DEFAULT ''"},
+	{"requests", "shared", "INTEGER NOT NULL DEFAULT 0"},
+	{"samples", "holders", "INTEGER NOT NULL DEFAULT 0"},
 	{"steps", "session", "TEXT NOT NULL DEFAULT ''"},
 	{"steps", "cwd", "TEXT NOT NULL DEFAULT ''"},
 }
@@ -238,11 +247,11 @@ func (s *Store) AddEvent(e Event) error {
 func (s *Store) AddRequest(r Request) error {
 	return s.insert("request", `INSERT INTO requests (at, host, deployment, recipe, client, api, status, outcome,
 		prompt_tokens, cached_tokens, output_tokens, ttft_ms, duration_ms, prefill_tps, decode_tps,
-		draft_offered, draft_accepted, effort, pool, pool_reason, pool_why, request_id, pool_class, pool_dropped)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		draft_offered, draft_accepted, effort, pool, pool_reason, pool_why, request_id, pool_class, pool_dropped, shared)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.At.UnixMilli(), r.Host, r.Deployment, r.Recipe, r.Client, r.API, r.Status, r.Outcome,
 		r.PromptTokens, r.CachedTokens, r.OutputTokens, r.TTFTMS, r.DurationMS, r.PrefillTPS, r.DecodeTPS,
-		r.DraftOffered, r.DraftAccepted, r.Effort, r.Pool, r.PoolReason, r.PoolWhy, r.RequestID, r.PoolClass, r.PoolDropped)
+		r.DraftOffered, r.DraftAccepted, r.Effort, r.Pool, r.PoolReason, r.PoolWhy, r.RequestID, r.PoolClass, r.PoolDropped, r.Shared)
 }
 
 // AddStep records one Step a Harness reported.
@@ -256,20 +265,52 @@ func (s *Store) AddStep(x Step) error {
 // AddSample records one 1 s sample of one GPU.
 func (s *Store) AddSample(x Sample) error {
 	return s.insert("sample", `INSERT INTO samples (at, resolution, host, deployment, gpu, vram_used, vram_total,
-		deployment_vram, util_pct, power_w, temp_c, ram_used, ram_total)
-		VALUES (?, '1s', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		deployment_vram, util_pct, power_w, temp_c, ram_used, ram_total, holders)
+		VALUES (?, '1s', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.At.UnixMilli(), x.Host, x.Deployment, x.GPU, x.VRAMUsed, x.VRAMTotal, x.DeploymentVRAM,
-		x.UtilPct, x.PowerW, x.TempC, x.RAMUsed, x.RAMTotal)
+		x.UtilPct, x.PowerW, x.TempC, x.RAMUsed, x.RAMTotal, x.Holders)
+}
+
+// AddHoldings records the card bytes each Deployment held at a tick of host's sampler that found the card shared (a
+// Sample with Holders above 1): once per tick, not per GPU. They are kept for a day, like the 1 s samples.
+func (s *Store) AddHoldings(at time.Time, host string, held map[string]uint64) error {
+	for name, vram := range held {
+		if err := s.insert("holding", `INSERT INTO holdings (at, host, deployment, vram) VALUES (?, ?, ?, ?)`,
+			at.UnixMilli(), host, name, vram); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Holdings returns the card bytes each Deployment held at the sample of host taken at at, by Deployment name; empty
+// when the card was not shared then.
+func (s *Store) Holdings(host string, at time.Time) (map[string]uint64, error) {
+	rows, err := s.read.Query(`SELECT deployment, vram FROM holdings WHERE host = ? AND at = ?`, host, at.UnixMilli())
+	if err != nil {
+		return nil, fmt.Errorf("telemetry: holdings: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]uint64{}
+	for rows.Next() {
+		var name string
+		var v uint64
+		if err := rows.Scan(&name, &v); err != nil {
+			return nil, fmt.Errorf("telemetry: holdings: %w", err)
+		}
+		out[name] = v
+	}
+	return out, rows.Err()
 }
 
 // LatestSample returns the newest 1 s sample of host taken at or after since. ok is false when there is none.
 func (s *Store) LatestSample(host string, since time.Time) (Sample, bool, error) {
 	var x Sample
 	var at int64
-	err := s.read.QueryRow(`SELECT at, deployment, gpu, vram_used, vram_total, deployment_vram, util_pct, power_w, temp_c, ram_used, ram_total
+	err := s.read.QueryRow(`SELECT at, deployment, gpu, vram_used, vram_total, deployment_vram, util_pct, power_w, temp_c, ram_used, ram_total, holders
 		FROM samples WHERE resolution = '1s' AND host = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT 1`,
 		host, since.UnixMilli()).Scan(&at, &x.Deployment, &x.GPU, &x.VRAMUsed, &x.VRAMTotal, &x.DeploymentVRAM,
-		&x.UtilPct, &x.PowerW, &x.TempC, &x.RAMUsed, &x.RAMTotal)
+		&x.UtilPct, &x.PowerW, &x.TempC, &x.RAMUsed, &x.RAMTotal, &x.Holders)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Sample{}, false, nil
 	}
@@ -278,14 +319,21 @@ func (s *Store) LatestSample(host string, since time.Time) (Sample, bool, error)
 	}
 	x.At = time.UnixMilli(at)
 	x.Host = host
+	if x.Holders > 1 {
+		if x.Holdings, err = s.Holdings(host, x.At); err != nil {
+			return Sample{}, false, err
+		}
+	}
 	return x, true, nil
 }
 
 // LeastOther returns the least VRAM other processes held on host's card in the 1 s samples taken at or after since:
-// each sample's usage less its deployment's, 0 when the deployment holds it all. It is 0 when there is no such sample.
+// each sample's usage less its deployment's (and the other holders' of a shared card), 0 when they hold it all. It is 0 when there is no such sample.
 func (s *Store) LeastOther(host string, since time.Time) (uint64, error) {
 	var other int64
-	err := s.read.QueryRow(`SELECT COALESCE(MIN(MAX(vram_used - deployment_vram, 0)), 0)
+	// On a shared card (ADR 0021) the others' memory is the usage less every holder's, not just the sample's Deployment's.
+	err := s.read.QueryRow(`SELECT COALESCE(MIN(MAX(vram_used - deployment_vram - COALESCE((SELECT SUM(h.vram) FROM holdings h
+			WHERE h.host = samples.host AND h.at = samples.at AND h.deployment <> samples.deployment), 0), 0)), 0)
 		FROM samples WHERE resolution = '1s' AND host = ? AND at >= ?`, host, since.UnixMilli()).Scan(&other)
 	if err != nil {
 		return 0, fmt.Errorf("telemetry: least other: %w", err)

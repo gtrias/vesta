@@ -358,6 +358,7 @@ try {
     return { scroll: wrap.scrollWidth, client: wrap.clientWidth };
   });
   check(table.scroll <= table.client, `requests table fits at 1280 px (${table.scroll}/${table.client})`);
+  check((await page.locator("#req-rows .c-model .tag", { hasText: /^shared$/ }).count()) > 0, "a request served on a shared card says so");
 
   // The status text counts seconds, so it is no live region; the hidden status beside it speaks state changes only.
   const liveRegion = await page.evaluate(() => {
