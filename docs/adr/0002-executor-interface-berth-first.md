@@ -27,3 +27,6 @@ to it. Clients never see Berth. Forwarding a request to another Host is left out
 update` install as a user service, and `llos` writes `berth.toml`. Native engines are not installed by `llos`; their
 binaries are built by us, and a native engine profile records the binary's hash in its launch digest, so a changed binary
 is flagged as no longer covered by earlier proofs and telemetry.
+
+Sharing a card ([0021](0021-groups-let-deployments-share-a-card.md)): a start may carry the card memory it needs, which the
+Executor holds it to (Berth's `--needs-mib`); without one a start takes the whole card as before.

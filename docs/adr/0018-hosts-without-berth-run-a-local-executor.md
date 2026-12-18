@@ -53,3 +53,6 @@ non-NVIDIA Cards enter the Cookbook (`vendor: apple`, `backend: metal`, `unified
 every Mac recipe is the Cookbook's and is proven on a Mac. Mac support is experimental and has no permanent Host: it is
 built and unit-tested in CI on every change, with fakes for what a virtual runner cannot expose, and run on real hardware
 by hand before a release that touches it. The documentation says so (Set up a Host by hand).
+
+The `local` Executor runs one Deployment at a time unless it is given a room rule; a Group ([0021](0021-groups-let-deployments-share-a-card.md))
+is what gives it one, from the memory each member needs, so a Mac shares only what the Cookbook groups.
