@@ -55,3 +55,27 @@ func TestGroupOf(t *testing.T) {
 		t.Fatalf("default headroom = %d", got)
 	}
 }
+
+func TestSlotIsThePositionInTheGroup(t *testing.T) {
+	c := groupCatalog(t, `{"duo": {"members": ["c", "a"]}}`)
+	if got := []int{c.Slot("x/c.cls"), c.Slot("x/a.chat"), c.Slot("y/b.chat")}; got[0] != 0 || got[1] != 1 || got[2] != 0 {
+		t.Fatalf("slots = %v, want [0 1 0]: the second member needs a port of its own, a Deployment in no Group none", got)
+	}
+}
+
+func TestHostLaunchMembersOnOnePortAreRefused(t *testing.T) {
+	c := groupCatalog(t, `{"duo": {"members": ["a", "c"]}}`)
+	c.Launches["chat"] = Launch{ID: "chat", Kind: "host", Port: 8080}
+	c.Launches["cls"] = Launch{ID: "cls", Kind: "host", Port: 8080}
+	var got []string
+	for _, e := range c.checkGroups() {
+		got = append(got, e.Error())
+	}
+	if all := strings.Join(got, "\n"); !strings.Contains(all, "same port 8080") {
+		t.Fatalf("errors = %q, want the shared host port refused", all)
+	}
+	c.Launches["cls"] = Launch{ID: "cls", Kind: "host", Port: 8081}
+	if errs := c.checkGroups(); len(errs) != 0 {
+		t.Fatalf("distinct ports are fine: %v", errs)
+	}
+}

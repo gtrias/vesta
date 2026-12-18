@@ -88,3 +88,34 @@ func TestTickRecordsEachHolderOfASharedCard(t *testing.T) {
 		t.Fatalf("LeastOther = %d, %v; want the usage less both holders (%d)", other, err, uint64(31618<<20-20<<30))
 	}
 }
+
+func TestSeriesAndNewestSampleCarryEachHoldersShare(t *testing.T) {
+	st := openTestStore(t)
+	t0 := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	for i := range 2 {
+		at := t0.Add(time.Duration(i) * time.Second)
+		s := Sample{At: at, Host: "alpaca", Deployment: "a", DeploymentVRAM: 3 << 30, VRAMUsed: 8 << 30, VRAMTotal: 32 << 30}
+		if i == 1 {
+			s.Holders = 2
+		}
+		if err := st.AddSample(s); err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 {
+			if err := st.AddHoldings(at, "alpaca", map[string]uint64{"a": 3 << 30, "b": 2 << 30}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	ser, err := st.Series("alpaca", t0, t0.Add(time.Minute), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ser.Holdings) != 2 || ser.Holdings[0] != nil || ser.Holdings[1]["b"] != 2<<30 || ser.Holdings[1]["a"] != 3<<30 {
+		t.Fatalf("Holdings = %v: want only the shared second to carry them", ser.Holdings)
+	}
+	x, ok, err := st.NewestSample("alpaca")
+	if err != nil || !ok || x.Holders != 2 || x.Holdings["b"] != 2<<30 {
+		t.Fatalf("NewestSample = %+v %v %v", x, ok, err)
+	}
+}

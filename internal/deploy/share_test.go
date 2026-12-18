@@ -223,3 +223,50 @@ func TestSharedCardRecordsNoPeakAtReady(t *testing.T) {
 		t.Fatalf("ready event beside another Deployment recorded VRAM %d, want 0 (unknown)", ready.VRAM)
 	}
 }
+
+// Two engines of a Group stay up together, so each publishes its own host port (a second docker -p on one port fails,
+// and a readiness probe on the shared port would call the second one ready on the first one's answer).
+func TestGroupMembersGetTheirOwnEnginePort(t *testing.T) {
+	m, _ := groupManager(t, 30, map[string]uint64{coder: 10, inkl: 12})
+	ports := map[string]int{}
+	render := m.render
+	m.render = func(h config.Host, c *cookbook.Catalog, r cookbook.Recipe) (executor.Spec, string, error) {
+		ports[r.Short()] = h.HostPort()
+		return render(h, c, r)
+	}
+	ensure(t, m, "coder-3d")
+	ensure(t, m, "inkling")
+	ensure(t, m, "loner")
+	if ports[coder] == ports[inkl] || ports[coder] != config.DefaultContainerPort || ports[loner] != config.DefaultContainerPort {
+		t.Fatalf("ports = %v: members of one Group need distinct ports, the others keep the default", ports)
+	}
+}
+
+// A Group whose headroom makes a member need more than the card has free is refused before anything is stopped, with a
+// reason that names the numbers; Berth is never asked to hold an overcommit.
+func TestGroupNeedBeyondTheFreeCardIsRefusedWithoutStoppingAnything(t *testing.T) {
+	m, ex := groupManager(t, 12, map[string]uint64{coder: 10, inkl: 1})
+	m.cat.Current().Groups["pair"] = cookbook.Group{Members: []string{"coder-3d", "inkling"}, HeadroomMiB: 4096}
+	// coder alone needs 10 GiB + 4 GiB = 14336 MiB of the 12 GiB free.
+	_, err := m.Ensure(context.Background(), "coder-3d", "cli")
+	var s groupShortError
+	if !errors.As(err, &s) || !errors.Is(err, ErrNoRoom) || s.needMiB != 14336 || s.freeMiB != 12288 {
+		t.Fatalf("err = %v, want groupShortError needing 14336 of 12288 MiB", err)
+	}
+	for _, want := range []string{"14336 MiB", "12288 MiB", "headroom of 4096 MiB"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+	if ex.startCount() != 0 {
+		t.Fatalf("starts = %d: an overcommit must not reach the executor", ex.startCount())
+	}
+	// Beside a member that stays: inkling (1 GiB + 4 GiB headroom) fits alone in 12 GiB, coder does not.
+	ensure(t, m, "inkling")
+	if _, err := m.Ensure(context.Background(), "coder-3d", "cli"); !errors.As(err, &s) {
+		t.Fatalf("second member err = %v, want groupShortError", err)
+	}
+	if len(ex.stops) != 0 {
+		t.Fatalf("stops = %v: a refused start leaves the running member alone", ex.stops)
+	}
+}

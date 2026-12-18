@@ -138,7 +138,12 @@ func (m *Manager) preflight(ctx context.Context, cat *cookbook.Catalog, rec cook
 		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "install", notInstalledError{key: key, host: m.host.Name,
 			name: rec.Short(), err: why})
 	}
-	spec, url, err := m.render(m.host, cat, rec)
+	// Members of a Group that stay loaded together each need a host port of their own (Catalog.Slot).
+	h := m.host
+	if slot := cat.Slot(rec.ID); slot > 0 {
+		h.ContainerPort = h.HostPort() + slot
+	}
+	spec, url, err := m.render(h, cat, rec)
 	if err != nil {
 		return executor.Spec{}, "", fit.Verdict{}, m.refuse(key, rec.ID, "render", err)
 	}

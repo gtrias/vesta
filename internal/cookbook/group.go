@@ -39,6 +39,22 @@ func (c *Catalog) memberID(m string) (id string, ok bool) {
 	return "", false
 }
 
+// Slot is the position of recipeID among the members of its Group, and 0 for a recipe in no Group. Members that stay
+// loaded together each publish an engine port of their own, the host's container port plus their slot, since one
+// port cannot be published twice.
+func (c *Catalog) Slot(recipeID string) int {
+	_, g, ok := c.GroupOf(recipeID)
+	if !ok {
+		return 0
+	}
+	for i, m := range g.Members {
+		if id, found := c.memberID(m); found && id == recipeID {
+			return i
+		}
+	}
+	return 0
+}
+
 // GroupOf is the Group that lists recipeID among its members, with its name. ok is false for a recipe in no Group.
 func (c *Catalog) GroupOf(recipeID string) (name string, g Group, ok bool) {
 	for _, n := range slices.Sorted(maps.Keys(c.Groups)) {
@@ -58,6 +74,7 @@ func (c *Catalog) checkGroups() []error {
 	in := map[string]string{} // recipe ID -> the Group that holds it
 	for _, name := range slices.Sorted(maps.Keys(c.Groups)) {
 		g := c.Groups[name]
+		ports := map[int]string{} // the port of each host-launch member -> its recipe ID
 		bad := func(format string, a ...any) {
 			errs = append(errs, fmt.Errorf("group %q (vesta/groups.json) "+format, append([]any{name}, a...)...))
 		}
@@ -82,7 +99,25 @@ func (c *Catalog) checkGroups() []error {
 				continue
 			}
 			in[id] = name
+			// A host launch listens on the port its launch names, which two members cannot share.
+			if r, found := c.recipe(id); found {
+				if l, err := c.Launch(r); err == nil && l.Kind == "host" {
+					if other, dup := ports[l.Port]; dup && other != id {
+						bad("members %s and %s are host launches on the same port %d: they cannot stay loaded together", other, id, l.Port)
+					}
+					ports[l.Port] = id
+				}
+			}
 		}
 	}
 	return errs
+}
+
+// recipe finds the recipe with the given ID.
+func (c *Catalog) recipe(id string) (Recipe, bool) {
+	i := slices.IndexFunc(c.Recipes, func(r Recipe) bool { return r.ID == id })
+	if i < 0 {
+		return Recipe{}, false
+	}
+	return c.Recipes[i], true
 }

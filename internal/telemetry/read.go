@@ -37,12 +37,16 @@ type Series struct {
 	UtilPct        []*float64 `json:"util_pct"`
 	RAMUsed        []*uint64  `json:"ram_used"`
 	RAMTotal       []*uint64  `json:"ram_total"`
+	// Holdings is, per row, the card bytes each Deployment held while the card was shared (ADR 0021), by Deployment
+	// name; null where it was not, and for rows older than the day the holdings are kept.
+	Holdings []map[string]uint64 `json:"holdings"`
 }
 
 // add appends the row of bucket t. A nil x is a gap: every column gets a nil.
 func (s *Series) add(t int64, x *Sample, deployment string) {
 	s.T = append(s.T, t)
 	s.Deployment = append(s.Deployment, deployment)
+	s.Holdings = append(s.Holdings, nil)
 	if x == nil {
 		s.VRAMUsed = append(s.VRAMUsed, nil)
 		s.VRAMTotal = append(s.VRAMTotal, nil)
@@ -78,6 +82,7 @@ func newSeries(step int) Series {
 		UtilPct:        []*float64{},
 		RAMUsed:        []*uint64{},
 		RAMTotal:       []*uint64{},
+		Holdings:       []map[string]uint64{},
 	}
 }
 
@@ -133,6 +138,9 @@ func (s *Store) Series(host string, from, to time.Time, step time.Duration) (Ser
 	}
 	if err := rows.Err(); err != nil {
 		return Series{}, fmt.Errorf("telemetry: series: %w", err)
+	}
+	if err := s.addHoldings(&out, host, secs, from, to); err != nil {
+		return Series{}, err
 	}
 	return out, nil
 }
@@ -255,14 +263,45 @@ func (s *Store) LastIDs(host string) (event, request int64, err error) {
 	return event, request, nil
 }
 
+// addHoldings fills out.Holdings from the holdings table: the most each Deployment held in each bucket.
+func (s *Store) addHoldings(out *Series, host string, secs int64, from, to time.Time) error {
+	rows, err := s.read.Query(`SELECT (at / 1000 / ?) * ? AS bucket, deployment, MAX(vram) FROM holdings
+		WHERE host = ? AND at >= ? AND at < ? GROUP BY bucket, deployment`, secs, secs, host, from.UnixMilli(), to.UnixMilli())
+	if err != nil {
+		return fmt.Errorf("telemetry: series holdings: %w", err)
+	}
+	defer rows.Close()
+	at := make(map[int64]int, len(out.T))
+	for i, t := range out.T {
+		at[t] = i
+	}
+	for rows.Next() {
+		var b int64
+		var name string
+		var v uint64
+		if err := rows.Scan(&b, &name, &v); err != nil {
+			return fmt.Errorf("telemetry: series holdings: %w", err)
+		}
+		i, ok := at[b]
+		if !ok {
+			continue
+		}
+		if out.Holdings[i] == nil {
+			out.Holdings[i] = map[string]uint64{}
+		}
+		out.Holdings[i][name] = v
+	}
+	return rows.Err()
+}
+
 // NewestSample returns the newest GPU 0 sample of host at any resolution, the last one written when several share a
 // timestamp. ok is false when host has none.
 func (s *Store) NewestSample(host string) (Sample, bool, error) {
 	var x Sample
 	var at int64
-	err := s.read.QueryRow(`SELECT at, deployment, gpu, vram_used, vram_total, deployment_vram, util_pct, power_w, temp_c, ram_used, ram_total
+	err := s.read.QueryRow(`SELECT at, deployment, gpu, vram_used, vram_total, deployment_vram, util_pct, power_w, temp_c, ram_used, ram_total, holders
 		FROM samples WHERE host = ? AND gpu = 0 ORDER BY at DESC, id DESC LIMIT 1`, host).Scan(&at, &x.Deployment, &x.GPU, &x.VRAMUsed,
-		&x.VRAMTotal, &x.DeploymentVRAM, &x.UtilPct, &x.PowerW, &x.TempC, &x.RAMUsed, &x.RAMTotal)
+		&x.VRAMTotal, &x.DeploymentVRAM, &x.UtilPct, &x.PowerW, &x.TempC, &x.RAMUsed, &x.RAMTotal, &x.Holders)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Sample{}, false, nil
 	}
@@ -271,5 +310,10 @@ func (s *Store) NewestSample(host string) (Sample, bool, error) {
 	}
 	x.At = time.UnixMilli(at)
 	x.Host = host
+	if x.Holders > 1 {
+		if x.Holdings, err = s.Holdings(host, x.At); err != nil {
+			return Sample{}, false, err
+		}
+	}
 	return x, true, nil
 }

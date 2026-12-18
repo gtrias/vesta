@@ -431,7 +431,8 @@ func outcome(status int, copyErr error, ctx context.Context) string {
 // record writes q to the store and fills its duration. A store failure is logged; the client already has its answer.
 func (s *Server) record(q telemetry.Request) {
 	q.DurationMS = time.Since(q.At).Milliseconds()
-	q.Shared = s.deps.Manager.SharedDuring(q.At, time.Now())
+	// Only a request that reached an engine ran on the card; one refused before it never did.
+	q.Shared = q.Deployment != "" && s.deps.Manager.SharedDuring(q.At, time.Now())
 	if err := s.deps.Store.AddRequest(q); err != nil {
 		slog.Error("endpoint: record request", "err", err)
 	}

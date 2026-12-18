@@ -29,7 +29,18 @@ negative headroom. ADR [0021](/docs/adr/0021-groups-let-deployments-share-a-card
   members until then, and a start that tries is refused with the hint `unmeasured`. To measure it:
   `vesta down`, `vesta up MODEL`, send it a request. `vesta up --force MODEL` starts it alone too. Samples taken beside
   other Deployments never count toward a peak.
+- **A start that would overcommit is refused, and nothing is stopped.** When a member's need (peak plus headroom) is more
+  than the card has free beyond the other processes, the start fails with a `card-contested` hint that names both numbers
+  and the group's headroom; lower `headroom_mib`, stop what else holds the card, or `--force` to start it alone. Berth
+  refuses a need beyond the whole card on its own.
+- **Each member gets its own engine port.** Container members publish the host's `container_port` plus their position in
+  the Group (the first member keeps it, the second takes the next one, and so on), since one port cannot be published twice;
+  members that run host launches must listen on different ports, which `vesta cookbook check` verifies.
 - **One card.** A Group assumes the Host's one card; a Host with several does not place members on them.
+
+When the Group's members are drained (Free the GPU, a game, a claim), all of them stop. What comes back is what comes back
+for a single model: after a claim ends, the member asked for last resumes, and the others load again when a request asks for
+them; `vesta free --release` resumes nothing. A Keep refuses new starts and does not stop a member that already runs.
 
 Because each Deployment's own share is read per process, the web UI's memory bar and the Models view show every member's
 VRAM, and what no Deployment holds stays "other". A Request served while another Deployment held the card is marked

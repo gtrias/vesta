@@ -72,6 +72,12 @@ export function modelIndex(models, label) {
   return models.findIndex((m) => m.alias === label || m.name === label);
 }
 
+// heldTotal is what the Deployments hold: the sum of each one's share while a Group shares the card (holdings, by
+// Deployment name), else the one Deployment's.
+function heldTotal(holdings, alone) {
+  return holdings ? Object.values(holdings).reduce((a, b) => a + b, 0) : alone;
+}
+
 // seriesRows turns a /series reply (columns, unix seconds) into rows: VRAM in bytes plus the host metrics the tooltip
 // and the readout show.
 export function seriesRows(series) {
@@ -80,7 +86,8 @@ export function seriesRows(series) {
     t,
     used: series.vram_used[i],
     total: series.vram_total[i],
-    dep: series.deployment_vram[i],
+    dep: heldTotal(col("holdings", i), series.deployment_vram[i]),
+    held: col("holdings", i),
     label: (series.deployment || [])[i] || "",
     power: col("power_w", i),
     temp: col("temp_c", i),
@@ -96,7 +103,8 @@ export function sampleRow(sample) {
     t: unixSec(sample.at),
     used: sample.vram_used,
     total: sample.vram_total,
-    dep: sample.deployment_vram,
+    dep: heldTotal(sample.holdings, sample.deployment_vram),
+    held: sample.holdings ?? null,
     label: sample.deployment || "",
     power: sample.power_w ?? null,
     temp: sample.temp_c ?? null,
@@ -114,7 +122,11 @@ export function vramData(rows, models) {
     cols[0].push(r.t);
     cols[1].push(toGiB(r.used));
     cols[2].push(toGiB(r.total));
-    for (let i = 0; i < models.length; i++) cols[3 + i].push(i === idx ? toGiB(r.dep) : null);
+    for (let i = 0; i < models.length; i++) {
+      // While a Group shares the card each member has its own share (r.held, by Deployment name).
+      const share = r.held ? r.held[models[i].name] : i === idx ? r.dep : undefined;
+      cols[3 + i].push(share == null ? null : toGiB(share));
+    }
   }
   return cols;
 }

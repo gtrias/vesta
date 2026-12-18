@@ -58,6 +58,9 @@ func (m *Manager) planShare(cat *cookbook.Catalog, rec cookbook.Recipe, v fit.Ve
 		return sharePlan{}, nil
 	}
 	if len(members) == 0 {
+		if v.CardFreeKnown && need > v.CardFree>>20 {
+			return sharePlan{}, groupShortError{key: rec.Short(), group: name, needMiB: need, freeMiB: v.CardFree >> 20, headroomMiB: uint64(g.Headroom())}
+		}
 		return sharePlan{need: need}, nil
 	}
 	// The longest idle first; a member serving requests goes last.
@@ -94,7 +97,7 @@ func (m *Manager) planShare(cat *cookbook.Catalog, rec cookbook.Recipe, v fit.Ve
 		sum -= o.need
 	}
 	if need > budget {
-		return sharePlan{need: 0}, nil // alone it does not fit either: the start's own checks have the last word
+		return sharePlan{}, groupShortError{key: rec.Short(), group: name, needMiB: need, freeMiB: budget, headroomMiB: uint64(g.Headroom())}
 	}
 	return sharePlan{keep: keep, need: need}, nil
 }

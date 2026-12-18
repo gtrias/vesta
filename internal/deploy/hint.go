@@ -120,6 +120,11 @@ func (e cardContestedError) hint() Hint {
 		Next: "stop what else holds the card or wait for it, or " + vesta("up", "--force", e.key) + " to try anyway"}
 }
 
+func (e groupShortError) hint() Hint {
+	return Hint{Kind: HintCardContested, Model: e.key, Reason: e.reason(),
+		Next: "lower the group's headroom_mib or stop what else holds the card, or " + vesta("up", "--force", e.key) + " to start it alone on the whole card"}
+}
+
 func (e unmeasuredError) hint() Hint {
 	return Hint{Kind: HintUnmeasured, Model: e.key, Reason: e.reason(),
 		Next: "measure " + e.member + " by running it alone once: " + vesta("down") + ", " + vesta("up", e.member) + " and send it a request " +
