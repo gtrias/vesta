@@ -58,6 +58,9 @@ type StatusReply struct {
 	Memory gpumem.View `json:"memory"`
 	// Evaluation is true on a CPU evaluation Host: every card of host.json is the machine's CPU (`vesta init --cpu`).
 	Evaluation bool `json:"evaluation"`
+	// Foreign warns that card memory held outside Vesta keeps growing or blocks a Recipe that ran here, naming the
+	// largest holders; null while it does not.
+	Foreign *ForeignVRAM `json:"foreign"`
 	// CatalogError is the Cookbook or Registry commit serve refused to load, and what it uses instead, until a good one
 	// is swapped in; null when the Catalog in use is the current one.
 	CatalogError *cookbook.Refusal     `json:"catalog_error"`
@@ -222,6 +225,7 @@ func Status(d Deps) (StatusReply, error) {
 		Aliases:     slices.Sorted(maps.Keys(cat.Aliases)),
 		Memory:      memoryView(d),
 		Evaluation:  cookbook.Evaluation(d.Host.Cards, cat.Cards),
+		Foreign:     d.Foreign.View(context.Background(), d),
 
 		CatalogError: d.Catalog.Refusal(),
 		CookbookPull: d.Catalog.PullProblem(),

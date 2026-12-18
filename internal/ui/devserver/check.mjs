@@ -2,7 +2,7 @@
 //
 // Usage:
 //   PW_CORE=<abs path to playwright-core's index.mjs> CHROME=<chromium binary> \
-//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--nogpu URL] [--single URL] [--mac URL] [--unusable URL] [--berth URL]
+//     node check.mjs '<pair URL the dev server prints>' [out-dir] [--empty URL] [--nogpu URL] [--single URL] [--mac URL] [--unusable URL] [--berth URL] [--foreign URL]
 //
 // --empty, --nogpu and --single are the pair URLs of dev servers started with -fixture empty, -fixture nogpu and
 // -fixture single (one Host with a model to install and nothing else, the same without a GPU, one Host with no peers);
@@ -23,7 +23,7 @@ const coreFile = process.env.PW_CORE;
 const chromeFile = process.env.CHROME;
 const args = process.argv.slice(2);
 const flagURLs = {};
-for (const name of ["empty", "nogpu", "single", "mac", "unusable", "berth"]) {
+for (const name of ["empty", "nogpu", "single", "mac", "unusable", "berth", "foreign"]) {
   const i = args.indexOf(`--${name}`);
   if (i >= 0) flagURLs[name] = args.splice(i, 2)[1];
 }
@@ -286,6 +286,29 @@ async function berthRun(url) {
   await p.locator("#banner").waitFor({ state: "hidden", timeout: 15000 });
   check(true, "berth down: Start Berth clears the banner");
   await p.screenshot({ path: path.join(outDir, "berth-down-after-dark.png"), fullPage: true });
+  await ctx.close();
+}
+// foreignRun checks the dev server started with -foreign: another application holds card memory that grew by 2 GiB over
+// the day and a model that ran here was refused for a contested card, so the rail warns and names the holders.
+async function foreignRun(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark" });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => pageErrors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) pageErrors.push(m.text());
+  });
+  await p.goto(url);
+  await p.locator("#app-view").waitFor({ state: "visible", timeout: 15000 });
+  await p.locator("#banner").getByText("Other applications hold").waitFor({ timeout: 15000 });
+  const banner = (await p.textContent("#banner")) ?? "";
+  check(banner.includes("gnome-shell 1.8 GiB") && banner.includes("firefox 0.3 GiB") && banner.includes("2.0 GiB more than 24h ago"),
+    `foreign: the rail's banner names the growth and the holders (got "${banner}")`);
+  check(banner.includes("Refused for a contested card"), `foreign: the banner names the model it kept from starting (got "${banner}")`);
+  await p.screenshot({ path: path.join(outDir, "foreign-rail-dark.png"), fullPage: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.reload();
+  await p.locator("#banner").getByText("Other applications hold").waitFor({ timeout: 15000 });
+  await p.screenshot({ path: path.join(outDir, "foreign-rail-phone-dark.png"), fullPage: true });
   await ctx.close();
 }
 try {
@@ -1406,6 +1429,7 @@ try {
   for (const [kind, url] of Object.entries(flagURLs)) {
     if (kind === "unusable") await unusableRun(url);
     else if (kind === "berth") await berthRun(url);
+    else if (kind === "foreign") await foreignRun(url);
     else if (kind === "mac") await macRun(url);
     else await firstRun(kind, url);
   }

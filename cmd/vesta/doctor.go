@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 
 	"github.com/vestahq/vesta/internal/config"
+	"github.com/vestahq/vesta/internal/control"
 	"github.com/vestahq/vesta/internal/preflight"
 )
 
@@ -44,9 +46,29 @@ func doctor(name, sub string, args []string, out io.Writer) error {
 	if *deep {
 		env.DockerDeep = preflight.DeepDocker
 	}
-	findings := checkHost(env)
+	findings := append(checkHost(env), foreignFinding()...)
 	return finishCheck(out, "doctor", findings, func(f preflight.Finding) string { return f.Level },
 		func(ok bool) any { return groupReport(ok, findings) }, func(w io.Writer, _ tally) { printDoctor(w, findings) })
+}
+
+// foreignVRAM asks this Host's daemon whether card memory held outside Vesta keeps growing or blocks a Recipe; nil when
+// it does not, or when no daemon answers: doctor runs without one. Tests replace it.
+var foreignVRAM = func() *control.ForeignVRAM {
+	var m control.MetricsReply
+	if err := call(http.MethodGet, "/metrics?since=1h", nil, &m); err != nil {
+		return nil
+	}
+	return m.Foreign
+}
+
+// foreignFinding is the warning of foreignVRAM as a finding, none while there is no warning.
+func foreignFinding() []preflight.Finding {
+	f := foreignVRAM()
+	if f == nil {
+		return nil
+	}
+	return []preflight.Finding{{Level: preflight.Warn, Check: "card memory", Message: f.Summary(),
+		Fix: "restart the largest holder (a desktop shell that leaks memory is restarted by logging out and in); `vesta ps` shows what Vesta itself holds"}}
 }
 
 // checkHost loads host.json and the Catalog. A file that does not load is one error finding, and the checks that

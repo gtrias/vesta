@@ -187,7 +187,7 @@ func (s *Server) writeResolveError(w http.ResponseWriter, r *http.Request, err e
 // member only if it holds the card here, so that a stale answer of ours to its GET /ps never makes us switch (ADR
 // 0012). It answers 409 and reports false when c's card is not the active one.
 func (s *Server) peerPoolOK(w http.ResponseWriter, r *http.Request, q *telemetry.Request, c candidate, model string) bool {
-	q.Pool, q.PoolReason = r.Header.Get(poolHeader), r.Header.Get(poolReasonHeader)
+	q.Pool, q.PoolReason, q.PoolWhy = r.Header.Get(poolHeader), r.Header.Get(poolReasonHeader), r.Header.Get(poolWhyHeader)
 	if r.Header.Get(ifActiveHeader) == "1" {
 		if !slices.ContainsFunc(s.deps.Manager.Loaded(), func(st deploy.Status) bool { return st.Recipe == c.target.Offer.Recipe.ID }) {
 			w.Header().Set(notActiveHeader, "1")
@@ -247,7 +247,23 @@ func (s *Server) acquireMember(w http.ResponseWriter, r *http.Request, cands []c
 			}
 			q.Effort, h.edit = effort, edit
 		}
-		h.st, h.release, h.err = s.ensure(r.Context(), c.target.Offer.Recipe.ID, deploy.ClientCause(label))
+		id := c.target.Offer.Recipe.ID
+		if h.err = s.contestedRefusal(id); h.err == nil {
+			h.st, h.release, h.err = s.ensure(r.Context(), id, deploy.ClientCause(label))
+			s.noteContested(id, h.err)
+		} else {
+			h.st, h.release = deploy.Status{}, func() {}
+		}
+		// A model asked for by name, on a card other applications hold, goes to a peer that serves the same model;
+		// a Pool has its members for that.
+		if pool == "" && client.Harness != "peer" && deploy.IsCardContested(h.err) {
+			for _, f := range s.contestedFallbacks(r.Context(), c.target.Offer, needsOf(rb.object()), h.err.Error()) {
+				if served, _ := s.forwardPool(w, r, f, *f.target.Peer, client, rb, ""); served {
+					h.release()
+					return h, true
+				}
+			}
+		}
 		// A Pool moves on only from a member this Host cannot start; waiting would not help either way. Held cards
 		// stop every member here, so only the peers' remain.
 		heldHere = errors.Is(h.err, deploy.ErrHeld)

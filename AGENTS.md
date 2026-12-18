@@ -75,7 +75,7 @@ stops them; its header lists the environment it takes. To run one by hand:
 - Build a binary first: the fake engines are child processes of the same executable. Stop it with SIGTERM.
 - The pair URL works once: start a fresh dev server for every run.
 - The fake engines listen on the `-addr` port plus an offset (20 ports at most), so each worktree or agent uses its own
-  `-addr`, at least 20 ports from any other (130 for `scripts/uicheck.sh`).
+  `-addr`, at least 20 ports from any other (150 for `scripts/uicheck.sh`).
 - `-fixture full|single|empty` picks the starting state; `-claim-at` and `-claim-for` fake a claim on the cards (`-h`
   lists the flags).
 

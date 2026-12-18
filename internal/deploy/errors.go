@@ -159,3 +159,7 @@ func (e notReadyError) Error() string {
 
 // nextStep is the one thing to do after s ended without being Ready, by its cause; "" when no step is known.
 func nextStep(s Status) string { return nextFor(causeStep(s).text, "") }
+
+// NewCardContested is the refusal of a start of key because other processes hold the card memory the recipe needs; why
+// says how much each side holds.
+func NewCardContested(key, why string) error { return cardContestedError{key: key, why: why} }

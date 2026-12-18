@@ -72,6 +72,21 @@ it with `launchctl stop LABEL`, waits for its process to exit and leaves the job
 `launchctl kickstart gui/$(id -u)/LABEL`. A job with `KeepAlive` in its plist would be restarted by launchd the moment it
 stops and take the card back, so give a yielded job no `KeepAlive`. `vesta doctor` warns about each one that has it.
 
+### When something else keeps the card
+
+If the card is still contested after that, a request for a model asked for by name goes to a Host of the Fleet that runs
+the same model (another recipe of it on that Host's card) instead of failing with a 409. The Host that serves it records the
+request with the reason `fallback` and, as the reason it was sent there, the refusal of the first Host. When no Host can take
+it, the request still fails with the 409 and its message. While the card stays contested, Vesta does not try a fresh start
+for every request: it remembers the refusal for 30 seconds, and tries again earlier when the memory other processes hold
+drops by 0.5 GiB or more.
+
+When the memory other processes hold keeps growing (2 GiB more than 24 hours ago), or keeps a model that ran here from
+starting, `vesta doctor` warns under "good to fix" and the web UI's rail says so, naming the largest holders as
+`nvidia-smi` reports them (a desktop shell that leaks memory is the usual one; Vesta's own engines are in that list too).
+The fix is to restart the largest holder. Vesta reads the figures from the running daemon, so `vesta doctor` does not warn
+while none runs.
+
 ### Keep the card for a unit you are using
 
 A unit you are using must not be stopped: **keep** the card for it. `vesta keep idol-demo.service` does it. In the web UI,

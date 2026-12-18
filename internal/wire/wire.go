@@ -51,6 +51,7 @@ type Adapters struct {
 	FleetChanged func()             // nil means nothing
 	Machine      fit.Machine        // what Fit reads from this machine; nil means fit.Real
 	Sampler      *telemetry.Sampler // per-card GPU lost state in GET /status and the stream; nil means none
+	Foreign      *control.Foreign   // card memory held outside Vesta, for the "foreign" warning; nil means none
 	// Usage reads this Host's quota readings (omp's, quota.ReadOmp); nil means none.
 	Usage func(ctx context.Context) ([]quota.Reading, error)
 	// HarnessRoles reads the models the Roles of this Host's Harnesses use now (roles.Current); nil means none known.
@@ -111,6 +112,7 @@ func Build(a Adapters) (Handlers, error) {
 		Installer:    a.Installer,
 		Start:        a.Start,
 		Sampler:      a.Sampler,
+		Foreign:      a.Foreign,
 		Machine:      machine,
 		Usage:        a.Usage,
 		HarnessRoles: a.HarnessRoles,
@@ -151,6 +153,7 @@ func Build(a Adapters) (Handlers, error) {
 		},
 		Control:      ctl,
 		CardState:    cardState(a.Sampler),
+		OtherHolds:   func() (uint64, bool) { return fit.OtherHolds(a.Store, a.Host) },
 		Version:      a.Version,
 		Stopping:     a.Stopping,
 		PlanStates:   control.NewPlanCache(cdeps).States,

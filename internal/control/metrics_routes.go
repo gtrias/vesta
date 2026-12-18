@@ -37,8 +37,10 @@ type MetricsReply struct {
 	Held    bool              `json:"held"`
 	GPULost []string          `json:"gpu_lost"`
 	// GPUUnusable is why no card can be used (NVML does not start); "" when they can.
-	GPUUnusable string   `json:"gpu_unusable"`
-	Aliases     []string `json:"aliases"`
+	GPUUnusable string `json:"gpu_unusable"`
+	// Foreign is the warning of GET /status: card memory held outside Vesta keeps growing or blocks a Recipe; null when not.
+	Foreign *ForeignVRAM `json:"foreign"`
+	Aliases []string     `json:"aliases"`
 	// Memory is how the Host counts its card memory (see StatusReply.Memory).
 	Memory gpumem.View                `json:"memory"`
 	Speeds map[string]telemetry.Speed `json:"speeds"`
@@ -80,6 +82,7 @@ func metrics(ctx context.Context, d Deps, window string, since time.Time) (Metri
 		Held:        d.Manager.Held(),
 		GPULost:     gpuLost(d),
 		GPUUnusable: gpuUnusable(d),
+		Foreign:     d.Foreign.View(ctx, d),
 		Aliases:     []string{},
 		Memory:      memoryView(d),
 		Speeds:      map[string]telemetry.Speed{},

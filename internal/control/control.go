@@ -76,6 +76,9 @@ type Deps struct {
 	Installer *install.Installer
 	// Sampler reports the per-card GPU lost state in GET /status and the stream; nil means no card state.
 	Sampler *telemetry.Sampler
+	// Foreign reads the card memory other processes hold, for the "foreign" warning of GET /status, the stream and GET
+	// /metrics; nil means none.
+	Foreign *Foreign
 	// Machine is what Fit reads from this machine; nil means fit.Real. The dev server brings a fixed one.
 	Machine fit.Machine
 	// Usage reads this Host's quota readings for GET /plans and GET /metrics; nil means none.

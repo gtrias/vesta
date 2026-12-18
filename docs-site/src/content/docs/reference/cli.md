@@ -590,6 +590,9 @@ ok
 1 blocking, 1 to fix, 9 ok
 ```
 
+When the daemon runs, it also warns under `card memory` when processes outside Vesta hold card memory that grew by 2 GiB over
+24 hours, or that kept a model that ran here from starting, with the largest holders (process and GiB) as `nvidia-smi` reports them.
+
 It exits 1 only when something blocks (a `fail` line); warnings exit 0. Vesta never runs a `sudo` command for you: each
 fix is a command or a link to copy.
 
