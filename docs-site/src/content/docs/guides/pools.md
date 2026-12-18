@@ -12,7 +12,8 @@ members, on whichever Host of the Fleet serves it:
 
 - Members that cannot take the request drop out: a request with an image needs vision, and its prompt and reply budget,
   estimated high from the body, must fit the member's context.
-- If the Deployment that holds this Host's card, Ready or still loading, is one of the members left, it answers.
+- If the Deployment that holds this Host's card, Ready or still loading, is one of the members left, it answers. When a
+  [Group](/docs/guides/groups/) keeps several members loaded, the first of them in list order answers.
 - Otherwise, if one of them is Ready on a peer, the request goes there; one still loading on a peer does not count,
   since vLLM may take minutes where a load here takes seconds. The Host asks the peer's `GET /ps` at that moment (1 s
   at most), and the peer serves it only if the member still holds its card, else answers 409 and loads nothing. A peer

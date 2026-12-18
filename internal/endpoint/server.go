@@ -32,6 +32,10 @@ type Manager interface {
 	Acquire(ctx context.Context, name string, cause deploy.Cause) (st deploy.Status, release func(), err error)
 	// Active returns the Deployment that holds the card, Ready or loading; ok is false when none does.
 	Active() (st deploy.Status, ok bool)
+	// Loaded returns every Deployment that holds the card, Ready or loading: several when a Group shares it.
+	Loaded() []deploy.Status
+	// SharedDuring reports whether more than one Deployment held the card at any point between from and to.
+	SharedDuring(from, to time.Time) bool
 }
 
 // Keys looks up client API keys. *clients.Keys satisfies it.

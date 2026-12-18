@@ -222,7 +222,9 @@ The reads the web UI polls. `GET /status` is `{host, models, claims, held, sampl
 evaluation, catalog_error}`; `evaluation` is `true` on a CPU evaluation Host (every card in `host.json` is a CPU, as
 `vesta init --cpu` writes), which the web UI labels so. `GET /series?window=1h|24h|7d` is the hardware series at 1 s, 1 min or 5 min steps. `GET /events?window=`
 lists Deployment events with the recipe's alias. `GET /requests` lists Request records (never request content): `?limit=`
-(1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. `GET /stream` is a server-sent-events
+(1 to 200, default 50) and `?before=` page back, or `?window=` takes a span instead. A Request has `"shared": true` when another
+Deployment held the card while it ran (a [Group](/docs/guides/groups/)); `sample` in `/status` then has `"holders"` above 1 and
+`"holdings"`, the card bytes each Deployment held. `GET /stream` is a server-sent-events
 stream (`text/event-stream`, one `id:`/`event:`/`data:` frame per change) that carries the same state in pieces.
 `berth_down` is why berthd cannot be reached, `""` while it answers (and on a Host without berthd); the web UI shows it as the
 "Berth is stopped" banner.
@@ -311,6 +313,7 @@ A start that is refused carries `hint` next to `error`, so a client can offer th
 | `no-room` | the Host lacks RAM or disk | free some, or force |
 | `card-contested` | the card's free memory is short | stop the holder, or force |
 | `no-gpu-sample` | the card's memory cannot be read: no sample of it and no size in the card file (no GPU, or a driver that does not answer) | `vesta doctor` names the cause; or force |
+| `unmeasured` | a [Group](/docs/guides/groups/) member has no peak card memory measured on this Host, so it cannot be held to a size beside the others | run it alone once (`vesta down`, `vesta up MODEL`, one request), or force |
 | `oom` | the engine ran out of GPU memory | stop what shares the card, or force |
 | `image` | a Registry recipe's image is not in `images.allow` | add its repository to `images.allow`, or `allow_image` |
 | `held` | `vesta free` holds the cards | `vesta free --release` |
@@ -322,7 +325,7 @@ A start that is refused carries `hint` next to `error`, so a client can offer th
 | `stuck` | the engine would not stop | stop again |
 | `retry` | the Deployment ended (claim, switch, exit, stop) | start again |
 
-`force: true` says a forced start gets past it, `allow_image: true` that a start allowing the image does. `next` writes each command with a `{host}` marker that a client replaces
+`force: true` says a forced start gets past it (on `unmeasured`, by starting the member alone), `allow_image: true` that a start allowing the image does. `next` writes each command with a `{host}` marker that a client replaces
 with ` --host NAME` for a peer.
 
 ## The endpoint

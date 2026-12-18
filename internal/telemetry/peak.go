@@ -19,7 +19,7 @@ func (s *Store) PeakFor(recipe string) (Peak, bool, error) {
 	}
 	var sampleVRAM uint64
 	err := s.read.QueryRow(`SELECT COALESCE(MAX(deployment_vram), 0), COALESCE(MAX(ram_used), 0) FROM samples
-		WHERE deployment <> '' AND deployment IN (SELECT deployment FROM events WHERE recipe = ?)`, recipe).Scan(&sampleVRAM, &p.RAM)
+		WHERE deployment <> '' AND holders <= 1 AND deployment IN (SELECT deployment FROM events WHERE recipe = ?)`, recipe).Scan(&sampleVRAM, &p.RAM)
 	if err != nil {
 		return Peak{}, false, fmt.Errorf("telemetry: peak samples %s: %w", recipe, err)
 	}

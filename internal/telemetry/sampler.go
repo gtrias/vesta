@@ -333,6 +333,21 @@ func (s *Sampler) tick(ctx context.Context) (tried bool, err error) {
 			return true, fmt.Errorf("usage: %w", err)
 		}
 	}
+	holders := 0
+	for _, v := range held {
+		if v > 0 {
+			holders++
+		}
+	}
+	var holdings map[string]uint64
+	if holders > 1 {
+		holdings = map[string]uint64{}
+		for n, v := range held {
+			if v > 0 {
+				holdings[n] = v
+			}
+		}
+	}
 	for _, g := range gpus {
 		if err := s.store.AddSample(Sample{
 			At:             at,
@@ -347,9 +362,13 @@ func (s *Sampler) tick(ctx context.Context) (tried bool, err error) {
 			TempC:          g.TempC,
 			RAMUsed:        ramUsed,
 			RAMTotal:       ramTotal,
+			Holders:        holders,
 		}); err != nil {
 			return true, err
 		}
+	}
+	if err := s.store.AddHoldings(at, s.host, holdings); err != nil {
+		return true, err
 	}
 	return true, nil
 }

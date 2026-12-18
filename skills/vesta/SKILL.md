@@ -91,6 +91,7 @@ and `client:NAME`).
 | `no-room` | not enough RAM or disk | free RAM or disk; `--force` only if the need is overstated |
 | `card-contested` | something else holds the card's memory | stop it, or `--force`; a unit listed in `yield` is stopped for you |
 | `no-gpu-sample` | the card's memory cannot be read (no GPU, or its driver does not answer) | `vesta doctor` names the cause; `--force` tries anyway |
+| `unmeasured` | a Group member has no peak measured on this Host, so it cannot share the card | run it alone once (`vesta down`, `vesta up MODEL`, one request), or `--force` to start it alone |
 | `oom` | the engine ran out of GPU memory | stop what shares the card, then retry or `--force` |
 | `held` | `vesta free` holds the cards | `vesta free --release`, if the user wants that |
 | `kept` | a Keep protects a unit | `vesta keep --release UNIT`, if the user agrees |

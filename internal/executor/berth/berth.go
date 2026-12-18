@@ -252,6 +252,9 @@ func notGranted(path string, off int64) string {
 // attributes of wrapperSysProcAttr.
 func (e *Executor) wrapperCmd(s executor.Spec, out *os.File) *exec.Cmd {
 	argv := []string{"run", "--socket", e.sock, "--as", s.Name, "--priority", wrapperPriority, "--wait", wrapperWait, "--fail-closed"}
+	if s.NeedMiB > 0 {
+		argv = append(argv, "--needs-mib", strconv.FormatUint(s.NeedMiB, 10))
+	}
 	if s.Container != "" {
 		argv = append(argv, "--container", s.Container)
 	}

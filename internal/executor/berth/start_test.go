@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -294,5 +295,24 @@ func TestWrapperCmdWritesToFileAndSignalsOnVestaDeath(t *testing.T) {
 	}
 	if cmd.Dir != "/tmp" {
 		t.Errorf("Dir = %q; want the spec's directory", cmd.Dir)
+	}
+}
+
+// A start that declares its need is held to it by Berth (--needs-mib), which is what lets a Group's members share a
+// card; one that declares none asks for the whole card, as before.
+func TestWrapperCmdPassesTheNeedToBerth(t *testing.T) {
+	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	e := New(config.BerthConfig{Bin: "/usr/bin/berth", Socket: "/s.sock"})
+	with := e.wrapperCmd(executor.Spec{Name: "a", Argv: []string{"engine"}, NeedMiB: 12288}, out).Args
+	i := slices.Index(with, "--needs-mib")
+	if i < 0 || with[i+1] != "12288" || slices.Index(with, "--") < i {
+		t.Fatalf("argv = %v, want --needs-mib 12288 before --", with)
+	}
+	if slices.Contains(e.wrapperCmd(executor.Spec{Name: "a", Argv: []string{"engine"}}, out).Args, "--needs-mib") {
+		t.Fatal("a start with no need passed --needs-mib")
 	}
 }

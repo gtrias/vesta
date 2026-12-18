@@ -23,13 +23,13 @@ const minuteMS = 60_000
 // id): the rows go in by the time of their group's last 1 s sample, and bucketDeployments reads the highest id.
 const rollupSQL = `
 INSERT INTO samples (at, resolution, host, deployment, gpu, vram_used, vram_total, deployment_vram,
-	util_pct, power_w, temp_c, ram_used, ram_total)
+	util_pct, power_w, temp_c, ram_used, ram_total, holders)
 SELECT minute, '1m', host, deployment, gpu,
 	CAST(ROUND(AVG(vram_used)) AS INTEGER), CAST(ROUND(AVG(vram_total)) AS INTEGER), MAX(deployment_vram),
-	AVG(util_pct), AVG(power_w), AVG(temp_c), MAX(ram_used), CAST(ROUND(AVG(ram_total)) AS INTEGER)
+	AVG(util_pct), AVG(power_w), AVG(temp_c), MAX(ram_used), CAST(ROUND(AVG(ram_total)) AS INTEGER), MAX(holders)
 FROM (
 	SELECT (at / 60000) * 60000 AS minute, at, host, deployment, gpu, vram_used, vram_total, deployment_vram,
-		util_pct, power_w, temp_c, ram_used, ram_total
+		util_pct, power_w, temp_c, ram_used, ram_total, holders
 	FROM samples
 	WHERE resolution = '1s' AND at < ?
 )
@@ -45,7 +45,7 @@ DELETE FROM samples WHERE resolution = '1m' AND at < ? AND id NOT IN (
 		SELECT id,
 			ROW_NUMBER() OVER (PARTITION BY deployment ORDER BY ram_used DESC, id) AS by_ram,
 			ROW_NUMBER() OVER (PARTITION BY deployment ORDER BY deployment_vram DESC, id) AS by_vram
-		FROM samples WHERE resolution = '1m' AND at < ? AND deployment <> ''
+		FROM samples WHERE resolution = '1m' AND at < ? AND deployment <> '' AND holders <= 1
 	) WHERE by_ram = 1 OR by_vram = 1
 )`
 
@@ -72,6 +72,9 @@ func (s *Store) rollupBefore(cutoff, keepFrom time.Time) error {
 	}
 	if _, err := tx.Exec(`DELETE FROM samples WHERE resolution = '1s' AND at < ?`, ms); err != nil {
 		return fmt.Errorf("telemetry: rollup: %w", err)
+	}
+	if _, err := tx.Exec(`DELETE FROM holdings WHERE at < ?`, ms); err != nil {
+		return fmt.Errorf("telemetry: rollup: holdings: %w", err)
 	}
 	if _, err := tx.Exec(pruneSQL, keepFrom.UnixMilli(), keepFrom.UnixMilli()); err != nil {
 		return fmt.Errorf("telemetry: rollup: prune: %w", err)

@@ -14,6 +14,10 @@ type Speed struct {
 	TTFTMS     int64     `json:"ttft_ms"`     // median
 	Last       time.Time `json:"last"`        // the newest answer counted
 	PeakVRAM   uint64    `json:"peak_vram"`   // PeakFor's VRAM; 0 when unknown
+	// SharedRuns and SharedDecodeTPS are the same answers that ran on a shared card (ADR 0021), as their own series: the
+	// fields above count only answers that had the card to themselves, so a Group never lowers a model's solo speed.
+	SharedRuns      int     `json:"shared_runs,omitempty"`
+	SharedDecodeTPS float64 `json:"shared_decode_tps,omitempty"` // median
 }
 
 // minOutput and minPrompt keep short answers and prompts from skewing decode and prefill speeds.
@@ -28,7 +32,7 @@ const (
 // generation. A time to first token of 0 is unknown and stays out of the TTFT median.
 func (s *Store) RecipeSpeeds(host string, since time.Time) (map[string]Speed, error) {
 	rows, err := s.read.Query(`SELECT recipe, at, prompt_tokens, cached_tokens, output_tokens, ttft_ms, duration_ms,
-		prefill_tps, decode_tps FROM requests WHERE host = ? AND at >= ? AND outcome = 'ok'
+		prefill_tps, decode_tps, shared FROM requests WHERE host = ? AND at >= ? AND outcome = 'ok'
 		AND api IN ('chat', 'messages', 'responses') AND output_tokens >= ? ORDER BY at`, host, since.UnixMilli(), minOutput)
 	if err != nil {
 		return nil, fmt.Errorf("telemetry: recipe speeds: %w", err)
@@ -37,6 +41,7 @@ func (s *Store) RecipeSpeeds(host string, since time.Time) (map[string]Speed, er
 	type acc struct {
 		decode, prefill []float64
 		ttft            []int64
+		sharedDecode    []float64
 		last            int64
 	}
 	by := map[string]*acc{}
@@ -45,7 +50,8 @@ func (s *Store) RecipeSpeeds(host string, since time.Time) (map[string]Speed, er
 		var at, ttft, dur int64
 		var prompt, cached, out int
 		var prefill, decode float64
-		if err := rows.Scan(&recipe, &at, &prompt, &cached, &out, &ttft, &dur, &prefill, &decode); err != nil {
+		var shared bool
+		if err := rows.Scan(&recipe, &at, &prompt, &cached, &out, &ttft, &dur, &prefill, &decode, &shared); err != nil {
 			return nil, fmt.Errorf("telemetry: recipe speeds: %w", err)
 		}
 		if decode <= 0 && ttft > 0 && dur > ttft {
@@ -58,6 +64,10 @@ func (s *Store) RecipeSpeeds(host string, since time.Time) (map[string]Speed, er
 		if a == nil {
 			a = &acc{}
 			by[recipe] = a
+		}
+		if shared {
+			a.sharedDecode = append(a.sharedDecode, decode)
+			continue
 		}
 		a.decode = append(a.decode, decode)
 		if ttft > 0 { // 0 means unknown (an answer that was not streamed), not instant
@@ -74,7 +84,8 @@ func (s *Store) RecipeSpeeds(host string, since time.Time) (map[string]Speed, er
 	out := make(map[string]Speed, len(by))
 	for recipe, a := range by {
 		sp := Speed{Runs: len(a.decode), DecodeTPS: medianFloat(a.decode), PrefillTPS: medianFloat(a.prefill),
-			TTFTMS: median(a.ttft), Last: time.UnixMilli(a.last)}
+			TTFTMS: median(a.ttft), Last: time.UnixMilli(a.last),
+			SharedRuns: len(a.sharedDecode), SharedDecodeTPS: medianFloat(a.sharedDecode)}
 		if p, ok, err := s.PeakFor(recipe); err != nil {
 			return nil, err
 		} else if ok {

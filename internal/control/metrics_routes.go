@@ -27,13 +27,15 @@ func metricsRoutes(mux *http.ServeMux, d Deps) {
 // no recipes or no request recorded. Deployment is nil when no Deployment is routable. Sample is nil when the
 // sample stream has no data in the last two minutes. Plans is GET /plans?fleet=1's. CatalogError is null unless serve refused a Cookbook or Registry commit.
 type MetricsReply struct {
-	Host       string            `json:"host"`
-	Now        time.Time         `json:"now"`
-	Deployment *deploy.Status    `json:"deployment"`
-	Sample     *telemetry.Sample `json:"sample"`
-	Claims     []string          `json:"claims"`
-	Held       bool              `json:"held"`
-	GPULost    []string          `json:"gpu_lost"`
+	Host       string         `json:"host"`
+	Now        time.Time      `json:"now"`
+	Deployment *deploy.Status `json:"deployment"`
+	// Loaded is every Deployment that holds the card: more than one when a Group shares it, with Deployment the first.
+	Loaded  []deploy.Status   `json:"loaded,omitempty"`
+	Sample  *telemetry.Sample `json:"sample"`
+	Claims  []string          `json:"claims"`
+	Held    bool              `json:"held"`
+	GPULost []string          `json:"gpu_lost"`
 	// GPUUnusable is why no card can be used (NVML does not start); "" when they can.
 	GPUUnusable string   `json:"gpu_unusable"`
 	Aliases     []string `json:"aliases"`
@@ -89,6 +91,9 @@ func metrics(ctx context.Context, d Deps, window string, since time.Time) (Metri
 	if active, ok := d.Manager.Active(); ok {
 		st := active
 		reply.Deployment = &st
+	}
+	if loaded := d.Manager.Loaded(); len(loaded) > 1 {
+		reply.Loaded = loaded
 	}
 	sample, ok, err := d.Store.LatestSample(d.Host.Name, time.Now().Add(-2*time.Minute))
 	if err != nil {

@@ -34,8 +34,8 @@ test("seriesRows turns the columnar reply into rows, keeps nulls and carries the
     ram_total: [64 * GIB, null],
   });
   assert.deepEqual(rows, [
-    { t: 100, used: GIB, total: 32 * GIB, dep: GIB, label: "inkling", power: 71, temp: 41, load: 2, ram: 20 * GIB, ramTotal: 64 * GIB },
-    { t: 101, used: null, total: 32 * GIB, dep: 0, label: "", power: null, temp: null, load: null, ram: null, ramTotal: null },
+    { t: 100, used: GIB, total: 32 * GIB, dep: GIB, held: null, label: "inkling", power: 71, temp: 41, load: 2, ram: 20 * GIB, ramTotal: 64 * GIB },
+    { t: 101, used: null, total: 32 * GIB, dep: 0, held: null, label: "", power: null, temp: null, load: null, ram: null, ramTotal: null },
   ]);
 });
 
@@ -248,4 +248,20 @@ test("two failures are two markers, and the starts between interleaved events do
   const run = markerGroups([ev(1, 10, "failed"), ev(2, 15, "ready"), ev(3, 20, "failed"), ev(4, 30, "failed")], 30);
   assert.deepEqual(run.map((g) => [g.kind, g.n]), [["failed", 3], ["ready", 1]]);
   assert.equal(groupGap("24h"), 720);
+});
+
+test("while a Group shares the card every member gets its own share, and the models total is their sum", () => {
+  const rows = seriesRows({
+    t: [100, 101],
+    vram_used: [10 * GIB, 6 * GIB],
+    vram_total: [32 * GIB, 32 * GIB],
+    deployment_vram: [3 * GIB, 4 * GIB],
+    deployment: ["inkling", "inkling"],
+    holdings: [{ "inkling-2-mini.basalt.256k": 3 * GIB, "inkling-2-mini-3d-coder.llama.cpp.64k": 2 * GIB }, null],
+  });
+  assert.equal(rows[0].dep, 5 * GIB);
+  assert.equal(rows[1].dep, 4 * GIB);
+  const cols = vramData(rows, MODELS);
+  assert.deepEqual(cols[3], [3, 4]);
+  assert.deepEqual(cols[4], [2, null]);
 });

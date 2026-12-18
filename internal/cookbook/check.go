@@ -40,6 +40,7 @@ func (c *Catalog) Check() []error {
 	if _, ok := c.Aliases[c.Default]; c.Default != "" && !ok {
 		errs = append(errs, fmt.Errorf("default alias %q (vesta/default.json) is not an alias", c.Default))
 	}
+	errs = append(errs, c.checkGroups()...)
 	errs = append(errs, c.checkPools(byID)...)
 	errs = append(errs, c.checkPlans()...)
 	errs = append(errs, c.checkPace()...)

@@ -57,6 +57,42 @@ func (e cardContestedError) Error() string {
 }
 func (e cardContestedError) Unwrap() error { return ErrNoRoom }
 
+// unmeasuredError is a start refused because it would share the card with a Group's live members and a member has no
+// peak measured on this Host: Berth would be told to hold it to a size nobody knows. It wraps ErrNoRoom, so a Pool moves
+// on to another member.
+type unmeasuredError struct {
+	key, group, member string
+}
+
+func (e unmeasuredError) Error() string {
+	return "start " + e.key + ": " + e.reason() + "; " + e.hint().NextFor("")
+}
+func (e unmeasuredError) Unwrap() error { return ErrNoRoom }
+
+// reason is what is refused, without the next step.
+func (e unmeasuredError) reason() string {
+	return "group " + e.group + " shares the card, and " + e.member + " has no peak card memory measured on this Host, so it cannot be held to a size beside the others"
+}
+
+// groupShortError is a start refused because the memory its Group holds it to (measured peak plus the Group's headroom)
+// is more than the card has free beyond the other processes. Nothing is stopped: Berth would refuse the same overcommit,
+// or wait for a card that never has that much. It wraps ErrNoRoom, so a Pool moves on to another member.
+type groupShortError struct {
+	key, group                    string
+	needMiB, freeMiB, headroomMiB uint64
+}
+
+func (e groupShortError) Error() string {
+	return "start " + e.key + ": " + e.reason() + "; " + e.hint().NextFor("")
+}
+func (e groupShortError) Unwrap() error { return ErrNoRoom }
+
+// reason is what is refused, without the next step.
+func (e groupShortError) reason() string {
+	return fmt.Sprintf("group %s holds %s to %d MiB (its measured peak plus a headroom of %d MiB), but only %d MiB of the card is free beyond the other processes",
+		e.group, e.key, e.needMiB, e.headroomMiB, e.freeMiB)
+}
+
 // noGPUSampleError is a start refused because the card's memory cannot be read, so whether the recipe fits is not
 // known; it wraps ErrNoRoom, like a contested card.
 type noGPUSampleError struct{ key string }

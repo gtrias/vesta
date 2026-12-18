@@ -118,3 +118,19 @@ func TestRunMetricsRejectsBareSinceFlag(t *testing.T) {
 		t.Fatalf("runMetrics(--since) = %v, want errUsage", err)
 	}
 }
+
+func TestPrintMetricsSaysWhenTheCardIsShared(t *testing.T) {
+	m := testMetrics()
+	m.Loaded = []deploy.Status{{Name: "coder-3d", Alias: "coder-3d"}, {Name: "inkling", Alias: "inkling"}}
+	for id, sp := range m.Speeds {
+		sp.SharedRuns, sp.SharedDecodeTPS = 3, 41
+		m.Speeds[id] = sp
+	}
+	var out bytes.Buffer
+	printMetrics(&out, m)
+	for _, want := range []string{"shared card, loaded together: coder-3d, inkling", "3 runs on a shared card  decode 41 tok/s"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output missing %q:\n%s", want, out.String())
+		}
+	}
+}

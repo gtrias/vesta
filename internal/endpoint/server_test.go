@@ -38,6 +38,7 @@ type fakeManager struct {
 	delay     time.Duration // Acquire waits this long, or until ctx is done
 	calls     []string
 	held      atomic.Int32 // Acquires not yet released
+	shared    bool         // what SharedDuring reports: a Group's other member held the card meanwhile
 }
 
 func (m *fakeManager) Acquire(ctx context.Context, name string, cause deploy.Cause) (deploy.Status, func(), error) {
@@ -62,6 +63,15 @@ func (m *fakeManager) Acquire(ctx context.Context, name string, cause deploy.Cau
 }
 
 func (m *fakeManager) Active() (deploy.Status, bool) { return m.active, m.active.Name != "" }
+
+func (m *fakeManager) Loaded() []deploy.Status {
+	if m.active.Name == "" {
+		return nil
+	}
+	return []deploy.Status{m.active}
+}
+
+func (m *fakeManager) SharedDuring(from, to time.Time) bool { return m.shared }
 
 type fakeRecorder struct {
 	reqs  []telemetry.Request

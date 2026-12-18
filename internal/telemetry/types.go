@@ -80,6 +80,9 @@ type Request struct {
 	// PoolDropped is the members that Strategy dropped, comma-separated; "?" before them when it only recorded what it
 	// would drop (shadow), "none-fit" when it would have dropped every member and kept them all.
 	PoolDropped string `json:"pool_dropped"`
+	// Shared is true when more than one Deployment held the card at any point during the request (a Group, ADR 0021):
+	// its speed is not the model's own, so speeds and peaks leave it out.
+	Shared bool `json:"shared"`
 }
 
 // Override reasons: the values of Step.Override.
@@ -125,6 +128,13 @@ type Sample struct {
 	TempC          float64   `json:"temp_c"`
 	RAMUsed        uint64    `json:"ram_used"`
 	RAMTotal       uint64    `json:"ram_total"`
+	// Holders is how many Deployments held card memory at the sample: 0 for an idle sample or one taken before the
+	// column, 1 for a Deployment alone on the card. Above 1 the card is shared (ADR 0021) and DeploymentVRAM is no
+	// proof of what the Deployment needs alone, so peaks leave the sample out; Holdings has each one's share.
+	Holders int `json:"holders"`
+	// Holdings is the card bytes each holder had at the sample, by Deployment name; nil unless Holders is above 1. Only
+	// reads fill it (LatestSample): the Sampler writes it with AddHoldings.
+	Holdings map[string]uint64 `json:"holdings,omitempty"`
 }
 
 // Peak summarises one recipe across every Deployment that ran it.

@@ -268,3 +268,35 @@ func TestContainerRefusalNamesTheOperatingSystem(t *testing.T) {
 		}
 	}
 }
+
+func TestStartsShareTheCardWhileTheirNeedsFit(t *testing.T) {
+	e := New(Config{Bin: os.Args[0], Dir: t.TempDir(), Grace: 2 * time.Second, CardMiB: 10_000})
+	ctx := context.Background()
+	a, err := e.Start(ctx, executor.Spec{Name: "a", Argv: engine, NeedMiB: 4000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := e.Start(ctx, executor.Spec{Name: "b", Argv: engine, NeedMiB: 5000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Stop(ctx, "b")
+	defer e.Stop(ctx, "a")
+	select {
+	case <-wait(a):
+		t.Fatal("a was stopped though 4000 + 5000 fits in 10000")
+	case <-time.After(500 * time.Millisecond):
+	}
+	// 4000 + 5000 + 2000 does not fit: starting c stops both, and a start that declares no need takes the whole card.
+	if _, err := e.Start(ctx, executor.Spec{Name: "c", Argv: engine, NeedMiB: 2000}); err != nil {
+		t.Fatal(err)
+	}
+	defer e.Stop(ctx, "c")
+	for _, p := range []executor.Proc{a, b} {
+		select {
+		case <-wait(p):
+		case <-time.After(5 * time.Second):
+			t.Fatal("a Deployment still runs after c overcommitted the card")
+		}
+	}
+}

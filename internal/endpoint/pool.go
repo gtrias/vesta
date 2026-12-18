@@ -95,10 +95,7 @@ func (s *Server) resolve(ctx context.Context, client clients.Client, model strin
 	if on, _ := cat.Pools[model].Step(); on && client.Harness != "peer" {
 		members, step = s.stepFilter(cat, model, members, rb)
 	}
-	active := ""
-	if st, ok := s.deps.Manager.Active(); ok {
-		active = st.Recipe
-	}
+	active := loadedMember(members, s.deps.Manager.Loaded(), s.deps.Manager.Active)
 	fitFor := func(m fleet.Target) bool {
 		if m.Peer != nil {
 			return true // a peer's Fit is not observable here
@@ -490,4 +487,20 @@ func (s *Server) stepEvidence(cat *cookbook.Catalog, pool string) map[string]rol
 		s.ev[pool] = ev
 	}
 	return ev
+}
+
+// loadedMember is the recipe of the member that holds this Host's card, "" when none does. A Group keeps several
+// Deployments loaded together (ADR 0021): the first member in Pool order that is loaded answers, so the Pool never
+// switches while one of them can take the request. With none of them loaded, the Deployment that holds the card
+// is still named, as a member that is not one of the Pool's cannot take its place.
+func loadedMember(members []fleet.Target, loaded []deploy.Status, active func() (deploy.Status, bool)) string {
+	for _, m := range members {
+		if m.Peer == nil && slices.ContainsFunc(loaded, func(st deploy.Status) bool { return st.Recipe == m.Offer.Recipe.ID }) {
+			return m.Offer.Recipe.ID
+		}
+	}
+	if st, ok := active(); ok {
+		return st.Recipe
+	}
+	return ""
 }

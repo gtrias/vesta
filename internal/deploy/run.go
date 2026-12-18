@@ -32,6 +32,8 @@ type run struct {
 	lease     string    // the executor's ID for this start (Proc.ID), "" until granted or when it cannot tell
 	stopping  bool
 	stopCause Cause
+	need      uint64        // card memory in MiB the engine was started to hold (Spec.NeedMiB); 0: the whole card, which no other engine shares
+	lastUsed  time.Time     // when the last request using r ended, or r became Ready; what picks the longest idle member of a Group to stop
 	users     int           // requests using r (see Manager.Acquire)
 	idle      chan struct{} // closed when users drops to 0; nil before the first use
 	exited    bool
@@ -127,6 +129,7 @@ func (r *run) use() {
 // unuse records that a request no longer uses r, and closes idle when it was the last one.
 func (r *run) unuse() {
 	r.users--
+	r.lastUsed = time.Now()
 	if r.users == 0 {
 		close(r.idle)
 	}
@@ -185,6 +188,7 @@ func (r *run) ready(served string) (load time.Duration, ok bool) {
 	r.status.State = Ready
 	r.status.Served = served
 	r.status.Since = time.Now()
+	r.lastUsed = r.status.Since
 	r.settle()
 	return time.Since(r.grantedAt), true
 }

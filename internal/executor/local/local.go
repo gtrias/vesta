@@ -43,9 +43,10 @@ type Config struct {
 	// GPUUsed returns the GPU memory in use now. A Deployment's Usage is then the growth since its start; without it
 	// Usage is the resident memory of the engine's process group.
 	GPUUsed func(ctx context.Context) (uint64, error)
-	// Room says whether s fits beside the Deployments running; without it only one Deployment runs at a time and a
-	// start stops the one running.
-	Room func(ctx context.Context, running []string, s executor.Spec) bool
+	// CardMiB is the GPU memory the Host has, in MiB. A start that declares what it needs (Spec.NeedMiB) stays beside
+	// the Deployments running when each of them declared a need too and all the needs fit in it; with 0, or a start
+	// that declares none, only one Deployment runs at a time and a start stops the one running.
+	CardMiB uint64
 	// Docker is the docker CLI that finds and removes a Deployment's containers; "docker" when empty.
 	Docker string
 	// ps lists "pid pgid rss(KiB)" rows; tests replace it.
@@ -94,6 +95,7 @@ type proc struct {
 	engine    int // the engine's pid, which leads its process group
 	base      uint64
 	container string // the docker container of a container launch, "" for a host launch
+	need      uint64 // Spec.NeedMiB of the start; 0 for the whole card, and for an engine adopted from an earlier serve
 	done      chan struct{}
 	err       error
 	stopping  bool
@@ -155,12 +157,16 @@ func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, e
 	e.mu.Lock()
 	held := e.held > 0
 	running := slices.Sorted(maps.Keys(e.procs))
+	needs := make(map[string]uint64, len(running))
+	for n, p := range e.procs {
+		needs[n] = p.need
+	}
 	e.mu.Unlock()
 	if held {
 		return nil, errors.New("this Host is held: release it (vesta free) before starting a Deployment")
 	}
 	for _, name := range running {
-		if name == s.Name || e.cfg.Room == nil || !e.cfg.Room(ctx, running, s) {
+		if name == s.Name || !e.fitsBeside(needs, s) {
 			if err := e.stop(ctx, name); err != nil {
 				return nil, err
 			}
@@ -205,7 +211,7 @@ func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, e
 		return nil, fmt.Errorf("start the guard %q: %w", e.cfg.Bin, err)
 	}
 	_ = w.Close()
-	p := &proc{name: s.Name, id: newID(), guardPID: cmd.Process.Pid, base: base, container: s.Container, done: make(chan struct{})}
+	p := &proc{name: s.Name, id: newID(), guardPID: cmd.Process.Pid, base: base, need: s.NeedMiB, container: s.Container, done: make(chan struct{})}
 	go func() {
 		p.err = cmd.Wait()
 		close(p.done)
@@ -245,6 +251,24 @@ func (e *Executor) Start(ctx context.Context, s executor.Spec) (executor.Proc, e
 	go e.reap(p)
 	e.emit(executor.Event{Kind: executor.EvGranted, Name: s.Name, ID: p.id})
 	return p, nil
+}
+
+// fitsBeside says whether s may start while the Deployments in needs (name to NeedMiB) keep running.
+func (e *Executor) fitsBeside(needs map[string]uint64, s executor.Spec) bool {
+	if s.NeedMiB == 0 || e.cfg.CardMiB == 0 {
+		return false
+	}
+	sum := s.NeedMiB
+	for name, n := range needs {
+		if name == s.Name {
+			continue
+		}
+		if n == 0 {
+			return false
+		}
+		sum += n
+	}
+	return sum <= e.cfg.CardMiB
 }
 
 func parseStarted(l string) (int, bool) {
