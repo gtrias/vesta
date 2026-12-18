@@ -147,7 +147,7 @@ _Avoid_: cluster, swarm
 
 **Deployment**:
 One model in one engine process that Vesta runs on one Host through the Executor, with its state and its telemetry: a
-recipe, or a launch with no recipe behind it. An image or transcription model is a Deployment like any other: a Host runs one.
+recipe, or a launch with no recipe behind it. An image or transcription model is a Deployment like any other: a Host runs one at a time, unless a Group keeps several loaded.
 _Avoid_: instance, running model, service
 
 **Engine key**:
@@ -266,6 +266,13 @@ _Avoid_: modality, model type
 The per-Host component that starts and stops Deployments and decides which of them holds a card at any moment, including
 giving the cards up to a game; Vesta reaches it only through its own interface, Berth being the first.
 _Avoid_: runner, broker, scheduler
+
+**Group**:
+Deployments the Cookbook lists together in `vesta/groups.json` (with a headroom in MiB) that may stay loaded on one card
+at once: starting a member keeps the live members and loads beside them if their needs fit, else stops the longest idle;
+starting anything else drains all. Each member needs a peak measured on this Host, plus the headroom, as the need Berth
+holds it to. Requests that ran while more than one Deployment held the card are `shared` and stay out of solo baselines.
+_Avoid_: pool (that picks a model per request), bundle, co-location
 
 **Yield**:
 A systemd user unit (on a Mac, a launchd job by label) of a Host that gives up the card to a Deployment: host.json lists

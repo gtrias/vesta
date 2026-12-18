@@ -5,8 +5,8 @@
 A Pool is a model name the Cookbook maps to an ordered list of Aliases (`vesta/pools.json`); `auto` is the one we use.
 The endpoint resolves it per request on this Host: members that cannot take the request drop out (an image needs
 vision; the prompt and reply budget, estimated high, must fit the context), the Deployment that holds the card answers
-when it is one of the members left, and otherwise the first member left in list order loads. A Host runs one
-Deployment, so a switch costs a load and every Client's prompt cache; no gain in speed or quality on one request pays
+when it is one of the members left (the first of them in list order, when a Group keeps several loaded), and otherwise the first member left in list order loads. A Host runs one
+Deployment, unless a Group ([0021](0021-groups-let-deployments-share-a-card.md)) keeps several loaded together, so a switch costs a load and every Client's prompt cache; no gain in speed or quality on one request pays
 for that, and the list order keeps the answer predictable from the Cookbook alone.
 
 ## Considered options
